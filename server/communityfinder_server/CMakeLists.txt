@@ -128,7 +128,7 @@ include(FetchContent)
 FetchContent_Declare(
     honuware
     GIT_REPOSITORY https://github.com/honuware/server_components.git
-    GIT_TAG        0512548db7af25b6147a30e212abeb7229481d90
+    GIT_TAG        7635ec22ad5249b66e7fc04165b6a9e9d8cefcc1
 )
 FetchContent_MakeAvailable(honuware)
 

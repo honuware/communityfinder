@@ -8,6 +8,7 @@
 #include "business_logic/auth/auth_helper.h"
 #include "business_logic/auth/person.h"
 #include "business_logic/auth/quick_account_welcome_mail.h"
+#include "business_logic/branding/mail_layout.h"
 #include "db_schema/people.h"
 #include "sql_util/table_helpers/people.h"
 #include "util/error_response.h"
@@ -144,8 +145,8 @@ Json::Value PostAdminResetPassword(
             emailData.email = email;
             emailData.temporaryPassword = temporaryPassword;
 
-            ::Mail::TenantBranding branding =
-                ::Mail::LoadTenantBranding(*secrets, transaction);
+            ::Mail::MailBranding branding =
+                ::Mail::LoadMailBranding(*secrets, transaction);
             std::string htmlBody =
                 Auth::Mail::GenerateQuickAccountWelcomeBody(emailData, branding);
             ::Mail::MailAddress from{branding.senderName, branding.senderAddress};
