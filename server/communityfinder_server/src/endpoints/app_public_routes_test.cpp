@@ -51,15 +51,18 @@ const RouteCensus::PublicRouteRegistrar g_communityFinderPublicRoutes({
     { "POST", "/api/photo_removal_requests", "Ask for a photo to be taken down (CM3 §12.3)." },
 });
 
-// Each entry names a method, a rule under /api/ and a reason, once.
+// Each entry names a method, an address and a reason, once. Most are under
+// /api/; honuware's /robots.txt and /sitemap.xml (honuware a3fd7ef) are at
+// the site's root.
 TEST(CommunityFinderPublicRoutesTest, EachEntryIsWellFormed) {
     std::set<std::string> seen;
     for (const auto& route : RouteCensus::PublicRoutes()) {
         const std::string name = route.method + " " + route.rule;
         EXPECT_TRUE(seen.insert(name).second) << "listed twice: " << name;
-        EXPECT_EQ(route.rule.rfind("/api/", 0), 0u) << name;
+        EXPECT_EQ(route.rule.rfind('/', 0), 0u) << name;
         EXPECT_FALSE(route.reason.empty()) << name;
     }
+    EXPECT_TRUE(seen.count("GET /sitemap.xml"));
     EXPECT_TRUE(seen.count("GET /api/events/upcoming"));
     EXPECT_TRUE(seen.count("POST /api/photo_removal_requests"));
 }
