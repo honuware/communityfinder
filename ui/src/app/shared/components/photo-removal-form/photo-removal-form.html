@@ -50,7 +50,7 @@
           <p class="photo-removal__error" data-field="message">{{ message }}</p>
         }
         <mat-form-field appearance="outline" class="photo-removal__wide">
-          <mat-label>Your email, if you'd like to hear back (optional)</mat-label>
+          <mat-label>Your email (optional)</mat-label>
           <input
             matInput
             type="email"
@@ -59,6 +59,7 @@
             [attr.maxlength]="emailMax"
             [attr.aria-invalid]="errorFor('reply_email') ? 'true' : null"
           />
+          <mat-hint>If you'd like to hear back.</mat-hint>
         </mat-form-field>
         @if (errorFor('reply_email'); as message) {
           <p class="photo-removal__error" data-field="reply_email">{{ message }}</p>

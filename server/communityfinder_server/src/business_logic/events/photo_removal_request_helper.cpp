@@ -6,11 +6,15 @@
 #include <stdexcept>
 
 #include "business_logic/events/submission_email.h"
+#include "business_logic/feedback/feedback_text.h"
+#include "business_logic/feedback/listing_target.h"
 #include "db_schema/events.h"
+#include "db_schema/listing_reports.h"
 #include "db_schema/people.h"
 #include "db_schema/permissions.h"
 #include "db_schema/role_assignments.h"
 #include "db_schema/role_permissions.h"
+#include "sql_util/table_helpers/listing_reports.h"
 #include "sql_util/table_helpers/people.h"
 #include "sql_util/table_helpers/permissions.h"
 #include "sql_util/table_helpers/role_assignments.h"
@@ -23,12 +27,18 @@
 namespace Events {
 namespace {
 
+using Feedback::EscapeLines;
+using Feedback::IsSitePath;
+using Feedback::LooksLikeEmail;
+using Feedback::Lower;
+using Feedback::OneLine;
+
 constexpr std::string_view kSubjectTemplate = "Photo removal request: {title}";
 
 // One <p> per line so mail clients wrap it sensibly; NormalizeCrLf'd after.
 constexpr std::string_view kBodyTemplate = R"(<p>Someone asked {site_name} to remove a photo from <a href="{page_url}">{title}</a>.</p>
 <p><strong>Which photo:</strong> {photo}</p>
-{message_block}{reply_block}<p>We remove a photo whenever someone asks. In the admin, an event's gallery is in the event editor (Events, then Edit Event); a series' is under Gallery Photos.</p>
+{message_block}{reply_block}<p>We remove a photo whenever someone asks. In the admin, an event's gallery is in the event editor (Events, then Edit Event); a series' is in the series editor (Series, then pick the series).</p>
 )";
 
 constexpr std::string_view kMessageBlockTemplate =
@@ -43,74 +53,41 @@ std::string Column(const KeyValueTable& row, std::string_view column) {
     return it == row.end() ? std::string() : it->second;
 }
 
-std::string Lower(std::string_view text) {
-    std::string lowered(text);
-    for (char& c : lowered) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return lowered;
-}
-
-// Escaped, with each line break kept as <br>.
-std::string EscapeLines(std::string_view text) {
-    std::string escaped;
-    for (char c : EscapeHtml(text)) {
-        if (c == '\r') continue;
-        if (c == '\n') {
-            escaped += "<br>\n";
-        } else {
-            escaped += c;
-        }
-    }
-    return escaped;
-}
-
-// A subject is one line: any control character becomes a space.
-std::string OneLine(std::string_view text) {
-    std::string line(text);
-    for (char& c : line) {
-        if (std::iscntrl(static_cast<unsigned char>(c))) c = ' ';
-    }
-    return line;
-}
-
-// "/events/12" or "/events/series/t4t%20night": site-relative, never "//host".
-bool IsSitePath(std::string_view path) {
-    if (path.size() < 2 || path[0] != '/' || path[1] == '/') return false;
-    for (char c : path) {
-        const bool allowed = std::isalnum(static_cast<unsigned char>(c)) || c == '/' ||
-                             c == '-' || c == '_' || c == '.' || c == '~' || c == '%';
-        if (!allowed) return false;
-    }
-    return true;
-}
-
-// Plain enough to catch a typo, not a full RFC 5322 parse: one @, something
-// on each side, a dot in the domain, and no spaces.
-bool LooksLikeEmail(std::string_view email) {
-    const size_t at = email.find('@');
-    if (at == std::string_view::npos || at == 0 || email.find('@', at + 1) != std::string_view::npos) {
-        return false;
-    }
-    const std::string_view domain = email.substr(at + 1);
-    if (domain.size() < 3 || domain.front() == '.' || domain.back() == '.' ||
-        domain.find('.') == std::string_view::npos || domain.find("..") != std::string_view::npos) {
-        return false;
-    }
-    for (char c : email) {
-        if (std::isspace(static_cast<unsigned char>(c)) || std::iscntrl(static_cast<unsigned char>(c))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 PhotoRemovalResult Fail(std::string_view code, std::string_view field, std::string_view message) {
     PhotoRemovalResult result;
     result.errorCode = std::string(code);
     result.errorField = std::string(field);
     result.errorMessage = std::string(message);
     return result;
+}
+
+// CM1 §3.7: the request as a photo_removal report on its event or series, so
+// a curator can resolve it on Feedback. 0, and logged, when the form named no
+// real event or series (an old page, or a gallery since deleted).
+int64_t QueueRequest(
+    Transaction& transaction, DatabaseHelper databaseHelper, const PhotoRemovalRequest& request) {
+    const std::optional<Feedback::ListingTarget> target =
+        Feedback::ParseTarget(StringTrim(request.targetType), request.targetId);
+    const bool galleryTarget = target && (target->type == Feedback::ListingTargetType::kEvent ||
+                                          target->type == Feedback::ListingTargetType::kSeries);
+    if (!galleryTarget || !Feedback::ListingTargetHelper(databaseHelper).Exists(transaction, *target)) {
+        LogError() << "[photo_removal_requests] event=not_queued target_type=\""
+                   << OneLine(request.targetType) << "\" target_id=" << request.targetId << "\n";
+        return 0;
+    }
+    // Sent signed out, for no one: no person_id (the endpoint reads no session).
+    return TableHelpers::ListingReports(databaseHelper).Insert(transaction, {
+        { std::string(DbSchema::kListingReportsKind),
+          std::string(DbSchema::kListingReportsKindPhotoRemoval) },
+        { std::string(Feedback::ColumnFor(target->type)), StringFromInt(target->id) },
+        { std::string(DbSchema::kListingReportsPagePath), request.pagePath },
+        { std::string(DbSchema::kListingReportsPageTitle), request.pageTitle },
+        { std::string(DbSchema::kListingReportsPhoto), request.photo },
+        { std::string(DbSchema::kListingReportsMessage), request.message },
+        { std::string(DbSchema::kListingReportsReplyEmail), request.replyEmail },
+        { std::string(DbSchema::kListingReportsSource),
+          std::string(DbSchema::kListingReportsSourceSite) },
+    });
 }
 
 }  // namespace
@@ -187,44 +164,6 @@ PhotoRemovalResult CheckPhotoRemovalRequest(PhotoRemovalRequest& request) {
 }
 
 // --- The rate limit -----------------------------------------------------------
-
-PhotoRemovalRateLimiter::PhotoRemovalRateLimiter(
-    int64_t maxPerVisitor, int64_t maxSiteWide, int64_t windowUs)
-    : maxPerVisitor_(maxPerVisitor), maxSiteWide_(maxSiteWide), windowUs_(windowUs) {}
-
-void PhotoRemovalRateLimiter::Expire(int64_t nowUs) {
-    // A request counts until a full window has passed since it.
-    const int64_t cutoff = nowUs - windowUs_;
-    while (!siteWide_.empty() && siteWide_.front() <= cutoff) {
-        siteWide_.pop_front();
-    }
-    for (auto it = byVisitor_.begin(); it != byVisitor_.end();) {
-        std::deque<int64_t>& times = it->second;
-        while (!times.empty() && times.front() <= cutoff) {
-            times.pop_front();
-        }
-        it = times.empty() ? byVisitor_.erase(it) : std::next(it);
-    }
-}
-
-bool PhotoRemovalRateLimiter::TryAcquire(std::string_view visitor, int64_t nowUs) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    Expire(nowUs);
-    auto it = byVisitor_.find(visitor);
-    const int64_t visitorCount = it == byVisitor_.end() ? 0 : static_cast<int64_t>(it->second.size());
-    if (visitorCount >= maxPerVisitor_ || static_cast<int64_t>(siteWide_.size()) >= maxSiteWide_) {
-        return false;
-    }
-    byVisitor_[std::string(visitor)].push_back(nowUs);
-    siteWide_.push_back(nowUs);
-    return true;
-}
-
-void PhotoRemovalRateLimiter::Clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    byVisitor_.clear();
-    siteWide_.clear();
-}
 
 PhotoRemovalRateLimiter& SharedPhotoRemovalRateLimiter() {
     static PhotoRemovalRateLimiter limiter(
@@ -310,6 +249,8 @@ PhotoRemovalResult PhotoRemovalRequestHelper::Send(
                     "You've sent several requests in the last hour. Please try again later, "
                     "or email us.");
     }
+    // Before the emails, so it's kept even if none of them goes.
+    result.reportId = QueueRequest(transaction, databaseHelper_, request);
 
     const ::Mail::TenantBranding branding = ::Mail::LoadTenantBranding(secrets, transaction);
     const PhotoRemovalEmail email =
@@ -332,9 +273,12 @@ PhotoRemovalResult PhotoRemovalRequestHelper::Send(
         }
     }
     if (result.emailsSent == 0) {
-        LogError() << "[photo_removal_requests] event=not_sent recipients=" << recipients.size() << "\n";
-        return Fail(kPhotoRemovalErrorNotSent, "",
+        LogError() << "[photo_removal_requests] event=not_sent recipients=" << recipients.size()
+                   << " report_id=" << result.reportId << "\n";
+        PhotoRemovalResult notSent = Fail(kPhotoRemovalErrorNotSent, "",
                     "We couldn't send your request just now. Please email us instead.");
+        notSent.reportId = result.reportId;
+        return notSent;
     }
     return result;
 }

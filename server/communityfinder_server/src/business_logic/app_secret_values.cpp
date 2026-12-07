@@ -48,6 +48,15 @@ inline constexpr std::string_view kEventsShowPastByDefaultValue = "false";
 // business_logic/events/gallery_settings.h
 // (GallerySettingsTest.AppSecretDefaultMatchesTheCodeDefault pins it).
 inline constexpr std::string_view kEventGalleryMaxPhotosValue = "12";
+// CM1's feedback settings. They must match the defaults in
+// business_logic/feedback/feedback_settings.h
+// (FeedbackSettingsTest.AppSecretDefaultsMatchTheCodeDefaults pins it).
+inline constexpr std::string_view kFeedbackKeepDaysValue = "365";
+inline constexpr std::string_view kFeedbackAcceptSignedOutValue = "true";
+inline constexpr std::string_view kFeedbackMessageMaxLengthValue = "2000";
+inline constexpr std::string_view kFeedbackSignedOutVisitorHourlyValue = "5";
+inline constexpr std::string_view kFeedbackSignedOutSiteHourlyValue = "60";
+inline constexpr std::string_view kFeedbackMemberHourlyValue = "20";
 
 // --- CommunityFinder's values for framework-defaulted keys ---
 // CM3 OQ10: the largest photo get_scaled_photo serves. honuware defaults it to
@@ -76,6 +85,12 @@ void FillInAppSecretDefaults(
     addSecret(Secrets::kArchivedEventsVisibleDays, kArchivedEventsVisibleDaysValue);
     addSecret(Secrets::kEventsShowPastByDefault, kEventsShowPastByDefaultValue);
     addSecret(Secrets::kEventGalleryMaxPhotos, kEventGalleryMaxPhotosValue);
+    addSecret(Secrets::kFeedbackKeepDays, kFeedbackKeepDaysValue);
+    addSecret(Secrets::kFeedbackAcceptSignedOut, kFeedbackAcceptSignedOutValue);
+    addSecret(Secrets::kFeedbackMessageMaxLength, kFeedbackMessageMaxLengthValue);
+    addSecret(Secrets::kFeedbackSignedOutVisitorHourly, kFeedbackSignedOutVisitorHourlyValue);
+    addSecret(Secrets::kFeedbackSignedOutSiteHourly, kFeedbackSignedOutSiteHourlyValue);
+    addSecret(Secrets::kFeedbackMemberHourly, kFeedbackMemberHourlyValue);
 
     // NOTE: site_logo_url (Secrets::kSiteLogoUrl) is intentionally NOT registered
     // here — the framework owns it and already defaults it to "" (empty) in

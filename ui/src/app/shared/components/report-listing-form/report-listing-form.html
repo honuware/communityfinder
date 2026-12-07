@@ -1,0 +1,148 @@
+<section class="report-form" [attr.aria-labelledby]="headingId">
+  <h3 class="report-form__heading" [id]="headingId">{{ heading() }}</h3>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="report-form__hint" role="status">One moment…</p>
+    }
+    @case ('signInOnly') {
+      <p class="report-form__sign-in-only">
+        <a mat-flat-button routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">
+          Sign in to tell us
+        </a>
+      </p>
+      @if (cancellable()) {
+        <div class="report-form__actions">
+          <button mat-button type="button" (click)="close()">Cancel</button>
+        </div>
+      }
+    }
+    @case ('sent') {
+      <p class="report-form__sent" role="status">
+        Thanks. We'll check it.
+        @if (keptWithAccount()) {
+          You'll find it under <a routerLink="/account/contributions">Your contributions</a>.
+        } @else if (signedIn()) {
+          We don't keep reports about health services with your account, so this one won't be under
+          Your contributions.
+        }
+      </p>
+      <div class="report-form__actions">
+        @if (cancellable()) {
+          <button mat-button type="button" (click)="close()">Close</button>
+        } @else {
+          <button mat-button type="button" (click)="another()">Send another</button>
+        }
+      </div>
+    }
+    @case ('failed') {
+      <p class="report-form__failed" role="alert">
+        {{ failure() }} Please email us at <a [href]="mailtoHref()">{{ contactEmail }}</a> instead.
+      </p>
+      <div class="report-form__actions">
+        <button mat-button type="button" (click)="tryAgain()">Try again</button>
+        @if (cancellable()) {
+          <button mat-button type="button" (click)="close()">Close</button>
+        }
+      </div>
+    }
+    @default {
+      <form class="report-form__form" [formGroup]="form" (ngSubmit)="send()" novalidate>
+        @if (signedIn()) {
+          <p class="report-form__hint">
+            This goes with your account, so you can see our answer and change it until we've
+            looked.
+          </p>
+        } @else {
+          <p class="report-form__hint report-form__account">
+            <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">Sign in</a>
+            to follow this {{ isTip() ? 'tip' : 'report' }} and see our answer. Sent without signing
+            in, it can't be changed or taken back later.
+          </p>
+        }
+
+        @if (!isTip()) {
+          <fieldset class="report-form__kinds" [attr.aria-invalid]="errorFor('kind') ? 'true' : null">
+            <legend>What's changed?</legend>
+            <mat-radio-group formControlName="kind" class="report-form__kind-list">
+              @for (kind of kinds; track kind) {
+                <mat-radio-button [value]="kind">{{ kindLabel(kind) }}</mat-radio-button>
+              }
+            </mat-radio-group>
+          </fieldset>
+          @if (errorFor('kind'); as message) {
+            <p class="report-form__error" data-field="kind">{{ message }}</p>
+          }
+
+          @if (takesDate()) {
+            <div class="report-form__date">
+              <p class="report-form__hint">Since when? (optional)</p>
+              <hw-simple-date
+                #sincePicker
+                type="date"
+                [dataInfo]="datePickerField()"
+                (valueChange)="syncPicked(sincePicker)"
+                (input)="syncPicked(sincePicker)"
+              />
+            </div>
+            @if (errorFor('effective_date_us'); as message) {
+              <p class="report-form__error" data-field="effective_date_us">{{ message }}</p>
+            }
+          }
+        }
+
+        <mat-form-field class="report-form__wide" subscriptSizing="dynamic">
+          <mat-label>{{ isTip() ? 'What is it, and where?' : 'What did you notice?' }}</mat-label>
+          <textarea
+            matInput
+            formControlName="message"
+            rows="4"
+            [attr.maxlength]="messageMax()"
+            [attr.aria-invalid]="errorFor('message') ? 'true' : null"
+          ></textarea>
+          @if (isTip()) {
+            <mat-hint>A bar, a group, a place, a service: its name, and how we can find it.</mat-hint>
+          }
+        </mat-form-field>
+        @if (errorFor('message'); as message) {
+          <p class="report-form__error" data-field="message">{{ message }}</p>
+        }
+
+        <mat-form-field class="report-form__wide">
+          <mat-label>Your email (optional)</mat-label>
+          <input
+            matInput
+            type="email"
+            formControlName="replyEmail"
+            autocomplete="email"
+            [attr.maxlength]="emailMax"
+            [attr.aria-invalid]="errorFor('reply_email') ? 'true' : null"
+          />
+          <mat-hint>If you'd like to hear back.</mat-hint>
+        </mat-form-field>
+        @if (errorFor('reply_email'); as message) {
+          <p class="report-form__error" data-field="reply_email">{{ message }}</p>
+        }
+
+        <!-- The honeypot: hidden from people and skipped by the keyboard. -->
+        <div class="report-form__trap" aria-hidden="true">
+          <label>
+            Website
+            <input type="text" formControlName="website" tabindex="-1" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="report-form__actions">
+          <button mat-flat-button type="submit" [disabled]="state() === 'sending'">
+            {{ state() === 'sending' ? 'Sending…' : 'Send' }}
+          </button>
+          @if (cancellable()) {
+            <button mat-button type="button" [disabled]="state() === 'sending'" (click)="close()">
+              Cancel
+            </button>
+          }
+        </div>
+      </form>
+    }
+  }
+</section>

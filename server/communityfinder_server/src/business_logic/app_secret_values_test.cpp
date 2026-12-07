@@ -64,6 +64,16 @@ TEST(AppSecretValuesTest, RegistersTheGalleryCapDefault) {
     EXPECT_EQ(d[std::string(Secrets::kEventGalleryMaxPhotos)], "12");
 }
 
+TEST(AppSecretValuesTest, RegistersTheFeedbackSettingDefaults) {
+    auto d = CollectAppDefaults();
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackKeepDays)], "365");
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackAcceptSignedOut)], "true");
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackMessageMaxLength)], "2000");
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackSignedOutVisitorHourly)], "5");
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackSignedOutSiteHourly)], "60");
+    EXPECT_EQ(d[std::string(Secrets::kFeedbackMemberHourly)], "20");
+}
+
 TEST(AppSecretValuesTest, StringVariantMatchesStringViewVariant) {
     auto sv = CollectAppDefaults();
     std::map<std::string, std::string> s;

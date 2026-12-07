@@ -27,7 +27,10 @@ describe('VenueProfilePage', () => {
       'Bear Happy Hour',
     ]);
     // The older of its two checks: the profile, 35 days ago.
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified September 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified September 2026');
+    // CM1: reports and claims name the venue by its venues id.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe('venue:1');
+    expect(element.querySelector('app-claim-listing')?.getAttribute('data-target')).toBe('venue:1');
     expect(TestBed.inject(DOCUMENT).title).toBe('The Lantern Room · CommunityFinder');
   });
 
@@ -47,7 +50,7 @@ describe('VenueProfilePage', () => {
       'Closed — Closed after twelve years when the building was sold.',
     );
     expect(element.querySelector('app-guide-upcoming-events')).toBeNull();
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Closed Verified April 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Closed Verified April 2026');
   });
 
   it('asks before showing an 18+ venue', async () => {

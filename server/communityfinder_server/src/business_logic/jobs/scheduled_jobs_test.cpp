@@ -34,6 +34,8 @@ TEST(ScheduledJobsTest, EveryJobRunsOnAnEmptyDatabaseAndReportsItsCounts) {
         const std::vector<std::pair<std::string_view, std::set<std::string>>> expected = {
             { kJobArchivePastEvents, { "archived" } },
             { kJobExpireUnreviewedEvents, { "expired", "decision_emails_sent" } },
+            { kJobNotifyFeedbackQueue, { "workers", "emails_sent", "emails_failed", "items_told" } },
+            { kJobPurgeOldFeedback, { "deleted", "keep_days" } },
             { kJobCleanupExpiredTokens, { "device_tokens_deleted", "email_verifications_deleted" } },
             { kJobCleanupLoginAttempts, { "login_attempts_deleted" } },
             { kJobCleanupScaledPhotos, { "scaled_photos_deleted" } },

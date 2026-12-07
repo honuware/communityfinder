@@ -18,7 +18,7 @@ import { SubmissionSettingsMockStore } from '../../core/mock/submission-settings
 import { dataResultsToRecords } from '../../core/types/events.types';
 import { pacificWallClockToUs } from '../../core/utils/events-date.utils';
 import { EventEditor } from './event-editor';
-import { EMPTY_EVENT_FORM } from './manage-events-form';
+import { EMPTY_EVENT_FORM, NEW_EVENT_FORM } from './manage-events-form';
 import {
   EDIT_EVENT_TAB,
   ManageEventsPage,
@@ -533,7 +533,7 @@ describe('ManageEventsPage', () => {
       expect(tabLabels(element)).toEqual(['New Event', 'Edit Event']);
       expect(page.selectedTab()).toBe(NEW_EVENT_TAB);
       expect(selectedTabLabel(element)).toBe('New Event');
-      expect(newEditor(harness)?.form.getRawValue()).toEqual(EMPTY_EVENT_FORM);
+      expect(newEditor(harness)?.form.getRawValue()).toEqual(NEW_EVENT_FORM);
       expect(editEditor(harness)).toBeUndefined();
     });
 
@@ -671,7 +671,7 @@ describe('ManageEventsPage', () => {
       expect(page.selectedTab()).toBe(EDIT_EVENT_TAB);
       expect(selectedTabLabel(element)).toBe('Edit Event');
       expect(editEditor(harness)?.editingId()).toBe(String(added.id));
-      expect(newEditor(harness)?.form.getRawValue()).toEqual(EMPTY_EVENT_FORM);
+      expect(newEditor(harness)?.form.getRawValue()).toEqual(NEW_EVENT_FORM);
     });
   });
 });

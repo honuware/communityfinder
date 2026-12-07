@@ -79,12 +79,14 @@ describe('Header', () => {
     expect(items).toEqual([
       ['My account', '/account'],
       ['My submissions', '/account/submissions'],
+      ['Your contributions', '/account/contributions'],
       ['Logout', null],
     ]);
   });
 
-  // CM3 Phase 2 §12.5: a curator who isn't an admin gets the admin links too.
-  it('offers the admin area to a curator, as to an admin', () => {
+  // CM3 Phase 2 §12.5: a curator who isn't an admin gets the admin dashboard
+  // too. AD1: not Manage Data, a developer's tool.
+  it('offers the admin dashboard to a curator, but not Manage Data', () => {
     configure({
       authData$: of({ ...user, permissions: ['manage_events'] }),
     } as unknown as AuthService);
@@ -97,11 +99,17 @@ describe('Header', () => {
     const hrefs = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((item) =>
       item.getAttribute('href'),
     );
-    expect(hrefs).toEqual(['/account', '/account/submissions', '/admin', '/admin/tables', null]);
+    expect(hrefs).toEqual([
+      '/account',
+      '/account/submissions',
+      '/account/contributions',
+      '/admin',
+      null,
+    ]);
   });
 
   // CM3 OQ24: so does someone who curates only the guide.
-  it('offers the admin area to a guide curator', () => {
+  it('offers the admin dashboard to a guide curator, but not Manage Data', () => {
     configure({
       authData$: of({ ...user, permissions: ['manage_guide'] }),
     } as unknown as AuthService);
@@ -114,7 +122,49 @@ describe('Header', () => {
     const hrefs = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((item) =>
       item.getAttribute('href'),
     );
-    expect(hrefs).toEqual(['/account', '/account/submissions', '/admin', '/admin/tables', null]);
+    expect(hrefs).toEqual([
+      '/account',
+      '/account/submissions',
+      '/account/contributions',
+      '/admin',
+      null,
+    ]);
+  });
+
+  // AD1: Manage Data is for manage_data holders (the Developer role) only.
+  it('offers Manage Data to a developer', () => {
+    configure({
+      authData$: of({ ...user, isAdmin: true, permissions: ['admin_portal', 'manage_data'] }),
+    } as unknown as AuthService);
+    const fixture = TestBed.createComponent(Header);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.app-header__chip')!
+      .click();
+    fixture.detectChanges();
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((item) => [
+      item.textContent?.trim(),
+      item.getAttribute('href'),
+    ]);
+    expect(items).toContainEqual(['Admin Dashboard', '/admin']);
+    expect(items).toContainEqual(['Manage Data', '/admin/tables']);
+  });
+
+  it('keeps Manage Data from an admin who is not a developer', () => {
+    configure({
+      authData$: of({ ...user, isAdmin: true, permissions: ['admin_portal'] }),
+    } as unknown as AuthService);
+    const fixture = TestBed.createComponent(Header);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.app-header__chip')!
+      .click();
+    fixture.detectChanges();
+    const hrefs = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((item) =>
+      item.getAttribute('href'),
+    );
+    expect(hrefs).toContain('/admin');
+    expect(hrefs).not.toContain('/admin/tables');
   });
 
   it('shows only the first name when logged in', () => {

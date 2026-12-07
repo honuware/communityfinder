@@ -2,6 +2,11 @@ import { DatabaseSchema } from '@honuware/ui/access';
 import { MockRow, ProvideHonuwareAccessMockOptions } from '@honuware/ui/testing';
 import { nowUs } from '../utils/events-date.utils';
 import {
+  buildCurationCrudSeedRows,
+  CURATION_CRUD_MOCK_DISPLAY_TEMPLATES,
+  CURATION_CRUD_MOCK_TABLES,
+} from './curation-crud-mock';
+import {
   buildEventsCrudSeedRows,
   buildSubmissionsCrudSeedRows,
   EVENTS_CRUD_MOCK_DISPLAY_TEMPLATES,
@@ -40,15 +45,28 @@ export const ADMIN_MOCK_SCHEMA: DatabaseSchema = {
     'event_scene_tag_assignments',
     'event_submissions',
     'event_gallery_photos',
+    // AD1: what the curator editors read and write.
+    ...CURATION_CRUD_MOCK_TABLES.map((table) => table.table_name).filter(
+      (name) => name !== 'venues' && name !== 'series',
+    ),
   ],
   nested_tables: [
     'role_assignments',
     'event_category_assignments',
     'event_scene_tag_assignments',
     'event_gallery_photos',
+    // As the server nests them (AdminNestedTables): edited inside their owner.
+    'series_category_assignments',
+    'series_scene_tag_assignments',
+    'venue_profile_scene_tag_assignments',
+    'organization_scene_tag_assignments',
+    'place_scene_tag_assignments',
+    'guide_page_scene_tag_assignments',
+    'guide_links',
   ],
   tables: [
     ...EVENTS_CRUD_MOCK_TABLES,
+    ...CURATION_CRUD_MOCK_TABLES,
     {
       table_name: 'people',
       table_friendly_name: 'People',
@@ -96,6 +114,7 @@ export const ADMIN_MOCK_SCHEMA: DatabaseSchema = {
     people: '{first_name} {last_name}',
     roles: '{name}',
     ...EVENTS_CRUD_MOCK_DISPLAY_TEMPLATES,
+    ...CURATION_CRUD_MOCK_DISPLAY_TEMPLATES,
   },
   fk_picker_preload_threshold: 50,
 };
@@ -105,22 +124,34 @@ export const ADMIN_MOCK_SEED_ROWS: Record<string, MockRow[]> = {
     { id: '1', email: 'admin@communityfinder.local', first_name: 'Demo', last_name: 'Admin' },
     { id: '2', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace' },
     { id: '3', email: 'grace@example.com', first_name: 'Grace', last_name: 'Hopper' },
+    { id: '4', email: 'curator@communityfinder.local', first_name: 'Demo', last_name: 'Curator' },
+    { id: '5', email: 'guide@communityfinder.local', first_name: 'Demo', last_name: 'Guide' },
   ],
   roles: [
     { id: '1', name: 'admin', description: 'Administrator' },
     { id: '2', name: 'user', description: 'Standard member' },
+    { id: '3', name: 'Developer', description: 'Uses Manage Data, the raw tables' },
+    { id: '4', name: 'curator', description: 'Curates events' },
+    { id: '5', name: 'guide_curator', description: 'Curates the guide' },
   ],
   role_assignments: [
     { id: '1', person_id: '1', role_id: '1' }, // Demo Admin → admin
     { id: '2', person_id: '2', role_id: '2' }, // Ada → user
+    { id: '3', person_id: '1', role_id: '3' }, // Demo Admin → Developer
+    { id: '4', person_id: '4', role_id: '4' }, // Demo Curator → curator
+    { id: '5', person_id: '5', role_id: '5' }, // Demo Guide → guide_curator
   ],
 };
 
 // The full offline access configuration handed to provideHonuwareAccessMock().
 export const HONUWARE_MOCK_OPTIONS: ProvideHonuwareAccessMockOptions = {
-  // Demo admin — sign in at /login (admin@communityfinder.local / changeme) to
-  // exercise the admin editor offline. roles:['admin'] is what AuthService maps to
-  // authData.isAdmin (auth.service.ts), which AdminGuard + the header key off.
+  // Demo accounts — sign in at /login with password changeme:
+  // - admin@communityfinder.local, an admin and developer: roles:['admin'] is
+  //   what AuthService maps to authData.isAdmin (auth.service.ts), which
+  //   AdminGuard + the header key off; Developer brings manage_data, Manage
+  //   Data's permission (AD1), as the live seed gives Mason, Levi and Caleb.
+  // - curator@communityfinder.local, an events curator (the curator role).
+  // - guide@communityfinder.local, a guide curator (the guide_curator role).
   auth: {
     users: [
       {
@@ -130,9 +161,36 @@ export const HONUWARE_MOCK_OPTIONS: ProvideHonuwareAccessMockOptions = {
           last_name: 'Admin',
           email: 'admin@communityfinder.local',
           created_at: '0',
-          roles: ['admin'],
-          // manage_events: the live seed grants it to the admin role (EV1 §2.6).
-          permissions: ['admin_portal', 'manage_events'],
+          roles: ['admin', 'Developer'],
+          // The live seed grants manage_events and manage_guide to the admin
+          // role (EV1 §2.6, GD2), and manage_data to Developer.
+          permissions: ['admin_portal', 'manage_events', 'manage_guide', 'manage_data'],
+          must_change_password: false,
+        },
+        password: 'changeme',
+      },
+      {
+        user: {
+          person_id: 4,
+          first_name: 'Demo',
+          last_name: 'Curator',
+          email: 'curator@communityfinder.local',
+          created_at: '0',
+          roles: ['curator'],
+          permissions: ['manage_events'],
+          must_change_password: false,
+        },
+        password: 'changeme',
+      },
+      {
+        user: {
+          person_id: 5,
+          first_name: 'Demo',
+          last_name: 'Guide',
+          email: 'guide@communityfinder.local',
+          created_at: '0',
+          roles: ['guide_curator'],
+          permissions: ['manage_guide'],
           must_change_password: false,
         },
         password: 'changeme',
@@ -151,6 +209,7 @@ export const HONUWARE_MOCK_OPTIONS: ProvideHonuwareAccessMockOptions = {
       return {
         ...ADMIN_MOCK_SEED_ROWS,
         ...events,
+        ...buildCurationCrudSeedRows(data, now),
         events: [...events['events'], ...submissions['events']],
         event_submissions: submissions['event_submissions'],
       };

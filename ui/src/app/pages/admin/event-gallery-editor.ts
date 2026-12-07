@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   DestroyRef,
   effect,
   inject,
@@ -8,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { catchError, concat, last, map, Observable, of, switchMap, throwError } from 'rxjs';
@@ -45,6 +47,15 @@ export interface GalleryRow {
   credit: string;
 }
 
+// Whose gallery this is: an event's, or (AD1) a series'. A gallery row names
+// exactly one of the two.
+export interface GalleryOwner {
+  column: 'event_id' | 'series_id';
+  id: number;
+  // "event" / "series", for what the editor says.
+  noun: string;
+}
+
 // Thrown when the row was made but its photo didn't go up (and the row was
 // taken back out), so the message can say so.
 const UPLOAD_FAILED = { uploadFailed: true } as const;
@@ -55,7 +66,8 @@ function characters(text: string): number {
 }
 
 // The Gallery section of the event editor (CM3 §5.6), for an event that's
-// been saved. Its photos in order, each with its alt text, caption and
+// been saved, and of the series editor (AD1), for a series. Give it
+// `eventId` or `seriesId`. Its photos in order, each with its alt text, caption and
 // credit; edit those words in place (Phase 2 §10); move one up or down
 // (generic CRUD rewrites sort_order); remove one
 // after a confirm in the page (its photo, then its row). "Add photo" takes
@@ -68,6 +80,7 @@ function characters(text: string): number {
 @Component({
   selector: 'app-event-gallery-editor',
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -89,7 +102,18 @@ export class EventGalleryEditor {
   private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
 
-  readonly eventId = input.required<number>();
+  readonly eventId = input<number | null>(null);
+  readonly seriesId = input<number | null>(null);
+  // Its heading's level under the page's own: 4 in the event editor (under
+  // the event's h3), 2 on a series' page (under its h1). "Add photo" is one below.
+  readonly headingLevel = input<2 | 4>(4);
+  // The event, if given; otherwise the series; null until one is.
+  readonly owner = computed<GalleryOwner | null>(() => {
+    const eventId = this.eventId();
+    if (eventId !== null) return { column: 'event_id', id: eventId, noun: 'event' };
+    const seriesId = this.seriesId();
+    return seriesId !== null ? { column: 'series_id', id: seriesId, noun: 'series' } : null;
+  });
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -128,12 +152,12 @@ export class EventGalleryEditor {
 
   constructor() {
     effect(() => {
-      const eventId = this.eventId();
+      const owner = this.owner();
       untracked(() => {
         this.confirmingRemoveId.set(null);
         this.addError.set('');
         this.editingId.set(null);
-        this.load(eventId);
+        this.load(owner);
       });
     });
     this.eventsAdmin
@@ -194,7 +218,7 @@ export class EventGalleryEditor {
         error: () => {
           this.busy.set(false);
           this.toast.error("The new order couldn't be saved. Please try again.");
-          this.load(this.eventId());
+          this.load(this.owner());
         },
       });
   }
@@ -301,7 +325,7 @@ export class EventGalleryEditor {
         error: () => {
           this.busy.set(false);
           this.toast.error("The photo couldn't be removed. Please try again.");
-          this.load(this.eventId());
+          this.load(this.owner());
         },
       });
   }
@@ -317,14 +341,15 @@ export class EventGalleryEditor {
         : !upload?.hasPendingFile
           ? 'Choose the photo to add.'
           : '';
-    if (problem) {
+    const owner = this.owner();
+    if (problem || !owner) {
       this.addError.set(problem);
       return;
     }
     this.adding.set(true);
     this.eventsAdmin
       .addGalleryPhoto({
-        event_id: this.eventId(),
+        [owner.column]: owner.id,
         alt_text: value.altText.trim(),
         caption: value.caption.trim(),
         credit: value.credit.trim(),
@@ -340,7 +365,7 @@ export class EventGalleryEditor {
           this.addForm.reset();
           upload!.clearPendingFile();
           this.toast.success('Photo added.');
-          this.load(this.eventId());
+          this.load(this.owner());
         },
         error: (error: unknown) => {
           this.adding.set(false);
@@ -364,12 +389,17 @@ export class EventGalleryEditor {
     );
   }
 
-  private load(eventId: number): void {
+  private load(owner: GalleryOwner | null): void {
+    if (!owner) {
+      this.rows.set([]);
+      this.loading.set(false);
+      return;
+    }
     this.loading.set(true);
     this.failed.set(false);
     this.crud
       .getFilteredTableRows(GALLERY_TABLE, 'sort_order', true, PAGE_SIZE, 0, [
-        { column_name: 'event_id', column_value: String(eventId) },
+        { column_name: owner.column, column_value: String(owner.id) },
       ])
       .pipe(
         map((result) =>

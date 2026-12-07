@@ -56,6 +56,13 @@ int64_t AddEvent(Transaction& transaction, DatabaseHelper databaseHelper, const 
 int64_t SignIn(Transaction& transaction, TestDatabaseUtil& testDb, EndpointTestHelper& helper,
                std::string_view email, bool manageEvents);
 
+// Creates a person holding one of the roles --recreate_database seeds (see
+// AppSeedTest::AssignSeededRole), signs them in like SignIn, and returns their
+// id. Run AppSeedTest::SeedAsRecreateDatabaseDoes first.
+int64_t SignInWithSeededRole(Transaction& transaction, TestDatabaseUtil& testDb,
+                             EndpointTestHelper& helper, std::string_view email,
+                             std::string_view roleName);
+
 // Signs a person SignIn already created back in (a fresh session), so a test
 // can switch between its people.
 void SwitchTo(Transaction& transaction, TestDatabaseUtil& testDb, EndpointTestHelper& helper,

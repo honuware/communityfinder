@@ -41,6 +41,7 @@ import {
   pickedDateText,
   pickedTimeText,
   pickerField,
+  setPicked,
   timePickerValue,
 } from '../../core/utils/date-picker-values';
 import { eventPagePath } from '../../core/utils/event-links';
@@ -48,16 +49,22 @@ import { formatEventShortDate, formatEventTime } from '../../core/utils/events-d
 import { PageMeta } from '../../core/utils/page-meta';
 import { RELATIONSHIPS } from '../../core/utils/submission-labels';
 import { VideoFieldFeedback, videoFieldFeedback } from '../../core/utils/video-links';
-import { nextDayEndNote } from '../admin/manage-events-form';
+import {
+  endAfterStartTimeMove,
+  endDateForStartDate,
+  isDayText,
+  nextDayEndNote,
+} from '../admin/manage-events-form';
 import {
   composeSubmission,
   dateRowTimes,
-  EMPTY_SUBMIT_DATE,
   FLYER_TYPE_MESSAGE,
   FlyerNotReady,
   flyerImageType,
   flyerPreparationProblem,
   MAX_SUBMISSION_DATES,
+  NEW_SUBMIT_DATE,
+  nextSubmitDate,
   PlaceMode,
   SubmitDateValue,
   SubmitFormValue,
@@ -96,8 +103,8 @@ const FORM_FIELDS = [
 type PageState = 'loading' | 'open' | 'paused';
 
 // A row's value when it was made is its controls' defaultValue, which is what
-// its pickers start from (see pickerStart).
-function dateGroup(value: SubmitDateValue = EMPTY_SUBMIT_DATE) {
+// its pickers start from (see pickerStart). A new row starts at 10 AM – 11 AM.
+function dateGroup(value: SubmitDateValue = NEW_SUBMIT_DATE) {
   return new FormGroup({
     date: new FormControl(value.date, { nonNullable: true }),
     startTime: new FormControl(value.startTime, { nonNullable: true }),
@@ -105,6 +112,8 @@ function dateGroup(value: SubmitDateValue = EMPTY_SUBMIT_DATE) {
     endTime: new FormControl(value.endTime, { nonNullable: true }),
   });
 }
+
+type DateRow = ReturnType<typeof dateGroup>;
 
 // /events/submit (EV3 §5.2): the one way an event reaches the calendar from
 // outside. Signed-in members with a confirmed email send a set of details on
@@ -196,6 +205,11 @@ export class SubmitEventPage implements OnInit {
   readonly dateErrors = signal<Record<number, string>>({});
   readonly formError = signal('');
 
+  // Each date row's last readable start date and time, which its end moves
+  // from; a row not yet in here moves from what it was made with.
+  private readonly lastStartDates = new WeakMap<DateRow, string>();
+  private readonly lastStartTimes = new WeakMap<DateRow, string>();
+
   readonly vocabularies = signal<EventVocabularies>(EMPTY_VOCABULARIES);
   readonly venues = signal<VenueChoice[]>([]);
   private readonly venueSearch = signal('');
@@ -286,6 +300,51 @@ export class SubmitEventPage implements OnInit {
     control.setValue(picker.type === 'time' ? pickedTimeText(value) : pickedDateText(value));
   }
 
+  // A row's start date, picked or typed: a blank end date takes it (Mason,
+  // 12/5/2026), and a set one moves as many days as the start did (EV3 OQ13).
+  startDatePicked(
+    row: DateRow,
+    startDatePicker: SimpleDateComponent,
+    endDatePicker: SimpleDateComponent,
+  ): void {
+    const controls = row.controls;
+    this.syncPicked(controls.date, startDatePicker);
+    const endDate = endDateForStartDate(
+      controls.date.value,
+      controls.endDate.value,
+      this.lastStartDates.get(row) ?? controls.date.defaultValue,
+    );
+    if (isDayText(controls.date.value)) {
+      this.lastStartDates.set(row, controls.date.value);
+    }
+    if (endDate !== null) {
+      setPicked(endDatePicker, controls.endDate, endDate);
+    }
+  }
+
+  // A row's start time, picked or typed: its end moves by as much (Mason,
+  // 12/5/2026). It moves from the row's last readable start time, since
+  // typing can blank the start for a moment.
+  startTimePicked(
+    row: DateRow,
+    startTimePicker: SimpleDateComponent,
+    endTimePicker: SimpleDateComponent,
+    endDatePicker: SimpleDateComponent,
+  ): void {
+    const controls = row.controls;
+    this.syncPicked(controls.startTime, startTimePicker);
+    if (!controls.startTime.value) {
+      return;
+    }
+    const previous = this.lastStartTimes.get(row) ?? controls.startTime.defaultValue;
+    this.lastStartTimes.set(row, controls.startTime.value);
+    const end = endAfterStartTimeMove(dateRowTimes(row.getRawValue()), previous);
+    if (end) {
+      setPicked(endTimePicker, controls.endTime, end.endTime);
+      setPicked(endDatePicker, controls.endDate, end.endDate);
+    }
+  }
+
   // What a picker starts from: its row's value when the row was made. Not the
   // live value, since feeding each pick back in would rewrite the box while
   // it's being typed in.
@@ -303,9 +362,11 @@ export class SubmitEventPage implements OnInit {
     this.venueId.set((event.option.value as VenueChoice).id);
   }
 
+  // A new row copies the times of the row above it (EV3 OQ12).
   addDate(): void {
     if (this.dateRows.length < MAX_SUBMISSION_DATES) {
-      this.dateRows.push(dateGroup());
+      const above = this.dateRows.at(this.dateRows.length - 1)?.getRawValue();
+      this.dateRows.push(dateGroup(nextSubmitDate(above)));
     }
   }
 

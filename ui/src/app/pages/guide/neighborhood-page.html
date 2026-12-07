@@ -59,6 +59,9 @@
       <app-freshness-footer
         [status]="rundown.status"
         [lastVerifiedAtUs]="rundown.last_verified_at_us"
+        targetType="guide_page"
+        [targetId]="rundown.id"
+        [pageTitle]="rundown.title"
       />
     }
   }

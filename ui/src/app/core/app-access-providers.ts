@@ -4,10 +4,14 @@ import { ADMIN_USERS_ACCESS } from './admin-users-access/admin-users-access';
 import { AdminUsersHttpAccess } from './admin-users-access/admin-users-access.http';
 import { COMMUNITY_ACCESS } from './community-access/community-access';
 import { CommunityHttpAccess } from './community-access/community-access.http';
+import { CURATION_ACCESS } from './curation-access/curation-access';
+import { CurationHttpAccess } from './curation-access/curation-access.http';
 import { EVENT_SUBMISSIONS_ACCESS } from './event-submissions-access/event-submissions-access';
 import { EventSubmissionsHttpAccess } from './event-submissions-access/event-submissions-access.http';
 import { EVENTS_ADMIN_ACCESS } from './events-admin-access/events-admin-access';
 import { EventsAdminHttpAccess } from './events-admin-access/events-admin-access.http';
+import { FEEDBACK_ACCESS } from './feedback-access/feedback-access';
+import { FeedbackHttpAccess } from './feedback-access/feedback-access.http';
 
 // The app's data access, as app.config.ts provides it: the real server's, and
 // nothing else (CM3 Phase 2 §14, OQ16). The `local` build configuration
@@ -18,7 +22,8 @@ import { EventsAdminHttpAccess } from './events-admin-access/events-admin-access
 //   - @honuware/ui's Crud / Auth / Photo access;
 //   - CommunityFinder's own: the public site (health, site_info, the events
 //     pages, photo-removal requests), the admin's users, the curator's
-//     events, and the submitter's side.
+//     events, the submitter's side, feedback (CM1: reports, claims and
+//     the curators' queue), and the curator editors' delete check (AD1).
 //
 // The guide's seam isn't here: its lazy routes provide it, from
 // guide-access/guide-access-provider.ts, swapped the same way (GD3 OQ7 (d)).
@@ -30,5 +35,7 @@ export function provideAppAccess(): Provider[] {
     { provide: ADMIN_USERS_ACCESS, useClass: AdminUsersHttpAccess },
     { provide: EVENTS_ADMIN_ACCESS, useClass: EventsAdminHttpAccess },
     { provide: EVENT_SUBMISSIONS_ACCESS, useClass: EventSubmissionsHttpAccess },
+    { provide: FEEDBACK_ACCESS, useClass: FeedbackHttpAccess },
+    { provide: CURATION_ACCESS, useClass: CurationHttpAccess },
   ];
 }

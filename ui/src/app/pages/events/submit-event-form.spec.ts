@@ -9,6 +9,8 @@ import {
   EMPTY_SUBMIT_FORM,
   flyerImageType,
   MAX_SUBMISSION_DATES,
+  NEW_SUBMIT_DATE,
+  nextSubmitDate,
   SubmitDateValue,
   SubmitFormValue,
 } from './submit-event-form';
@@ -37,6 +39,55 @@ function form(fields: Partial<SubmitFormValue>): SubmitFormValue {
 
 describe('submit-event-form', () => {
   describe('the dates', () => {
+    it('starts a new date row at 10 AM – 11 AM, with no date', () => {
+      expect(NEW_SUBMIT_DATE).toEqual({
+        date: '',
+        startTime: '10:00',
+        endDate: '',
+        endTime: '11:00',
+      });
+    });
+
+    // EV3 OQ12.
+    it('starts another date row at the times of the row above, with no date', () => {
+      const above = date({
+        date: '2026-08-14',
+        startTime: '21:00',
+        endDate: '2026-08-15',
+        endTime: '02:00',
+      });
+      expect(nextSubmitDate(above)).toEqual(date({ startTime: '21:00', endTime: '02:00' }));
+      // A row above with no end time: neither has the new one.
+      expect(nextSubmitDate(date({ startTime: '21:00' }))).toEqual(date({ startTime: '21:00' }));
+    });
+
+    it('starts at 10 AM – 11 AM below a row with no start time, or with no row', () => {
+      expect(nextSubmitDate(date({ endTime: '02:00' }))).toEqual(NEW_SUBMIT_DATE);
+      expect(nextSubmitDate(EMPTY_SUBMIT_DATE)).toEqual(NEW_SUBMIT_DATE);
+      expect(nextSubmitDate(undefined)).toEqual(NEW_SUBMIT_DATE);
+    });
+
+    it('sends a row whose end date is the start’s own day like one with none', () => {
+      const composed = composeSubmission(
+        form({
+          dates: [
+            date({
+              date: '2026-08-14',
+              startTime: '22:00',
+              endDate: '2026-08-14',
+              endTime: '02:00',
+            }),
+          ],
+        }),
+      );
+      expect(composed).toMatchObject({
+        ok: true,
+        request: {
+          dates: [{ starts_at_us: utc(2026, 8, 15, 5), ends_at_us: utc(2026, 8, 15, 9) }],
+        },
+      });
+    });
+
     it('turns several Seattle dates into instants, across both 2026 DST weekends', () => {
       const composed = composeSubmission(
         form({
@@ -114,8 +165,8 @@ describe('submit-event-form', () => {
             date({
               date: '2026-08-28',
               startTime: '20:00',
-              endDate: '2026-08-28',
-              endTime: '19:00',
+              endDate: '2026-08-27',
+              endTime: '21:00',
             }),
           ],
         }),

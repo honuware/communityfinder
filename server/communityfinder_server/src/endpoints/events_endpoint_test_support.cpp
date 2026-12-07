@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include "business_logic/app_seed_test_support.h"
 #include "business_logic/auth/cookie_manager_test_util.h"
 #include "business_logic/auth/person.h"
 #include "business_logic/events/event_helper.h"
@@ -145,6 +146,14 @@ int64_t SignIn(Transaction& transaction, TestDatabaseUtil& testDb, EndpointTestH
     cookieProperties.path = "/";
     cookieProperties.sameSite = Auth::CookieSameSitePolicy::None;
     helper.GetCookieManagerTest()->SetCookie("session_token", token, cookieProperties);
+    return personId;
+}
+
+int64_t SignInWithSeededRole(Transaction& transaction, TestDatabaseUtil& testDb,
+                             EndpointTestHelper& helper, std::string_view email,
+                             std::string_view roleName) {
+    const int64_t personId = SignIn(transaction, testDb, helper, email, false);
+    AppSeedTest::AssignSeededRole(transaction, testDb, personId, roleName);
     return personId;
 }
 

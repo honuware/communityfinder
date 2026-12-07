@@ -1,0 +1,46 @@
+<div class="admin-feedback">
+  <a mat-button routerLink="/admin" class="admin-back">
+    <mat-icon>arrow_back</mat-icon>
+    Admin
+  </a>
+  <h1 class="admin-feedback__title">Feedback</h1>
+  <p class="admin-feedback__intro">
+    Reports, tips and claims about what you look after. A report changes nothing by itself: check
+    it, fix the listing if it's right, then resolve it.
+  </p>
+
+  <section class="admin-feedback__pace" aria-labelledby="admin-feedback-pace">
+    <h2 class="admin-feedback__pace-title" id="admin-feedback-pace">Email me about new items</h2>
+    @if (paceFailed()) {
+      <p class="admin-feedback__hint">Your email choice couldn't be loaded.</p>
+    } @else if (paceLoaded()) {
+      <mat-radio-group
+        class="admin-feedback__paces"
+        aria-labelledby="admin-feedback-pace"
+        [formControl]="paceControl"
+      >
+        @for (each of paces; track each) {
+          <mat-radio-button [value]="each">{{ paceLabel(each) }}</mat-radio-button>
+        }
+      </mat-radio-group>
+    }
+    @if (managesEvents()) {
+      <p class="admin-feedback__hint admin-feedback__photo-note">
+        Photo-removal requests still email you at once.
+      </p>
+    }
+  </section>
+
+  <mat-tab-group>
+    <mat-tab label="Reports & tips">
+      <div class="admin-feedback__tab">
+        <app-feedback-queue-reports />
+      </div>
+    </mat-tab>
+    <mat-tab label="Claims">
+      <div class="admin-feedback__tab">
+        <app-feedback-queue-claims />
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

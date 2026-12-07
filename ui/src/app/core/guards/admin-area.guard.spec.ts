@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { AuthService } from '@honuware/ui/auth';
 import { routes as appRoutes } from '../../app.routes';
-import { canManageGuide, canUseAdminArea } from './admin-area.guard';
+import { canManageData, canManageGuide, canUseAdminArea } from './admin-area.guard';
 
 @Component({ template: '' })
 class Blank {}
@@ -25,6 +25,9 @@ const EVENTS_CURATOR = {
 };
 const GUIDE_CURATOR = { isAuth: true, personId: 5, isAdmin: false, permissions: ['manage_guide'] };
 const MEMBER = { isAuth: true, personId: 2, isAdmin: false, permissions: [] };
+// AD1: Manage Data takes manage_data, which the Developer role holds.
+const DEVELOPER = { ...ADMIN, permissions: [...ADMIN.permissions, 'manage_data'] };
+const DEVELOPER_ONLY = { isAuth: true, personId: 6, isAdmin: false, permissions: ['manage_data'] };
 
 // The app's own /admin entry, its guards and its lazy children (with their own
 // guards), with the pages it lands on swapped for a blank one so nothing loads
@@ -57,43 +60,75 @@ async function expectVisits(urls: string[], authData: object, landing?: string):
   }
 }
 
-describe('AdminAreaGuard (CM3 Phase 2 §12.5, OQ24)', () => {
-  it('lets an events curator into the dashboard, the Events pages and Manage Data', async () => {
+describe('AdminAreaGuard (CM3 Phase 2 §12.5, OQ24; AD1)', () => {
+  const EVENTS_EDITORS = [
+    '/admin/edit/series',
+    '/admin/edit/series/11',
+    '/admin/edit/series/new',
+    '/admin/edit/categories',
+    '/admin/edit/scene-tags',
+    '/admin/edit/neighborhoods',
+    '/admin/edit/event-sources',
+  ];
+  const GUIDE_EDITORS = [
+    '/admin/edit/guide-pages',
+    '/admin/edit/venue-profiles/201',
+    '/admin/edit/organizations/new',
+    '/admin/edit/places',
+    '/admin/edit/services',
+  ];
+
+  it('lets an events curator into the dashboard, the Events pages and the events editors', async () => {
     await expectVisits(
-      ['/admin', '/admin/events', '/admin/events/settings', '/admin/tables'],
+      [
+        '/admin',
+        '/admin/events',
+        '/admin/events/settings',
+        '/admin/edit/venues',
+        ...EVENTS_EDITORS,
+      ],
       EVENTS_CURATOR,
     );
   });
 
-  it('keeps an events curator out of Users, Roles and Site settings', async () => {
-    await expectVisits(['/admin/users', '/admin/roles', '/admin/settings'], EVENTS_CURATOR, '/');
+  it('keeps an events curator out of Manage Data, the guide editors and the admin-only pages', async () => {
+    await expectVisits(
+      ['/admin/tables', '/admin/users', '/admin/roles', '/admin/settings', ...GUIDE_EDITORS],
+      EVENTS_CURATOR,
+      '/',
+    );
   });
 
-  it('lets a guide curator into the dashboard and Manage Data', async () => {
-    await expectVisits(['/admin', '/admin/tables'], GUIDE_CURATOR);
+  it('lets a guide curator into the dashboard, venues and the guide editors', async () => {
+    await expectVisits(
+      ['/admin', '/admin/edit/venues', '/admin/edit/venues/1', ...GUIDE_EDITORS],
+      GUIDE_CURATOR,
+    );
   });
 
-  it('keeps a guide curator out of the Events pages and the admin-only pages', async () => {
+  it('keeps a guide curator out of Manage Data, the events pages and editors, and the admin-only pages', async () => {
     await expectVisits(
       [
+        '/admin/tables',
         '/admin/events',
         '/admin/events/settings',
         '/admin/users',
         '/admin/roles',
         '/admin/settings',
+        ...EVENTS_EDITORS,
       ],
       GUIDE_CURATOR,
       '/',
     );
   });
 
-  it('lets someone holding both into the Events pages and Manage Data', async () => {
+  it('lets someone holding both into every editor, but not Manage Data', async () => {
     const both = { ...EVENTS_CURATOR, permissions: ['manage_events', 'manage_guide'] };
-    await expectVisits(['/admin', '/admin/events', '/admin/tables'], both);
-    await expectVisits(['/admin/users'], both, '/');
+    await expectVisits(['/admin', '/admin/events', ...EVENTS_EDITORS, ...GUIDE_EDITORS], both);
+    await expectVisits(['/admin/users', '/admin/tables'], both, '/');
   });
 
-  it('lets an admin in everywhere', async () => {
+  it('lets an admin in everywhere but Manage Data, which takes the Developer role', async () => {
     await expectVisits(
       [
         '/admin',
@@ -101,15 +136,28 @@ describe('AdminAreaGuard (CM3 Phase 2 §12.5, OQ24)', () => {
         '/admin/roles',
         '/admin/events',
         '/admin/events/settings',
-        '/admin/tables',
         '/admin/settings',
+        '/admin/edit/venues',
+        ...EVENTS_EDITORS,
+        ...GUIDE_EDITORS,
       ],
       ADMIN,
     );
+    await expectVisits(['/admin/tables'], ADMIN, '/');
+  });
+
+  it('lets a developer into Manage Data, admin or not', async () => {
+    await expectVisits(['/admin/tables'], DEVELOPER);
+    await expectVisits(['/admin', '/admin/tables'], DEVELOPER_ONLY);
+    await expectVisits(['/admin/events', '/admin/edit/venues'], DEVELOPER_ONLY, '/');
+  });
+
+  it('sends an unknown editor back to the dashboard', async () => {
+    await expectVisits(['/admin/edit/gallery-photos', '/admin/edit/people/1'], ADMIN, '/admin');
   });
 
   it('sends a member home, and a signed-out visitor to sign in', async () => {
-    await expectVisits(['/admin', '/admin/tables'], MEMBER, '/');
+    await expectVisits(['/admin', '/admin/tables', '/admin/edit/venues'], MEMBER, '/');
     TestBed.resetTestingModule();
     expect(await visit('/admin', { isAuth: false })).toBe('/login?returnUrl=%2Fadmin');
   });
@@ -123,11 +171,22 @@ describe('AdminAreaGuard (CM3 Phase 2 §12.5, OQ24)', () => {
     expect(canManageGuide({ isAuth: false })).toBe(false);
   });
 
-  it('opens the admin area to admins and either kind of curator', () => {
+  it('opens the admin area to admins, either kind of curator, and developers', () => {
     expect(canUseAdminArea(ADMIN as never)).toBe(true);
     expect(canUseAdminArea(EVENTS_CURATOR as never)).toBe(true);
     expect(canUseAdminArea(GUIDE_CURATOR as never)).toBe(true);
+    expect(canUseAdminArea(DEVELOPER_ONLY as never)).toBe(true);
     expect(canUseAdminArea(MEMBER as never)).toBe(false);
     expect(canUseAdminArea({ isAuth: false })).toBe(false);
+  });
+
+  it('reads Manage Data from manage_data alone, a missing permission list holding none', () => {
+    expect(canManageData(DEVELOPER as never)).toBe(true);
+    expect(canManageData(DEVELOPER_ONLY as never)).toBe(true);
+    expect(canManageData(ADMIN as never)).toBe(false);
+    expect(canManageData(EVENTS_CURATOR as never)).toBe(false);
+    expect(canManageData({ isAuth: true, isAdmin: true } as never)).toBe(false);
+    expect(canManageData({ isAuth: false })).toBe(false);
+    expect(canUseAdminArea({ isAuth: true, personId: 2, isAdmin: false } as never)).toBe(false);
   });
 });

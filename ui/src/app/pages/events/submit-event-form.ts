@@ -4,20 +4,26 @@ import {
   SubmissionRelationship,
   SubmissionRequest,
 } from '../../core/event-submissions-access/event-submissions-access';
-import { composeEventTimes, EventTimesValue, videoColumnValue } from '../admin/manage-events-form';
+import {
+  composeEventTimes,
+  DEFAULT_END_TIME,
+  DEFAULT_START_TIME,
+  EventTimesValue,
+  videoColumnValue,
+} from '../admin/manage-events-form';
 
 // The submit form's model (EV3 §5.2), kept out of the page so the rules are
 // tested on their own: each date row's Seattle wall-clock inputs → `_us`
-// instants (the event editor's rules: an end time earlier than the start,
-// with no end date, is the next morning), and the form → the request body.
+// instants (the event editor's rules: an end time earlier than the start, on
+// the start's own day, is the next morning), and the form → the request body.
 // The server checks everything again and has the last word; this catches
 // only what the browser can know.
 
 export const MAX_SUBMISSION_DATES = 12;
 
 // One date row: its pickers' values as text ("2026-08-14", "22:00"), Pacific
-// wall-clock time. The end is optional; an end date only when it ends on a
-// later day (a festival).
+// wall-clock time. The end is optional. Its date follows the start date as
+// it's picked, and can be a later day (a festival).
 export interface SubmitDateValue {
   date: string;
   startTime: string;
@@ -31,6 +37,23 @@ export const EMPTY_SUBMIT_DATE: SubmitDateValue = {
   endDate: '',
   endTime: '',
 };
+
+// A new date row starts at 10 AM – 11 AM (Mason, 12/5/2026), with no date.
+export const NEW_SUBMIT_DATE: SubmitDateValue = {
+  ...EMPTY_SUBMIT_DATE,
+  startTime: DEFAULT_START_TIME,
+  endTime: DEFAULT_END_TIME,
+};
+
+// "Add another date": the new row copies the times of the row above it, with
+// its dates blank (EV3 OQ12, 12/6/2026), since a regular thing's dates share
+// their hours. Below a row with no start time, it starts at 10 AM – 11 AM.
+export function nextSubmitDate(above?: SubmitDateValue): SubmitDateValue {
+  if (!above?.startTime.trim()) {
+    return NEW_SUBMIT_DATE;
+  }
+  return { ...EMPTY_SUBMIT_DATE, startTime: above.startTime, endTime: above.endTime };
+}
 
 // A date row in the event editor's terms.
 export function dateRowTimes(row: SubmitDateValue): EventTimesValue {

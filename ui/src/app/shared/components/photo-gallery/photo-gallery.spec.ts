@@ -225,6 +225,33 @@ describe('PhotoGallery', () => {
       );
     });
 
+    // Found in the 12/5 live walkthrough: the gallery didn't pass on whose it
+    // was, so the request was never kept on Feedback (CM1 §3.7).
+    it('passes on whose gallery it is, from the grid and from the viewer', async () => {
+      const { fixture, element, viewer, openAt, access } = render();
+      fixture.componentRef.setInput('targetType', 'series');
+      fixture.componentRef.setInput('targetId', 11);
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('.photo-gallery__removal-button')!.click();
+      fixture.detectChanges();
+      const fromGrid = fixture.debugElement.query(By.directive(PhotoRemovalForm));
+      fromGrid.componentInstance.form.controls.message.setValue('The flyer one.');
+      button(fromGrid.nativeElement, 'Send').click();
+      fixture.detectChanges();
+      button(fromGrid.nativeElement, 'Close').click();
+      fixture.detectChanges();
+      await openAt(0);
+      viewer()!.querySelector<HTMLButtonElement>('.photo-gallery__removal-link')!.click();
+      fixture.detectChanges();
+      const fromViewer = fixture.debugElement.query(By.css('.photo-gallery__viewer-form'));
+      button(fromViewer.nativeElement, 'Send').click();
+      fixture.detectChanges();
+      expect(access.requestPhotoRemoval).toHaveBeenCalledTimes(2);
+      for (const [request] of access.requestPhotoRemoval.mock.calls as unknown as [object][]) {
+        expect(request).toMatchObject({ target_type: 'series', target_id: 11 });
+      }
+    });
+
     it('holds the photo still while the form is open, and Escape closes the form first', async () => {
       const { fixture, viewer, openAt, key } = render();
       await openAt(1);

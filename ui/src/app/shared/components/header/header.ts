@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService, AuthData } from '@honuware/ui/auth';
 import { PhotoUrlBuilder } from '@honuware/ui/access';
-import { canUseAdminArea } from '../../../core/guards/admin-area.guard';
+import { canManageData, canUseAdminArea } from '../../../core/guards/admin-area.guard';
 import { SiteConfigService } from '../../../core/services/site-config.service';
 
 // The app shell header: the community display name on the left; on the right,
@@ -43,9 +43,11 @@ export class Header implements OnDestroy {
     const data = this.authData();
     return data.isAuth ? data : null;
   });
-  // The admin area's links (the dashboard and Manage Data): for admins, events
-  // curators (CM3 Phase 2 §12.5) and guide curators (CM3 OQ24).
+  // The admin dashboard link: for admins, events curators (CM3 Phase 2 §12.5),
+  // guide curators (CM3 OQ24) and developers.
   readonly canUseAdmin = computed(() => canUseAdminArea(this.authData()));
+  // Manage Data's link: a developer's tool (AD1), so manage_data holders only.
+  readonly canManageData = computed(() => canManageData(this.authData()));
 
   constructor() {
     this.auth.authData$.pipe(takeUntil(this.destroy$)).subscribe((data) => this.authData.set(data));

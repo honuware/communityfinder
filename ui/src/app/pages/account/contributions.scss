@@ -1,0 +1,149 @@
+// Shared by the page and its two tabs (my-reports, my-listings).
+
+.contributions {
+  padding: 16px;
+  max-width: 760px;
+}
+
+.contributions__title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.contributions__tab {
+  padding-top: 16px;
+}
+
+.contributions__card {
+  margin: 0 0 16px;
+  padding: 16px;
+}
+
+.contributions__heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.contributions__heading {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+
+  a {
+    color: inherit;
+  }
+}
+
+.contributions__status {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.contributions__status--rejected,
+.contributions__status--revoked {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.contributions__status--approved,
+.contributions__status--resolved {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.contributions__hint {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.contributions__empty a {
+  color: var(--mat-sys-primary);
+}
+
+.contributions__message {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+
+.contributions__checks {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.contributions__note {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--mat-sys-outline-variant);
+  white-space: pre-wrap;
+}
+
+.contributions__note-label {
+  font-weight: 600;
+}
+
+.contributions__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.contributions__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+}
+
+.contributions__list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.contributions__date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contributions__wide {
+  width: 100%;
+}
+
+.contributions__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.contributions__actions,
+.contributions__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.contributions__confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}

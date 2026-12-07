@@ -182,6 +182,86 @@ a {
   }
 }
 
+// A row of filter toggles (the feedback queue's Waiting / Approved / … ). On
+// a phone the five don't fit at Material's padding, so they tighten, and the
+// group scrolls sideways rather than clip the last one (found in the 12/5 CM1
+// walkthrough: "All" was cut off at 390px). Doubled-up selectors: Material's
+// own styles load after these at the same specificity, so they'd win.
+.mat-button-toggle-group.filter-toggles {
+  max-width: 100%;
+  overflow-x: auto;
+
+  @media (max-width: 600px) {
+    .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+      padding: 0 8px;
+    }
+  }
+}
+
+// A start and end picker pair on one line: start date beside end date, then
+// start time beside end time (Mason, 12/5/2026), at every width. Global
+// because each hw-simple-date draws its own form field, out of reach of the
+// page's styles. Each picker takes half the line, and its field (180px wide
+// in Material) shrinks to fit, so a phone keeps both on the line.
+.date-time-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  max-width: 520px;
+
+  hw-simple-date {
+    display: block;
+    min-width: 0;
+  }
+
+  hw-simple-date .form-fields {
+    width: 100%;
+  }
+
+  hw-simple-date .mat-mdc-form-field {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  hw-simple-date .mat-mdc-form-field-infix {
+    width: auto;
+    min-width: 0;
+  }
+
+  // On a phone, half the line leaves "12/23/2026" too little room beside the
+  // calendar button (found in the 12/5 walkthrough: it showed "12/23/20"). So
+  // the chrome tightens: a smaller button and icon, and 4px less padding,
+  // with the outline's notch moved to match so the label stays over the text.
+  // The text keeps 16px, below which iPhones zoom in on focus.
+  @media (max-width: 600px) {
+    column-gap: 8px;
+
+    hw-simple-date .mat-mdc-text-field-wrapper {
+      padding-left: 12px;
+    }
+
+    hw-simple-date .mdc-notched-outline__leading {
+      width: 8px;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix {
+      padding-left: 0;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button {
+      width: 28px;
+      height: 28px;
+      padding: 4px;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}
+
 // Neighborhood / category / scene chips on the events pages: small links to
 // that filtered list. Global because the event row, the detail page and the
 // series page all show them. Neighborhoods are lavender; tags are coral.

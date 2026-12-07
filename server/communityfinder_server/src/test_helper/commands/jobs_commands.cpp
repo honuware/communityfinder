@@ -123,9 +123,9 @@ void RegisterJobsCommands(CommandRegistry& registry) {
     registry.Register({
         "run-job", "rj", "Jobs",
         "Run one scheduled job now, in-process, and print its counts",
-        {{ "--name", "archive_past_events, expire_unreviewed_events, cleanup_expired_tokens, "
-                     "cleanup_login_attempts, cleanup_scaled_photos, cleanup_idempotency_keys "
-                     "or notify_admin_alerts", true }},
+        {{ "--name", "archive_past_events, expire_unreviewed_events, notify_feedback_queue, "
+                     "purge_old_feedback, cleanup_expired_tokens, cleanup_login_attempts, "
+                     "cleanup_scaled_photos, cleanup_idempotency_keys or notify_admin_alerts", true }},
         RunRunJob
     });
 

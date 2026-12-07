@@ -26,9 +26,12 @@
 #include "db_schema/event_sources.h"
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
+#include "db_schema/feedback_email_paces.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
 #include "db_schema/guide_pages.h"
+#include "db_schema/listing_claims.h"
+#include "db_schema/listing_reports.h"
 #include "db_schema/neighborhoods.h"
 #include "db_schema/organization_scene_tag_assignments.h"
 #include "db_schema/organizations.h"
@@ -488,6 +491,64 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksSceneTagId, "Scene Tag", kLinkParentHint, "number", "false");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksCreatedUs, "Created", "When this link was created", "date", "false", "true");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksUpdatedUs, "Updated", "When this link was last updated", "date", "false", "true");
+
+        // --- Stream D (community, CM1) ---------------------------------------
+        // Admins only (pin-down 10): curators work these on /admin/feedback,
+        // which filters by what each may act on. What the sender or the
+        // pipeline recorded is read-only here.
+        constexpr std::string_view kReportTargetHint =
+            "What it's about. Set exactly one of Venue, Organization, Place, Service "
+            "Listing, Guide Page, Series, or Event, except for a tip, which names none.";
+        constexpr std::string_view kClaimTargetHint =
+            "What's claimed. Set exactly one of Venue, Organization, Service Listing, or "
+            "Series.";
+
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsKind, "Kind", "closed | moved | out_of_date | new_info (from the report form), tip (from /tips), owner_update | owner_confirmed (from an approved claimant), photo_removal (from the photo-removal form)", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsVenueId, "Venue", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsOrganizationId, "Organization", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPlaceId, "Place", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsServiceListingId, "Service Listing", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsGuidePageId, "Guide Page", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSeriesId, "Series", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsEventId, "Event", kReportTargetHint, "number", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPagePath, "Page", "The page it was sent from, site-relative, e.g. /guide/venues/the-cuff", "text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPageTitle, "Page Title", "That page's title", "text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsMessage, "Message", "What they told us", "long-text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPhoto, "Photo", "Which photo, for a photo-removal request", "text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsEffectiveDateUs, "Since", "When it closed or moved, if they said; closed and moved only", "date", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReplyEmail, "Reply To", "The address they gave for an answer. Never shown publicly.", "text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPersonId, "Sent By", "The member who sent it (people.id). Empty when sent signed out, and always empty for a health listing.", "number", "false", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromOwner, "From the Owner", "The sender holds an approved claim on what it's about", "bool", "true", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromMember, "From a Member", "Sent while signed in", "bool", "true", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSource, "Source", "site | newsletter | email: where it came from. A curator's hand-added tip says newsletter or email.", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsStatus, "Status", "new | resolved | dismissed. Decide it on Feedback rather than here, so the stamp and the email follow the rules.", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedByPersonId, "Decided By", "The curator who resolved or dismissed it (people.id)", "number", "false", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedUs, "Decided", "When it was resolved or dismissed", "date", "false", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewNotes, "Notes", "What the curator found and did", "long-text", "false");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsVerifiedStamped, "Marked Verified", "The curator checked the facts and stamped the listing verified when deciding it", "bool", "true", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsCreatedUs, "Created", "When it was sent", "date", "false", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsUpdatedUs, "Updated", "When it was last updated", "date", "false", "true");
+
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsPersonId, "Claimant", "The member claiming it (people.id)", "number", "true", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsVenueId, "Venue", kClaimTargetHint, "number", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsOrganizationId, "Organization", kClaimTargetHint, "number", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsServiceListingId, "Service Listing", kClaimTargetHint, "number", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsSeriesId, "Series", kClaimTargetHint, "number", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsRelationship, "Relationship", "owner | manager | organizer | staff | other", "text", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsHowToVerify, "How to Check", "Which checks the claimant said they can do, and anything else they told us", "long-text", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsStatus, "Status", "pending | approved | rejected | revoked. Decide it on Feedback rather than here, so the claimant gets their email.", "text", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedByPersonId, "Decided By", "The curator who decided it (people.id)", "number", "false", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedUs, "Decided", "When it was decided", "date", "false", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewNotes, "Notes", "What the curator checked. The claimant sees this on a rejection.", "long-text", "false");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsCreatedUs, "Created", "When the claim was sent", "date", "false", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsUpdatedUs, "Updated", "When the claim was last updated", "date", "false", "true");
+
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPersonId, "Worker", "The curator or admin (people.id)", "number", "true", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPace, "Email Pace", "every_item | hourly | daily | none. Each worker sets their own on Feedback.", "text", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesToldThroughUs, "Told Through", "The newest item this worker has been told about", "date", "false", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesLastSentUs, "Last Emailed", "When their last email about new items went", "date", "false", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesCreatedUs, "Created", "When this row was created", "date", "false", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesUpdatedUs, "Updated", "When this row was last updated", "date", "false", "true");
     }
 
     // --- Column friendly names: the list view's headers ----------------------
@@ -742,6 +803,57 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksSceneTagId, "Scene Tag");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksCreatedUs, "Created");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksUpdatedUs, "Updated");
+
+        // --- Stream D (community, CM1) ---------------------------------------
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsId, "ID");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsKind, "Kind");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsVenueId, "Venue");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsOrganizationId, "Organization");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPlaceId, "Place");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsServiceListingId, "Service Listing");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsGuidePageId, "Guide Page");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSeriesId, "Series");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsEventId, "Event");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPagePath, "Page");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPageTitle, "Page Title");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsMessage, "Message");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPhoto, "Photo");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsEffectiveDateUs, "Since");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReplyEmail, "Reply To");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPersonId, "Sent By");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromOwner, "From the Owner");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromMember, "From a Member");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSource, "Source");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsStatus, "Status");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedByPersonId, "Decided By");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedUs, "Decided");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewNotes, "Notes");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsVerifiedStamped, "Marked Verified");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsCreatedUs, "Created");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsUpdatedUs, "Updated");
+
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsId, "ID");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsPersonId, "Claimant");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsVenueId, "Venue");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsOrganizationId, "Organization");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsServiceListingId, "Service Listing");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsSeriesId, "Series");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsRelationship, "Relationship");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsHowToVerify, "How to Check");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsStatus, "Status");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedByPersonId, "Decided By");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedUs, "Decided");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewNotes, "Notes");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsCreatedUs, "Created");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsUpdatedUs, "Updated");
+
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesId, "ID");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPersonId, "Worker");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPace, "Email Pace");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesToldThroughUs, "Told Through");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesLastSentUs, "Last Emailed");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesCreatedUs, "Created");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesUpdatedUs, "Updated");
     }
 
     // --- Table friendly names ------------------------------------------------
@@ -779,6 +891,11 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kPlaceSceneTagAssignmentsTable, "Place Scene Tags", "Whose crowd gathers at a place.");
         AddRow(DbSchema::kGuidePageSceneTagAssignmentsTable, "Guide Page Scene Tags", "The scenes whose pages a guide page belongs on.");
         AddRow(DbSchema::kGuideLinksTable, "Guide Links", "Where a scene talks: links out to the Discord, Instagram, or Meetup group it actually uses. Each link belongs to one venue profile, organization, place, or scene tag.");
+
+        // --- Stream D (community, CM1) ---------------------------------------
+        AddRow(DbSchema::kListingReportsTable, "Reports & Tips", "What people told us: a listing closed, moved, or out of date, something new, a tip about something we don't list, an owner's update, or a photo-removal request. A report never changes a listing by itself. Work them on Feedback.");
+        AddRow(DbSchema::kListingClaimsTable, "Listing Claims", "Members saying a venue, organization, service listing, or series is theirs. An approved claim marks their updates as the owner's; it changes no listing and shows no public badge. Decide them on Feedback.");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, "Feedback Email Paces", "How often each curator wants email about new reports, tips, and claims, and how far they've been told.");
     }
 
     // --- Table display templates: how a row reads in an FK picker ------------
@@ -817,6 +934,11 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kPlaceSceneTagAssignmentsTable, "{place_id} — {scene_tag_id}");
         AddRow(DbSchema::kGuidePageSceneTagAssignmentsTable, "{guide_page_id} — {scene_tag_id}");
         AddRow(DbSchema::kGuideLinksTable, "{label}");
+
+        // --- Stream D (community, CM1) ---------------------------------------
+        AddRow(DbSchema::kListingReportsTable, "{kind} #{id}");
+        AddRow(DbSchema::kListingClaimsTable, "Claim #{id}");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, "{person_id} — {pace}");
     }
 
     // --- Nested tables: edited from their parent's row -----------------------
@@ -849,8 +971,8 @@ void PopulateAdminMetadata(
 }
 
 // The events domain: EV1's eleven tables, EV3's submissions, and CM3's gallery.
-// manage_events reaches every one of them in the generic CRUD editor (and so
-// may upload their photos). Listed explicitly rather than taken from
+// manage_events reaches every one of them through the generic CRUD, which the
+// admin portal's editors use (AD1), and so may upload their photos. Listed explicitly rather than taken from
 // AppTableCreationOrder, which also holds the guide's tables.
 constexpr std::string_view kEventsDomainTables[] = {
     DbSchema::kCategoriesTable,
@@ -888,7 +1010,8 @@ constexpr std::string_view kManageGuideTables[] = {
 // One app permission (knottyyoga's pattern): a `permissions` row; a
 // `role_permissions` grant to the Administrator role, looking both ids up by
 // NAME because the framework assigns them; and an `admin_table_permissions` row
-// for each table a non-admin holder should reach in the generic CRUD editor.
+// for each table a non-admin holder should reach through the generic CRUD (the
+// admin portal's editors; AD1).
 // Admins reach every top-level table through their role and need no such rows.
 void AddAppPermission(
     Transaction& transaction, DatabaseHelper databaseHelper,
@@ -958,6 +1081,20 @@ void PopulateAppPermissions(
             .at(std::string(DbSchema::kPermissionsId)));
     TableHelpers::RolePermissions(databaseHelper)
         .AddRolePermission(transaction, curatorRoleId, manageEventsId);
+
+    // AD1: the guide's counterpart, holding manage_guide and nothing else. Making
+    // a role takes Manage Data, which is a developer's tool now, so the seed makes
+    // this one and an admin gives it to people on the Roles page. App migration
+    // 0001 adds it to a database seeded before it.
+    const int64_t guideCuratorRoleId = rolesHelper.AddRole(
+        transaction, DbSchema::kRoleNameGuideCurator,
+        DbSchema::kRoleGuideCuratorDescription);
+    const int64_t manageGuideId = std::stoll(
+        TableHelpers::Permissions(databaseHelper)
+            .GetPermission(transaction, DbSchema::kPermissionManageGuide)
+            .at(std::string(DbSchema::kPermissionsId)));
+    TableHelpers::RolePermissions(databaseHelper)
+        .AddRolePermission(transaction, guideCuratorRoleId, manageGuideId);
 }
 
 // Tables whose rows can carry photos through the framework pipeline
@@ -1033,6 +1170,11 @@ const std::vector<std::string_view>& AppTableCreationOrder() {
         DbSchema::kPlaceSceneTagAssignmentsTable,
         DbSchema::kGuidePageSceneTagAssignmentsTable,
         DbSchema::kGuideLinksTable,
+        // --- Stream D (community) ---
+        // CM1 — after every listing table its targets point at.
+        DbSchema::kListingReportsTable,
+        DbSchema::kListingClaimsTable,
+        DbSchema::kFeedbackEmailPacesTable,
     };
     return tables;
 }
@@ -1048,6 +1190,8 @@ void CreateAppTables(
     DbSchema::CreateEventSubmissionsIndexes(transaction);
     DbSchema::CreateEventsIndexes(transaction);
     DbSchema::CreateEventGalleryPhotosIndexes(transaction);
+    DbSchema::CreateListingReportsIndexes(transaction);
+    DbSchema::CreateListingClaimsIndexes(transaction);
 }
 
 void PopulateAppTables(

@@ -42,7 +42,13 @@
         </ul>
       }
 
-      <app-freshness-footer [status]="page.status" [lastVerifiedAtUs]="page.last_verified_at_us" />
+      <app-freshness-footer
+        [status]="page.status"
+        [lastVerifiedAtUs]="page.last_verified_at_us"
+        targetType="guide_page"
+        [targetId]="page.id"
+        [pageTitle]="page.title"
+      />
     </ng-template>
   </app-adult-gate>
 }

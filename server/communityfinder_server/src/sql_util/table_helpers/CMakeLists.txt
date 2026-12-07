@@ -18,12 +18,19 @@ target_sources(communityfinder_core PRIVATE
     event_submissions.cpp
     events.h
     events.cpp
+    feedback_email_paces.h
+    feedback_email_paces.cpp
     guide_links.h
     guide_links.cpp
     guide_page_scene_tag_assignments.h
     guide_page_scene_tag_assignments.cpp
     guide_pages.h
     guide_pages.cpp
+    listing_claims.h
+    listing_claims.cpp
+    listing_reports.h
+    listing_reports.cpp
+    listing_target_ref.h
     neighborhoods.h
     neighborhoods.cpp
     organization_scene_tag_assignments.h
@@ -61,9 +68,14 @@ target_sources(communityfinder_test_cases PUBLIC
     event_sources_test.cpp
     event_submissions_test.cpp
     events_test.cpp
+    feedback_email_paces_test.cpp
     guide_links_test.cpp
     guide_page_scene_tag_assignments_test.cpp
     guide_pages_test.cpp
+    listing_claims_test.cpp
+    listing_reports_test.cpp
+    listing_test_support.h
+    listing_test_support.cpp
     neighborhoods_test.cpp
     organization_scene_tag_assignments_test.cpp
     organizations_test.cpp

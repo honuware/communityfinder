@@ -9,3 +9,11 @@
   }
   <span>{{ verifiedText() }}</span>
 </footer>
+@if (target(); as target) {
+  <div class="freshness-footer__feedback">
+    <app-report-listing [targetType]="target.type" [targetId]="target.id" [pageTitle]="target.title" />
+    @if (claimableType(); as claimable) {
+      <app-claim-listing [targetType]="claimable" [targetId]="target.id" [pageTitle]="target.title" />
+    }
+  </div>
+}

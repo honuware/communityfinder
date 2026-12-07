@@ -1,4 +1,6 @@
+import type { FormControl } from '@angular/forms';
 import { ColumnDataInfo } from '@honuware/ui/access';
+import type { SimpleDateComponent } from '@honuware/ui/controls';
 
 // The honuware date and time pickers (hw-simple-date) hold a browser-local
 // Date. Our forms hold Seattle wall-clock text ("2026-08-14", "22:00"), so
@@ -62,4 +64,18 @@ export function timePickerValue(text: string): string {
   }
   const [hour, minute] = match.slice(1).map(Number);
   return hour > 23 || minute > 59 ? '' : new Date(2000, 0, 1, hour, minute).toISOString();
+}
+
+// Puts a value the form worked out ("2026-08-14", "15:00") in a picker and its
+// form control together: when an end follows its start. The picker's box
+// shows it, and the picker announces nothing, since the control already
+// has it.
+export function setPicked(
+  picker: SimpleDateComponent,
+  control: FormControl<string>,
+  text: string,
+): void {
+  const value = picker.type === 'time' ? timePickerValue(text) : datePickerValue(text);
+  picker.dateControl.setValue(value ? new Date(value) : null, { emitEvent: false });
+  control.setValue(text);
 }

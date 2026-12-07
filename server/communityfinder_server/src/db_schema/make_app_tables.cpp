@@ -7,9 +7,12 @@
 #include "event_sources.h"
 #include "event_submissions.h"
 #include "events.h"
+#include "feedback_email_paces.h"
 #include "guide_links.h"
 #include "guide_page_scene_tag_assignments.h"
 #include "guide_pages.h"
+#include "listing_claims.h"
+#include "listing_reports.h"
 #include "neighborhoods.h"
 #include "organization_scene_tag_assignments.h"
 #include "organizations.h"
@@ -66,6 +69,13 @@ namespace DbSchema {
 		MakePlaceSceneTagAssignmentsTable(databaseInfo);
 		MakeGuidePageSceneTagAssignmentsTable(databaseInfo);
 		MakeGuideLinksTable(databaseInfo);
+
+		// --- Stream D (community) -------------------------------------------
+		// CM1 — reports and claims name a listing from either stream (and the
+		// person who sent them), so they come after every listing table.
+		MakeListingReportsTable(databaseInfo);
+		MakeListingClaimsTable(databaseInfo);
+		MakeFeedbackEmailPacesTable(databaseInfo);
 	}
 
 }  // namespace DbSchema

@@ -10,11 +10,15 @@ namespace Endpoints {
 
 // POST /api/photo_removal_requests — CM3 Phase 2 §12.3 (OQ11, OQ19): "Ask us
 // to remove a photo", public (no sign-in). Body:
-//   {"page_path", "page_title", "photo"?, "message"?, "reply_email"?, "website"?}
+//   {"page_path", "page_title", "photo"?, "message"?, "reply_email"?, "website"?,
+//    "target_type"?, "target_id"?}
 // `page_path` is the site-relative page ("/events/12"). `photo` says which
 // ("photo 2 of 4 (…)"); without it the message must. The request is emailed to
 // the site address and everyone holding manage_events
-// (Events::PhotoRemovalRequestHelper); nothing is stored.
+// (Events::PhotoRemovalRequestHelper). When it names an event or series that
+// exists (`target_type` "event" or "series" and its `target_id`), it also
+// joins the curators' feedback queue (CM1 §3.7) as a photo_removal item, so
+// it can be marked done; otherwise nothing is stored.
 //   - `website` is the honeypot: filled in, the answer is the same success and
 //     nothing is sent.
 //   - A failed check is a 400 with `error_code` (REQUIRED, TOO_LONG, BAD_PAGE,

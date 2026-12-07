@@ -109,7 +109,7 @@ function text(element: Element | null | undefined): string {
   return element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-// A date row's picker boxes: start date, start time, end time, end date.
+// A date row's picker boxes: start date, end date, then start time, end time.
 function pickerInputs(element: HTMLElement, row = 0): HTMLInputElement[] {
   return Array.from(
     element.querySelectorAll('.submit-event__date')[row].querySelectorAll('hw-simple-date input'),
@@ -308,21 +308,22 @@ describe('SubmitEventPage', () => {
       expect('website' in access.submit.mock.calls[0][0]).toBe(false);
     });
 
-    it('picks dates and times with the honuware pickers, start then end', async () => {
+    it('picks dates and times with the honuware pickers: the dates on one line, then the times', async () => {
       const { harness, element } = await open();
       const row = element.querySelector('.submit-event__date')!;
       const pickers = harness
         .routeDebugElement!.queryAll(By.directive(SimpleDateComponent))
         .map((picker) => picker.componentInstance as SimpleDateComponent);
-      expect(pickers.map((picker) => picker.type)).toEqual(['date', 'time', 'time', 'date']);
-      expect(pickers[1].timeIncrementMinutes).toBe(15);
-      const fields = Array.from(row.querySelectorAll('hw-simple-date mat-form-field'));
-      expect(fields.map((field) => text(field.querySelector('mat-label')))).toEqual([
-        'Start date',
-        'Start time',
-        'End time',
-        'End date',
+      expect(pickers.map((picker) => picker.type)).toEqual(['date', 'date', 'time', 'time']);
+      expect(pickers[2].timeIncrementMinutes).toBe(15);
+      const lines = Array.from(row.querySelectorAll('.date-time-pair')).map((line) =>
+        Array.from(line.querySelectorAll('hw-simple-date mat-label')).map(text),
+      );
+      expect(lines).toEqual([
+        ['Start date', 'End date'],
+        ['Start time', 'End time'],
       ]);
+      const fields = Array.from(row.querySelectorAll('hw-simple-date mat-form-field'));
       expect(row.querySelectorAll('mat-datepicker-toggle').length).toBe(2);
       expect(row.querySelectorAll('mat-timepicker-toggle').length).toBe(2);
       for (const field of fields) {
@@ -330,16 +331,104 @@ describe('SubmitEventPage', () => {
       }
     });
 
+    it('starts the first date at 10 AM – 11 AM, with no date', async () => {
+      const { harness, page, element } = await open();
+      expect(pickerInputs(element).map(shown)).toEqual(['', '', '10:00 AM', '11:00 AM']);
+      page.addDate();
+      harness.detectChanges();
+      expect(pickerInputs(element, 1).map(shown)).toEqual(['', '', '10:00 AM', '11:00 AM']);
+      expect(page.dateRows.at(1).getRawValue()).toEqual({
+        date: '',
+        startTime: '10:00',
+        endDate: '',
+        endTime: '11:00',
+      });
+    });
+
+    // EV3 OQ12: a regular thing's dates share their hours.
+    it('starts another date at the times of the row above it, with no date', async () => {
+      const { harness, page, element } = await open();
+      const [startDate, , startTime, endTime] = pickerInputs(element);
+      typeInto(harness, startDate, '1/15/2027');
+      typeInto(harness, startTime, '9:00 PM');
+      typeInto(harness, endTime, '2:00 AM');
+      page.addDate();
+      harness.detectChanges();
+      expect(pickerInputs(element, 1).map(shown)).toEqual(['', '', '9:00 PM', '2:00 AM']);
+      expect(page.dateRows.at(1).getRawValue()).toEqual({
+        date: '',
+        startTime: '21:00',
+        endDate: '',
+        endTime: '02:00',
+      });
+      // Its start date makes it the same overnight night, a week on.
+      typeInto(harness, pickerInputs(element, 1)[0], '1/22/2027');
+      harness.detectChanges();
+      expect(text(element.querySelectorAll('.submit-event__end-note')[1])).toBe(
+        'Ends the next day: Sat, Jan 23, 2:00 AM.',
+      );
+      // Its start time moves from the copied one.
+      typeInto(harness, pickerInputs(element, 1)[2], '10:00 PM');
+      expect(page.dateRows.at(1).controls.endTime.value).toBe('03:00');
+    });
+
+    it('gives a blank end date the start date, then moves it as far as the start moves', async () => {
+      const { harness, page, element } = await open();
+      const [startDate, endDate] = pickerInputs(element);
+      typeInto(harness, startDate, '10/30/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('10/30/2026');
+      typeInto(harness, startDate, '11/6/2026');
+      expect(page.dateRows.at(0).controls.endDate.value).toBe('2026-11-06');
+      // A three-day festival keeps its length (EV3 OQ13).
+      typeInto(harness, endDate, '11/8/2026');
+      typeInto(harness, startDate, '11/13/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('11/15/2026');
+      expect(page.dateRows.at(0).controls.endDate.value).toBe('2026-11-15');
+    });
+
+    it('moves each row’s end date from its own start date', async () => {
+      const { harness, page, element } = await open();
+      typeInto(harness, pickerInputs(element)[0], '11/6/2026');
+      page.addDate();
+      harness.detectChanges();
+      const [startDate, endDate] = pickerInputs(element, 1);
+      typeInto(harness, startDate, '11/13/2026');
+      typeInto(harness, endDate, '11/14/2026');
+      typeInto(harness, startDate, '11/20/2026');
+      expect(page.dateRows.at(1).controls.endDate.value).toBe('2026-11-21');
+      expect(page.dateRows.at(0).controls.endDate.value).toBe('2026-11-06');
+    });
+
+    it('moves each row’s end time by as much as its start time moves', async () => {
+      const { harness, page, element } = await open();
+      page.addDate();
+      harness.detectChanges();
+      // Row 2: 10–11:30, start to 3 PM: ends at 4:30 PM.
+      const [startDate, , startTime, endTime] = pickerInputs(element, 1);
+      typeInto(harness, startDate, '11/6/2026');
+      typeInto(harness, endTime, '11:30 AM');
+      typeInto(harness, startTime, '3:00 PM');
+      expect(shown(pickerInputs(element, 1)[3])).toBe('4:30 PM');
+      expect(page.dateRows.at(1).getRawValue()).toEqual({
+        date: '2026-11-06',
+        startTime: '15:00',
+        endDate: '2026-11-06',
+        endTime: '16:30',
+      });
+      // Row 1 is untouched.
+      expect(page.dateRows.at(0).controls.endTime.value).toBe('11:00');
+    });
+
     it('sends what was typed and picked into the pickers', async () => {
       const { access, harness, page, element } = await open();
-      const [startDate, startTime, endTime] = pickerInputs(element);
+      const [startDate, , startTime, endTime] = pickerInputs(element);
       typeInto(harness, startDate, '10/31/2026');
       typeInto(harness, startTime, '10:00 PM');
       typeInto(harness, endTime, '3:00 AM');
       // A pick from the calendar sets the picker's own control.
       const endDatePicker = harness.routeDebugElement!.queryAll(
         By.directive(SimpleDateComponent),
-      )[3].componentInstance as SimpleDateComponent;
+      )[1].componentInstance as SimpleDateComponent;
       endDatePicker.dateControl.setValue(new Date(2026, 10, 1));
       expect(page.dateRows.at(0).getRawValue()).toEqual({
         date: '2026-10-31',
@@ -362,19 +451,19 @@ describe('SubmitEventPage', () => {
     it('says under a date when its end is the next day, and only then', async () => {
       const { harness, element } = await open();
       const note = () => element.querySelector('.submit-event__end-note');
-      const [startDate, startTime, endTime] = pickerInputs(element);
+      const [startDate, , startTime, endTime] = pickerInputs(element);
       typeInto(harness, startDate, '10/30/2026');
       typeInto(harness, startTime, '7:00 PM');
-      typeInto(harness, endTime, '9:00 PM');
+      expect(shown(pickerInputs(element)[3])).toBe('8:00 PM');
       expect(note()).toBeNull();
-      typeInto(harness, startTime, '10:00 PM');
+      // An end time earlier than the start, with the end date the start's day.
       typeInto(harness, endTime, '2:00 AM');
       expect(text(note())).toBe('Ends the next day: Sat, Oct 31, 2:00 AM.');
     });
 
     it('clears a date or time that is erased or unreadable', async () => {
       const { harness, page, element } = await open();
-      const [startDate, , endTime] = pickerInputs(element);
+      const [startDate, , , endTime] = pickerInputs(element);
       typeInto(harness, endTime, '3:00 AM');
       expect(page.dateRows.at(0).controls.endTime.value).toBe('03:00');
       typeInto(harness, endTime, '');
@@ -395,8 +484,8 @@ describe('SubmitEventPage', () => {
       expect(text(element.querySelector('[data-field="title"]'))).toBe('Give the event a title.');
 
       fillIn(page);
+      // A new row has its times, but no date yet.
       page.addDate();
-      page.dateRows.at(1).patchValue({ date: '2026-11-07' });
       page.send();
       harness.detectChanges();
       expect(element.querySelector('[data-field="title"]')).toBeNull();
@@ -682,7 +771,7 @@ describe('SubmitEventPage', () => {
       expect(page.form.controls.description.value).toBe('Coat check at the door.');
       expect(page.venueId()).toBe(1);
       // The date pickers come back showing the row too.
-      expect(pickerInputs(element).map(shown)).toEqual(['10/31/2026', '10:00 PM', '3:00 AM', '']);
+      expect(pickerInputs(element).map(shown)).toEqual(['10/31/2026', '', '10:00 PM', '3:00 AM']);
       expect(page.dateRows.at(0).getRawValue()).toEqual({
         date: '2026-10-31',
         startTime: '22:00',

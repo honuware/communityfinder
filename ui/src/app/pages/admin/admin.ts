@@ -9,7 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DatabaseSchema } from '@honuware/ui/access';
-import { DatabaseSchemaService } from '@honuware/ui/crud';
+import { DatabaseSchemaService, DeveloperToolBannerComponent } from '@honuware/ui/crud';
 
 // "Manage Data" — the table-picker shell (mounted at /admin/tables): a root-table
 // picker over the live get_db_schema, with the selected table's CRUD editor
@@ -17,9 +17,12 @@ import { DatabaseSchemaService } from '@honuware/ui/crud';
 // library ships the per-table editor pages but no shell, so this is CommunityFinder's.
 // Its child routes sit directly under 'tables', matching the library's default
 // basePath '/admin/tables'. The dashboard landing is a sibling (AdminDashboard, /admin).
+// AD1: a developer's tool (manage_data, ManageDataGuard), under honuware's
+// developer-tool banner; curators use the editors under /admin/edit.
 @Component({
   selector: 'app-admin',
   imports: [
+    DeveloperToolBannerComponent,
     RouterLink,
     ReactiveFormsModule,
     RouterOutlet,

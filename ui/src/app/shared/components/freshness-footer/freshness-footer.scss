@@ -17,6 +17,14 @@
   color: var(--mat-sys-on-secondary-container);
 }
 
+.freshness-footer__feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .freshness-footer__marker--closed {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);

@@ -88,65 +88,84 @@
       <fieldset class="submit-event__group">
         <legend>When</legend>
         <p class="submit-event__hint">
-          Times are Seattle time (Pacific). Up to {{ maxDates }} dates. The end is optional; give an
-          end date only when it ends on a later day. For something that repeats, add the next few
-          and tick "This is a regular thing" below.
+          Times are Seattle time (Pacific). Up to {{ maxDates }} dates. The end follows the start as
+          you pick it; clear the end time if it has no set end. For something that repeats, add the
+          next few and tick "This is a regular thing" below.
         </p>
         @for (row of dateRows.controls; track row; let index = $index) {
           <div class="submit-event__date">
-            <div class="submit-event__pair">
-              <hw-simple-date
-                #startDatePicker
-                type="date"
-                [dataInfo]="startPickerField"
-                [value]="pickerStart(row.controls.date, 'date')"
-                (valueChange)="syncPicked(row.controls.date, startDatePicker)"
-                (input)="syncPicked(row.controls.date, startDatePicker)"
-              />
-              <hw-simple-date
-                #startTimePicker
-                type="time"
-                [timeIncrementMinutes]="15"
-                [dataInfo]="startPickerField"
-                [value]="pickerStart(row.controls.startTime, 'time')"
-                (valueChange)="syncPicked(row.controls.startTime, startTimePicker)"
-                (input)="syncPicked(row.controls.startTime, startTimePicker)"
-              />
-            </div>
-            <div class="submit-event__pair">
-              <hw-simple-date
-                #endTimePicker
-                type="time"
-                [timeIncrementMinutes]="15"
-                [dataInfo]="endPickerField"
-                [value]="pickerStart(row.controls.endTime, 'time')"
-                (valueChange)="syncPicked(row.controls.endTime, endTimePicker)"
-                (input)="syncPicked(row.controls.endTime, endTimePicker)"
-              />
-              <hw-simple-date
-                #endDatePicker
-                type="date"
-                [dataInfo]="endPickerField"
-                [value]="pickerStart(row.controls.endDate, 'date')"
-                (valueChange)="syncPicked(row.controls.endDate, endDatePicker)"
-                (input)="syncPicked(row.controls.endDate, endDatePicker)"
-              />
+            <!-- The dates share a line, then the times. -->
+            <div class="submit-event__date-fields">
+              <div class="date-time-pair">
+                <hw-simple-date
+                  #startDatePicker
+                  type="date"
+                  [dataInfo]="startPickerField"
+                  [value]="pickerStart(row.controls.date, 'date')"
+                  (valueChange)="startDatePicked(row, startDatePicker, endDatePicker)"
+                  (input)="startDatePicked(row, startDatePicker, endDatePicker)"
+                />
+                <hw-simple-date
+                  #endDatePicker
+                  type="date"
+                  [dataInfo]="endPickerField"
+                  [value]="pickerStart(row.controls.endDate, 'date')"
+                  (valueChange)="syncPicked(row.controls.endDate, endDatePicker)"
+                  (input)="syncPicked(row.controls.endDate, endDatePicker)"
+                />
+              </div>
+              <div class="date-time-pair">
+                <hw-simple-date
+                  #startTimePicker
+                  type="time"
+                  [timeIncrementMinutes]="15"
+                  [dataInfo]="startPickerField"
+                  [value]="pickerStart(row.controls.startTime, 'time')"
+                  (valueChange)="
+                    startTimePicked(row, startTimePicker, endTimePicker, endDatePicker)
+                  "
+                  (input)="startTimePicked(row, startTimePicker, endTimePicker, endDatePicker)"
+                />
+                <hw-simple-date
+                  #endTimePicker
+                  type="time"
+                  [timeIncrementMinutes]="15"
+                  [dataInfo]="endPickerField"
+                  [value]="pickerStart(row.controls.endTime, 'time')"
+                  (valueChange)="syncPicked(row.controls.endTime, endTimePicker)"
+                  (input)="syncPicked(row.controls.endTime, endTimePicker)"
+                />
+              </div>
+              @if (endNote(row.getRawValue()); as note) {
+                <p class="submit-event__hint submit-event__end-note">{{ note }}</p>
+              }
+              @if (dateError(index); as message) {
+                <p class="submit-event__error" [attr.data-date-index]="index">{{ message }}</p>
+              }
+              <!-- On a phone the row has no room beside it for the ×, so the
+                   remove button goes under it, with words. -->
+              @if (dateRows.length > 1) {
+                <button
+                  mat-button
+                  type="button"
+                  class="submit-event__remove-labelled"
+                  (click)="removeDate(index)"
+                >
+                  <mat-icon>close</mat-icon>
+                  Remove date {{ index + 1 }}
+                </button>
+              }
             </div>
             @if (dateRows.length > 1) {
               <button
                 mat-icon-button
                 type="button"
+                class="submit-event__remove-icon"
                 [attr.aria-label]="'Remove date ' + (index + 1)"
                 (click)="removeDate(index)"
               >
                 <mat-icon>close</mat-icon>
               </button>
-            }
-            @if (endNote(row.getRawValue()); as note) {
-              <p class="submit-event__hint submit-event__end-note">{{ note }}</p>
-            }
-            @if (dateError(index); as message) {
-              <p class="submit-event__error" [attr.data-date-index]="index">{{ message }}</p>
             }
           </div>
         }

@@ -19,8 +19,9 @@ export interface EventFormValue {
   // Pacific wall-clock time.
   startDate: string;
   startTime: string;
-  // Optional. An end time alone is on the start day, or the next day when
-  // it's earlier than the start (a 10 PM – 2 AM night).
+  // Optional. The end date follows the start date as it's picked (see
+  // endDateForStartDate). An end on the start's own day (or with no end date)
+  // that's earlier than the start is the next day: a 10 PM – 2 AM night.
   endDate: string;
   endTime: string;
   // FK ids as the generic CRUD sends them; '' for none.
@@ -48,6 +49,16 @@ export const EMPTY_EVENT_FORM: EventFormValue = {
   videoUrl: '',
 };
 
+// A new event's times start at 10 AM – 11 AM (Mason, 12/5/2026), with no date.
+export const DEFAULT_START_TIME = '10:00';
+export const DEFAULT_END_TIME = '11:00';
+
+export const NEW_EVENT_FORM: EventFormValue = {
+  ...EMPTY_EVENT_FORM,
+  startTime: DEFAULT_START_TIME,
+  endTime: DEFAULT_END_TIME,
+};
+
 // The video field → what the column stores: '' for none, or the canonical
 // link (the column's CHECK takes nothing else). An unreadable link is
 // refused with the words to show; the form never saves it.
@@ -73,15 +84,42 @@ export type ComposedTimes =
   { ok: true; startsAtUs: number; endsAtUs: number | null } | { ok: false; error: string };
 
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CLOCK_PATTERN = /^(\d{1,2}):(\d{2})$/;
+const MINUTES_PER_DAY = 24 * 60;
+const MS_PER_DAY = MINUTES_PER_DAY * 60 * 1000;
 
-// "2026-08-14" → "2026-08-15", by calendar arithmetic.
-function nextDay(dateText: string): string {
+function dayToUtcMs(dateText: string): number | null {
   const match = DAY_PATTERN.exec(dateText);
+  return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+}
+
+// "2026-08-14" + 1 → "2026-08-15", by calendar arithmetic.
+function addDays(dateText: string, days: number): string {
+  const ms = dayToUtcMs(dateText);
+  return ms === null ? dateText : new Date(ms + days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+// "22:30" → 1350; null for blank or malformed text.
+function minutesOfDay(clockText: string): number | null {
+  const match = CLOCK_PATTERN.exec(clockText.trim());
   if (!match) {
-    return dateText;
+    return null;
   }
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
-  return date.toISOString().slice(0, 10);
+  const [hour, minute] = match.slice(1).map(Number);
+  return hour > 23 || minute > 59 ? null : hour * 60 + minute;
+}
+
+// 1350 → "22:30".
+function clockText(minutes: number): string {
+  const hour = Math.floor(minutes / 60);
+  return `${String(hour).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// The end date, when it says nothing the start date doesn't: blank, or the
+// start's own day. Then an end time earlier than the start is the next day.
+function endDateIsStartDay(value: EventTimesValue): boolean {
+  const endDate = value.endDate.trim();
+  return !endDate || endDate === value.startDate;
 }
 
 // The form's date and time inputs → the start and end instants.
@@ -91,17 +129,19 @@ export function composeEventTimes(value: EventTimesValue): ComposedTimes {
     return { ok: false, error: 'Enter a start date and time.' };
   }
   if (!value.endTime.trim()) {
-    return value.endDate.trim()
-      ? { ok: false, error: 'Enter an end time too, or clear the end date.' }
-      : { ok: true, startsAtUs, endsAtUs: null };
+    // The end date fills itself in from the start date, so on its own it
+    // means nothing unless it's a later day.
+    return endDateIsStartDay(value)
+      ? { ok: true, startsAtUs, endsAtUs: null }
+      : { ok: false, error: 'Enter an end time too, or clear the end date.' };
   }
   const endDate = value.endDate.trim() || value.startDate;
   let endsAtUs = pacificInputsToUs(endDate, value.endTime);
   if (endsAtUs === null) {
     return { ok: false, error: 'Enter a valid end date and time.' };
   }
-  if (endsAtUs <= startsAtUs && !value.endDate.trim()) {
-    endsAtUs = pacificInputsToUs(nextDay(value.startDate), value.endTime);
+  if (endsAtUs <= startsAtUs && endDateIsStartDay(value)) {
+    endsAtUs = pacificInputsToUs(addDays(value.startDate, 1), value.endTime);
   }
   if (endsAtUs === null || endsAtUs <= startsAtUs) {
     return { ok: false, error: 'The end must be after the start.' };
@@ -109,11 +149,74 @@ export function composeEventTimes(value: EventTimesValue): ComposedTimes {
   return { ok: true, startsAtUs, endsAtUs };
 }
 
-// Said under the times only when it applies: an end time with no end date
-// that's earlier than the start, so it ends the next day (a 10 PM – 2 AM
-// night). "Ends the next day: Sat, Aug 15, 2:00 AM." Otherwise ''.
+// A whole date as the form holds it ("2026-08-14"), not typing on the way to
+// one.
+export function isDayText(text: string): boolean {
+  return DAY_PATTERN.test(text);
+}
+
+// The start date was just set, from `previousStartDate` (its last whole
+// date; blank the first time). The end date to show, or null to leave it:
+//  - a blank end date takes the start date (Mason, 12/5/2026);
+//  - an end date moves as many days as the start did, so a one-day event
+//    stays one day and a festival keeps its length (EV3 OQ13, 12/6/2026);
+//  - the end is never left before the start: an earlier one takes the start
+//    date.
+export function endDateForStartDate(
+  startDate: string,
+  endDate: string,
+  previousStartDate = '',
+): string | null {
+  const start = dayToUtcMs(startDate);
+  if (start === null) {
+    return null;
+  }
+  const end = dayToUtcMs(endDate.trim());
+  if (end === null) {
+    return startDate;
+  }
+  const previous = dayToUtcMs(previousStartDate);
+  const moved = previous === null ? end : end + (start - previous);
+  const shown = moved <= start ? startDate : new Date(moved).toISOString().slice(0, 10);
+  return shown === endDate ? null : shown;
+}
+
+// The start time just moved from `previousStartTime` to `value.startTime`:
+// the end moves by as much, so the event keeps its length (Mason, 12/5/2026).
+// 10 AM – 11:30 AM with the start moved to 3 PM ends at 4:30 PM. An end
+// pushed past midnight moves to the next day, and back again. The end date
+// and time to show, or null to leave them: no readable end time, no
+// readable start time either side, or no move.
+export function endAfterStartTimeMove(
+  value: EventTimesValue,
+  previousStartTime: string,
+): Pick<EventTimesValue, 'endDate' | 'endTime'> | null {
+  const from = minutesOfDay(previousStartTime);
+  const to = minutesOfDay(value.startTime);
+  const endMinutes = minutesOfDay(value.endTime);
+  if (from === null || to === null || endMinutes === null || from === to) {
+    return null;
+  }
+  const startDay = dayToUtcMs(value.startDate) === null ? null : value.startDate;
+  const endDay = startDay ? dayToUtcMs(value.endDate.trim()) : null;
+  let endDays = endDay === null ? 0 : Math.round((endDay - dayToUtcMs(startDay!)!) / MS_PER_DAY);
+  if (endDays === 0 && endMinutes <= from) {
+    endDays = 1; // the next morning, as composeEventTimes reads it
+  }
+  const total = endDays * MINUTES_PER_DAY + endMinutes + (to - from);
+  const days = Math.floor(total / MINUTES_PER_DAY);
+  return {
+    endDate: startDay ? addDays(startDay, days) : value.endDate,
+    endTime: clockText(total - days * MINUTES_PER_DAY),
+  };
+}
+
+// Said under the times only when it applies: an end time earlier than the
+// start, with the end date blank or the start's own day, so it ends the next
+// day (a 10 PM – 2 AM night). "Ends the next day: Sat, Aug 15, 2:00 AM."
+// Otherwise ''.
 export function nextDayEndNote(value: EventTimesValue): string {
-  if (value.endDate.trim() || !value.endTime.trim()) {
+  if (!endDateIsStartDay(value) || !value.endTime.trim()) {
     return '';
   }
   const times = composeEventTimes(value);
@@ -124,9 +227,8 @@ export function nextDayEndNote(value: EventTimesValue): string {
 }
 
 // An `events` row (every value a string, as the generic table read sends it)
-// → the form. The end date is filled in only when the end time alone
-// wouldn't say it (the form's own rule): a same-day end, or a 10 PM – 2 AM
-// night, loads with the end date blank.
+// → the form. An event with an end loads with its end date filled in, as a
+// new one's is once its start date is picked; one with no end loads blank.
 export function eventFormFromRow(row: Record<string, string>): EventFormValue {
   const startsAtUs = Number(row['starts_at_us']);
   const endsAtUs = row['ends_at_us'] ? Number(row['ends_at_us']) : null;
@@ -136,10 +238,6 @@ export function eventFormFromRow(row: Record<string, string>): EventFormValue {
     endDate: endsAtUs ? pacificDayKey(endsAtUs) : '',
     endTime: endsAtUs ? pacificTimeOfDay(endsAtUs) : '',
   };
-  const fromTimeAlone = composeEventTimes({ ...times, endDate: '' });
-  if (fromTimeAlone.ok && fromTimeAlone.endsAtUs === endsAtUs) {
-    times.endDate = '';
-  }
   return {
     title: row['title'] ?? '',
     description: row['description'] ?? '',

@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "commands/events_commands.h"
+#include "commands/feedback_commands.h"
 #include "commands/guide_commands.h"
 #include "commands/jobs_commands.h"
 #include "commands/media_commands.h"
@@ -110,6 +111,7 @@ void RegisterAllCommands(CommandRegistry& registry) {
     RegisterGuideCommands(registry);
     RegisterSubmissionCommands(registry);
     RegisterJobsCommands(registry);
+    RegisterFeedbackCommands(registry);
 }
 
 int ExecuteCommand(TestHelperContext& ctx, const std::string& commandName, const Args& args) {

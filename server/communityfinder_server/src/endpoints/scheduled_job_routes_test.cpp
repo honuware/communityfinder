@@ -8,9 +8,10 @@
 #include "endpoints/events_endpoint_test_support.h"
 #include "endpoints/jobs_endpoint_test_support.h"
 
-// EV4 §5/§9 — every job the helper calls is served by this app: its own two
-// (archive, expire) and honuware's five (the cleanups and the digest), all
-// behind the one run_scheduled_jobs gate. Each app job's own file tests its
+// EV4 §5/§9 — every job the helper calls is served by this app: its own four
+// (EV4's archive and expire, CM1's feedback notify and purge) and honuware's
+// five (the cleanups and the digest), all behind the one run_scheduled_jobs
+// gate. Each app job's own file tests its
 // counts; honuware tests its five.
 namespace Endpoints {
 namespace {

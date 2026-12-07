@@ -65,7 +65,10 @@ describe('SeriesDetailPage', () => {
     expect(element.querySelector('.subscribe-link__subscribe')?.getAttribute('href')).toBe(
       `webcal://${document.location.host}/api/events/feed.ics?series_id=11`,
     );
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified July 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified July 2026');
+    // CM1: reports and claims name the series.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe('series:11');
+    expect(element.querySelector('app-claim-listing')?.getAttribute('data-target')).toBe('series:11');
     expect(document.title).toBe(
       'Bear Happy Hour — Thursdays, 6–9 PM at The Lantern Room · CommunityFinder',
     );
@@ -80,14 +83,14 @@ describe('SeriesDetailPage', () => {
       'No upcoming dates are listed.',
     );
     expect(element.querySelector('app-subscribe-link')).toBeNull();
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Ended Verified April 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Ended Verified April 2026');
   });
 
   it('marks a seasonal series as seasonal, not ended', async () => {
     const element = await open('/events/series/sober-saturday-hike');
     expect(element.querySelector('.series-detail__ended')).toBeNull();
     expect(element.querySelector('app-subscribe-link')).not.toBeNull();
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Seasonal Not yet verified');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Seasonal Not yet verified');
   });
 
   // CM3 §5.5: a series shows its own photo, else its venue's.

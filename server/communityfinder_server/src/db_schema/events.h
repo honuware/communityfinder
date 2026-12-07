@@ -74,8 +74,9 @@ namespace DbSchema {
 	inline constexpr std::string_view kEventsSourceIdExternalKeyUnique = "events_source_id_external_key_key";
 
 	// Gates editing the events domain: the ingest and review endpoints, and —
-	// through admin_table_permissions — every events-domain table in the generic
-	// CRUD editor, so a curator role need not be a full admin. The framework
+	// through admin_table_permissions — every events-domain table through the
+	// generic CRUD the admin portal's editors use (AD1), so a curator role need
+	// not be a full admin. The framework
 	// permission names live in honuware's db_schema/permissions.h; this one is
 	// app-specific, so it sits with the table it gates.
 	inline constexpr std::string_view kPermissionManageEvents = "manage_events";

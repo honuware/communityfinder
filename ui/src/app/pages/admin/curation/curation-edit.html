@@ -1,0 +1,285 @@
+<div class="curation-edit">
+  <!-- Inert while a save runs, so the page isn't left mid-save. -->
+  <a
+    mat-button
+    [routerLink]="saving() ? null : listPath()"
+    [disabled]="saving()"
+    class="curation-edit__back"
+  >
+    <mat-icon>arrow_back</mat-icon>
+    {{ kind()?.plural ?? 'Back' }}
+  </a>
+
+  @if (loading()) {
+    <mat-progress-spinner mode="indeterminate" diameter="28" />
+  } @else if (loadError()) {
+    <p class="curation-edit__error">{{ loadError() }}</p>
+  } @else if (kind(); as kind) {
+    <div class="curation-edit__heading">
+      <h1 class="curation-edit__title">{{ heading() }}</h1>
+      @if (viewPath(); as path) {
+        <a mat-button [routerLink]="path" class="curation-edit__view">View its page</a>
+      }
+    </div>
+
+    <form [formGroup]="form()" (ngSubmit)="save()" class="curation-edit__form">
+      @if (kind.linksOnly) {
+        <p class="curation-edit__hint curation-edit__wide">
+          Its name and description are edited under Lists, by an events curator. Its links are
+          below.
+        </p>
+      }
+      @for (field of editableFields(kind); track field.column) {
+        @switch (field.type) {
+          @case ('bool') {
+            <div class="curation-edit__check curation-edit__wide">
+              <mat-checkbox [formControlName]="field.column">{{ field.label }}</mat-checkbox>
+              @if (field.hint) {
+                <p class="curation-edit__hint">{{ field.hint }}</p>
+              }
+            </div>
+          }
+          @case ('choice') {
+            <mat-form-field
+              class="curation-edit__field"
+              [class.curation-edit__wide]="field.wide"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>{{ field.label }}</mat-label>
+              <mat-select [formControlName]="field.column" [required]="!!field.required">
+                @for (choice of choicesFor(field); track choice.value) {
+                  <mat-option [value]="choice.value">{{ choice.label }}</mat-option>
+                }
+              </mat-select>
+              @if (field.hint) {
+                <mat-hint>{{ field.hint }}</mat-hint>
+              }
+            </mat-form-field>
+          }
+          @case ('ref') {
+            <mat-form-field
+              class="curation-edit__field"
+              [class.curation-edit__wide]="field.wide"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>{{ field.label }}</mat-label>
+              <mat-select [formControlName]="field.column" [required]="!!field.required">
+                @if (field.ref?.noneLabel; as none) {
+                  <mat-option value="">{{ none }}</mat-option>
+                }
+                @for (option of refChoices(field); track option.value) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+              @if (field.hint) {
+                <mat-hint>{{ field.hint }}</mat-hint>
+              }
+            </mat-form-field>
+          }
+          @case ('datetime') {
+            <fieldset class="curation-edit__group curation-edit__wide">
+              <legend>{{ field.label }}</legend>
+              @if (field.hint) {
+                <p class="curation-edit__hint">{{ field.hint }}</p>
+              }
+              <!-- Remade per load, from that load's values (pickerStarts): never
+                   bound to the live form value, which would re-set a box mid-typing. -->
+              @for (starts of [pickerStarts()]; track starts.load) {
+                <div class="date-time-pair">
+                  <hw-simple-date
+                    #datePicker
+                    type="date"
+                    [dataInfo]="pickerInfo(field)"
+                    [value]="starts.values.get(field.column)?.date ?? ''"
+                    (valueChange)="datePicked(field, datePicker, timePicker)"
+                    (input)="datePicked(field, datePicker, timePicker)"
+                  />
+                  <hw-simple-date
+                    #timePicker
+                    type="time"
+                    [timeIncrementMinutes]="15"
+                    [dataInfo]="pickerInfo(field)"
+                    [value]="starts.values.get(field.column)?.time ?? ''"
+                    (valueChange)="timePicked(field, timePicker)"
+                    (input)="timePicked(field, timePicker)"
+                  />
+                </div>
+              }
+              @if (dateControl(field).value || timeControl(field).value) {
+                <button mat-button type="button" (click)="clearDateTime(field)">
+                  Clear {{ field.label.toLowerCase() }}
+                </button>
+              }
+            </fieldset>
+          }
+          @case ('long-text') {
+            <mat-form-field
+              class="curation-edit__field curation-edit__wide"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>{{ field.label }}</mat-label>
+              <textarea
+                matInput
+                [formControlName]="field.column"
+                [required]="!!field.required"
+                [rows]="field.column === 'body_markdown' ? 14 : 4"
+              ></textarea>
+              @if (field.hint) {
+                <mat-hint>{{ field.hint }}</mat-hint>
+              }
+            </mat-form-field>
+          }
+          @default {
+            <mat-form-field
+              class="curation-edit__field"
+              [class.curation-edit__wide]="field.wide"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>{{ field.label }}</mat-label>
+              <!-- No numeric inputmode: a phone's number pad has no minus sign,
+                   and a longitude here is negative. -->
+              <input
+                matInput
+                [type]="field.type === 'url' || field.type === 'video' ? 'url' : 'text'"
+                [formControlName]="field.column"
+                [required]="!!field.required"
+              />
+              @if (field.hint) {
+                <mat-hint>{{ field.hint }}</mat-hint>
+              }
+            </mat-form-field>
+          }
+        }
+      }
+
+      @for (field of readOnlyFields(kind); track field.column) {
+        <p class="curation-edit__readonly curation-edit__wide">
+          <span class="curation-edit__readonly-label">{{ field.label }}:</span>
+          {{ readOnlyText(field) }}
+        </p>
+      }
+
+      @if (kind.verifiedColumn) {
+        <div class="curation-edit__check curation-edit__verified curation-edit__wide">
+          <p class="curation-edit__hint">
+            @if (lastVerified(); as day) {
+              Facts last verified {{ day }}.
+            } @else {
+              Its facts haven't been verified yet.
+            }
+          </p>
+          <mat-checkbox [formControl]="markVerified">
+            Mark verified now: I checked its facts today
+          </mat-checkbox>
+        </div>
+      }
+
+      @for (tags of kind.tags ?? []; track tags.table) {
+        <fieldset class="curation-edit__group curation-edit__tags curation-edit__wide">
+          <legend>{{ tags.legend }}</legend>
+          @if (tags.hint) {
+            <p class="curation-edit__hint curation-edit__tags-hint">{{ tags.hint }}</p>
+          }
+          @for (tag of tagChoicesFor(tags); track tag.id) {
+            <mat-checkbox
+              [checked]="isTagSelected(tags, tag.id)"
+              (change)="toggleTag(tags, tag.id, $event.checked)"
+            >
+              {{ tag.label }}
+            </mat-checkbox>
+          }
+        </fieldset>
+      }
+
+      @if (formError()) {
+        <p class="curation-edit__error curation-edit__wide" role="alert">{{ formError() }}</p>
+      }
+      @if (!kind.linksOnly) {
+        <div class="curation-edit__actions curation-edit__wide">
+          <button mat-flat-button type="submit" [disabled]="saving() || deleting()">
+            {{ id() ? 'Save changes' : 'Add ' + kind.singular }}
+          </button>
+          <a mat-button [routerLink]="saving() ? null : listPath()" [disabled]="saving()">
+            Cancel
+          </a>
+          @if (id() && !confirmingDelete()) {
+            <button
+              #deleteButton
+              mat-button
+              type="button"
+              class="curation-edit__delete"
+              [disabled]="saving() || deleting()"
+              (click)="askToDelete()"
+            >
+              Delete {{ kind.singular }}
+            </button>
+          }
+        </div>
+      }
+      @if (confirmingDelete()) {
+        <div
+          class="curation-edit__confirm curation-edit__wide"
+          role="alertdialog"
+          aria-labelledby="curation-delete-title"
+          aria-describedby="curation-delete-detail"
+          (keydown.escape)="cancelDelete()"
+        >
+          <p id="curation-delete-title"><strong>Delete {{ heading() }}?</strong></p>
+          <p id="curation-delete-detail" aria-live="polite">
+            @if (deleteCheck() === 'checking') {
+              Checking what uses it…
+            } @else if (deleteBlocked()) {
+              {{ deleteBlocked() }}
+            } @else {
+              {{ kind.deleteWarning }} This can't be undone.
+            }
+          </p>
+          @if (deleteCheck() === 'done' && !deleteBlocked()) {
+            <button mat-flat-button type="button" [disabled]="deleting()" (click)="delete()">
+              Delete it
+            </button>
+          }
+          <button
+            #keepButton
+            mat-button
+            type="button"
+            [disabled]="deleting()"
+            (click)="cancelDelete()"
+          >
+            {{ deleteBlocked() ? 'Close' : 'Keep it' }}
+          </button>
+        </div>
+      }
+    </form>
+
+    <!-- These save on their own, so they need a saved record. -->
+    @if (id()) {
+      @if (kind.photos) {
+        <section class="curation-edit__media">
+          <h2 class="curation-edit__section-title">Main photo</h2>
+          <p class="curation-edit__hint">It saves as soon as it's chosen.</p>
+          <app-photo-policy-note />
+          <hw-photo-upload [tableName]="kind.table" [tableItemId]="numberId()" />
+        </section>
+      }
+      @if (kind.gallery) {
+        <app-event-gallery-editor
+          class="curation-edit__media"
+          [seriesId]="numberId()"
+          [headingLevel]="2"
+        />
+      }
+      @if (showLinks()) {
+        <app-curation-links-editor
+          class="curation-edit__media"
+          [ownerColumn]="kind.linksColumn!"
+          [ownerId]="id()!"
+        />
+      }
+    } @else if (extrasOnceAdded(); as extras) {
+      <p class="curation-edit__hint">
+        Once the {{ kind.singular }} is added, its page here takes {{ extras }}.
+      </p>
+    }
+  }
+</div>

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { MatIconModule } from '@angular/material/icon';
+import { PhotoRemovalTargetType } from '../../../core/community-access/community-access';
 import {
   EventPhotos,
   FULL_VIEW_SIZE,
@@ -53,6 +54,9 @@ export class PhotoGallery {
   readonly title = input.required<string>();
   // The page's absolute address, for the removal form's fallback email.
   readonly pageUrl = input('');
+  // Whose gallery this is, so a removal request is kept on Feedback (CM1 §3.7).
+  readonly targetType = input<PhotoRemovalTargetType | null>(null);
+  readonly targetId = input<number | null>(null);
 
   // The open photo's place in the list; null while the viewer is closed. A
   // new list (the page moved on) closes it.

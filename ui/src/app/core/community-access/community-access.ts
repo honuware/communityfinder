@@ -30,7 +30,9 @@ export interface SiteInfo {
 // CM3 Phase 2 §12: a visitor's request to take a photo down. `page_path` is
 // the page's path on this site ("/events/12"); `photo` says which ("photo 2
 // of 4"), or '' when the message says; `website` is the honeypot, always ''
-// from a person.
+// from a person. `target_type` and `target_id` name the event or series, so
+// the request is also kept on Feedback until someone resolves it (CM1 §3.7);
+// without them it's only emailed.
 export interface PhotoRemovalRequest {
   page_path: string;
   page_title: string;
@@ -38,7 +40,11 @@ export interface PhotoRemovalRequest {
   message: string;
   reply_email: string;
   website: string;
+  target_type?: PhotoRemovalTargetType;
+  target_id?: number;
 }
+
+export type PhotoRemovalTargetType = 'event' | 'series';
 
 // The server's limits (photo_removal_request_helper.h), so the form can say
 // so before sending.

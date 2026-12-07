@@ -16,7 +16,12 @@ describe('PlacePage', () => {
     // No article with its slug: no "Read more".
     expect(element.querySelector('.place-page__article')).toBeNull();
     // Verified 100 days ago.
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified July 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified July 2026');
+    // CM1: a report names the place; a place isn't claimable.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe(
+      'place:402',
+    );
+    expect(element.querySelector('app-claim-listing')).toBeNull();
   });
 
   it("links the place's own article when one is published", async () => {

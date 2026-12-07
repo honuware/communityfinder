@@ -13,8 +13,8 @@
 namespace Endpoints {
 namespace {
 
-// The body's string fields; absent and null both mean "not given". "" when
-// it's well formed, otherwise the problem and the field it's in.
+// The body's fields; absent and null both mean "not given". "" when it's well
+// formed, otherwise the problem and the field it's in.
 std::string ReadRequest(const Json::Value& body, Events::PhotoRemovalRequest& request,
                         std::string& field) {
     if (!body.HasChildren()) {
@@ -27,6 +27,7 @@ std::string ReadRequest(const Json::Value& body, Events::PhotoRemovalRequest& re
         { "message", &request.message },
         { "reply_email", &request.replyEmail },
         { "website", &request.website },
+        { "target_type", &request.targetType },
     };
     for (const auto& [name, out] : fields) {
         const Json::Value* child = nullptr;
@@ -39,6 +40,15 @@ std::string ReadRequest(const Json::Value& body, Events::PhotoRemovalRequest& re
             return std::string(name) + " must be a string";
         }
         *out = *text;
+    }
+    const Json::Value* targetId = nullptr;
+    if (body.HasChild("target_id", &targetId) && !targetId->IsNull()) {
+        const int64_t* number = targetId->TryGet<int64_t>();
+        if (number == nullptr) {
+            field = "target_id";
+            return "target_id must be a whole number";
+        }
+        request.targetId = *number;
     }
     return {};
 }

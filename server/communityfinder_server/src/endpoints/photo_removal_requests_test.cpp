@@ -7,7 +7,9 @@
 #include "business_logic/auth/server_config.h"
 #include "business_logic/events/photo_removal_request_helper.h"
 #include "endpoints/events_endpoint_test_support.h"
+#include "sql_util/table_helpers/listing_test_support.h"
 #include "util/mail/mail_helper_test_util.h"
+#include "util/types.h"
 #include "util/secrets/secret_keys.h"
 #include "util/secrets/secrets_helper_test_util.h"
 #include "util/thread_pool.h"
@@ -120,6 +122,34 @@ TEST(PhotoRemovalRequestsEndpointTest, TheHoneypotLooksLikeSuccessAndSendsNothin
     Auth::ServerConfig::Shutdown();
 }
 
+// CM1 §3.7 — naming the event puts the request in the curators' queue too.
+TEST(PhotoRemovalRequestsEndpointTest, ARequestNamingItsEventJoinsTheFeedbackQueue) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    Events::SharedPhotoRemovalRateLimiter().Clear();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("ARequestNamingItsEventJoinsTheFeedbackQueue", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        MakeRecipients(transaction, testDb, helper);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, testDb.GetDatabaseHelper());
+        const auto queued = [&]() {
+            return transaction.RunSqlStatementReturningOneValue(
+                "SELECT COUNT(*) FROM listing_reports WHERE kind = 'photo_removal' AND event_id = $1",
+                StringFromInt(listings.eventId));
+        };
+
+        crow::response resp = Ask(helper,
+            Body(R"(, "target_type": "event", "target_id": )" + StringFromInt(listings.eventId)), "198.51.100.30");
+        ASSERT_EQ(resp.code, 200) << resp.body;
+        EXPECT_EQ(queued(), "1");
+        // Without a target it's still sent, just not queued.
+        ASSERT_EQ(Ask(helper, Body(), "198.51.100.30").code, 200);
+        EXPECT_EQ(queued(), "1");
+    });
+    Events::SharedPhotoRemovalRateLimiter().Clear();
+    Auth::ServerConfig::Shutdown();
+}
+
 TEST(PhotoRemovalRequestsEndpointTest, OneVisitorIsLimitedToThreeAnHour) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
@@ -169,6 +199,9 @@ TEST(PhotoRemovalRequestsEndpointTest, AFormThatFailsItsChecksIsA400ThatNamesThe
         EXPECT_EQ(Json::Value::FromText(notAString.body)["field"].Get<std::string>(), "reply_email");
 
         EXPECT_EQ(Ask(helper, "not json").code, 400);
+        crow::response badTarget = Ask(helper, Body(R"(, "target_type": "event", "target_id": "twelve")"));
+        ASSERT_EQ(badTarget.code, 400) << badTarget.body;
+        EXPECT_EQ(Json::Value::FromText(badTarget.body)["field"].Get<std::string>(), "target_id");
         EXPECT_EQ(mail->GetMessages().size(), before);
         // None of them counted against the visitor.
         for (int64_t i = 0; i < Events::kPhotoRemovalMaxPerVisitorPerHour; ++i) {

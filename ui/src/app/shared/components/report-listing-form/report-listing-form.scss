@@ -1,0 +1,93 @@
+:host {
+  display: block;
+}
+
+.report-form {
+  max-width: 560px;
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-card, 12px);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  text-align: start;
+}
+
+.report-form__heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.report-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-form__hint,
+.report-form__sent,
+.report-form__failed,
+.report-form__sign-in-only {
+  margin: 0;
+}
+
+.report-form__hint {
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.report-form__hint a,
+.report-form__sent a,
+.report-form__failed a {
+  color: var(--mat-sys-primary);
+}
+
+.report-form__kinds {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+}
+
+.report-form__kind-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.report-form__date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-form__wide {
+  width: 100%;
+}
+
+.report-form__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.report-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+// Off-screen rather than display:none, which some bots skip.
+.report-form__trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

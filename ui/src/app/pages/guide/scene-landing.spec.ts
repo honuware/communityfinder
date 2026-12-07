@@ -31,7 +31,11 @@ describe('SceneLandingPage', () => {
     expect(texts(element, '.link-out-card__label')).toEqual(['Leather scene chat']);
     expect(element.querySelector('.scene-landing__coverage')).toBeNull();
     // The intro page was published 30 days ago.
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified September 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified September 2026');
+    // CM1: a report names the intro page.
+    expect(element.querySelector('app-freshness-footer app-report-listing')?.getAttribute('data-target')).toBe(
+      'guide_page:701',
+    );
     expect(TestBed.inject(DOCUMENT).title).toBe('Leather & kink · CommunityFinder');
   });
 

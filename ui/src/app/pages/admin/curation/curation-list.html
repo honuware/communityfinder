@@ -1,0 +1,88 @@
+<div class="curation-list">
+  <a mat-button routerLink="/admin" class="curation-list__back">
+    <mat-icon>arrow_back</mat-icon>
+    Admin Dashboard
+  </a>
+
+  @if (kind(); as kind) {
+    <h1 class="curation-list__title">{{ heading() }}</h1>
+
+    <!-- A tab panel only where there are tabs: a one-kind group is a plain list. -->
+    @if (tabs().length > 1) {
+      <nav mat-tab-nav-bar [tabPanel]="panel" class="curation-list__tabs" mat-stretch-tabs="false">
+        @for (tab of tabs(); track tab.key) {
+          <a mat-tab-link [routerLink]="tabPath(tab)" [active]="tab.key === kind.key">
+            {{ tab.plural }}
+          </a>
+        }
+      </nav>
+      <mat-tab-nav-panel #panel>
+        <ng-container [ngTemplateOutlet]="list" />
+      </mat-tab-nav-panel>
+    } @else {
+      <ng-container [ngTemplateOutlet]="list" />
+    }
+
+    <ng-template #list>
+      <div class="curation-list__toolbar">
+        <mat-form-field
+          appearance="outline"
+          class="curation-list__search"
+          subscriptSizing="dynamic"
+        >
+          <mat-label>Search {{ kind.plural.toLowerCase() }}</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            matInput
+            type="search"
+            [value]="search()"
+            (input)="setSearch($any($event.target).value)"
+          />
+        </mat-form-field>
+        @if (!kind.linksOnly) {
+          <a mat-flat-button [routerLink]="newPath(kind)" class="curation-list__add">
+            <mat-icon>add</mat-icon>
+            Add {{ kind.singular }}
+          </a>
+        }
+      </div>
+
+      @if (loading()) {
+        <mat-progress-spinner mode="indeterminate" diameter="28" />
+      } @else if (failed()) {
+        <p class="curation-list__error">
+          The {{ kind.plural.toLowerCase() }} couldn't be loaded. Please try again.
+        </p>
+      } @else if (shown().length === 0) {
+        <p class="curation-list__empty">
+          @if (search()) {
+            Nothing matches "{{ search() }}".
+          } @else {
+            No {{ kind.plural.toLowerCase() }} yet.
+          }
+        </p>
+      } @else {
+        <ul class="curation-list__items">
+          @for (item of shown(); track item.id) {
+            <li class="curation-list__item" [attr.data-id]="item.id">
+              <a [routerLink]="item.path" class="curation-list__link">
+                <span class="curation-list__name">{{ item.title }}</span>
+                @if (item.status) {
+                  <span class="curation-list__status">{{ item.status }}</span>
+                }
+                @if (item.summary) {
+                  <span class="curation-list__summary">{{ item.summary }}</span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+        @if (overflow(); as total) {
+          <p class="curation-list__empty">
+            Only the first {{ maxRows }} of {{ total }} are listed.
+          </p>
+        }
+      }
+    </ng-template>
+  }
+</div>

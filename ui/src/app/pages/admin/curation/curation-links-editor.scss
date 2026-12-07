@@ -1,0 +1,108 @@
+:host {
+  display: block;
+}
+
+.links-editor__title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+// Room below for the first field's floating label.
+.links-editor__add-title {
+  flex-basis: 100%;
+  margin: 16px 0 8px;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.links-editor__hint {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.links-editor__error {
+  flex-basis: 100%;
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.links-editor__list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.links-editor__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.links-editor__details {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.links-editor__label {
+  font-weight: 500;
+}
+
+.links-editor__platform {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+// A long address wraps rather than widening the page on a phone.
+.links-editor__url {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.links-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.links-editor__form {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 8px;
+
+  mat-form-field {
+    flex: 1 1 200px;
+  }
+}
+
+.links-editor__wide {
+  flex-basis: 100% !important;
+}
+
+.links-editor__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.links-editor__confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-high);
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}

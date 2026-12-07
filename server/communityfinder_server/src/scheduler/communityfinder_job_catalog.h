@@ -23,6 +23,12 @@ struct JobIntervals {
     int64_t archivePastEventsSeconds = 3600;        // hourly
     // Pending events whose start passed → rejected ("Date passed before review").
     int64_t expireUnreviewedEventsSeconds = 3600;   // hourly
+    // CM1: tell the feedback queue's workers about new items. Each worker's
+    // own pace (every item, hourly, daily) is applied inside the job, so it
+    // runs often enough for "every item" to mean minutes.
+    int64_t notifyFeedbackQueueSeconds = 300;       // every five minutes
+    // CM1: drop decided reports and tips past the keeping period.
+    int64_t purgeOldFeedbackSeconds = 86400;        // daily
     // Hygiene, mirrored from knottyyoga (SUTP Q12).
     int64_t tokenCleanupSeconds = 86400;            // daily
     int64_t loginAttemptsCleanupSeconds = 86400;    // daily

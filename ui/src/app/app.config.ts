@@ -57,7 +57,8 @@ export const appConfig: ApplicationConfig = {
     // CF's auth navigation targets: guards + the auth pages redirect through these
     // instead of @honuware/ui's defaults. mustChangePasswordPath points at CF's own
     // change-password page; the allowlist bounds post-login returnUrl redirects
-    // ('/events' so signing in from the submit form comes back to it).
+    // ('/events' so signing in from the submit form comes back to it; '/guide'
+    // and '/tips' so signing in to report or claim a listing does, CM1 §5.2).
     {
       provide: AUTH_ROUTES,
       useValue: {
@@ -65,7 +66,7 @@ export const appConfig: ApplicationConfig = {
         registerPath: '/register',
         postLogoutPath: '/',
         mustChangePasswordPath: '/account/password',
-        returnUrlAllowlist: ['/account', '/events', '/'],
+        returnUrlAllowlist: ['/account', '/events', '/guide', '/tips', '/'],
       } satisfies AuthRoutes,
     },
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),

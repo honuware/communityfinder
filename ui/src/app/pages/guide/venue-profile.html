@@ -87,6 +87,9 @@
       <app-freshness-footer
         [status]="detail.venue.status"
         [lastVerifiedAtUs]="detail.venue.last_verified_at_us"
+        targetType="venue"
+        [targetId]="detail.venue.venue_id"
+        [pageTitle]="detail.venue.name"
       />
     </ng-template>
   </app-adult-gate>

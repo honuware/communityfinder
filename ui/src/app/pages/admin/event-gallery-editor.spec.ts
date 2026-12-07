@@ -25,6 +25,8 @@ const TABLE = 'event_gallery_photos';
 function create(
   eventId = LEATHER_NIGHT,
   before: (mocks: HonuwareAccessMocks, store: GallerySettingsMockStore) => void = () => undefined,
+  // AD1: the series editor hands it a series instead.
+  ownerInput: 'eventId' | 'seriesId' = 'eventId',
 ) {
   let mocks!: HonuwareAccessMocks;
   TestBed.configureTestingModule({
@@ -42,7 +44,7 @@ function create(
   const success = vi.spyOn(toast, 'success');
   const error = vi.spyOn(toast, 'error');
   const fixture = TestBed.createComponent(EventGalleryEditor);
-  fixture.componentRef.setInput('eventId', eventId);
+  fixture.componentRef.setInput(ownerInput, eventId);
   fixture.detectChanges();
   fixture.detectChanges();
   const upload = fixture.debugElement.query(By.directive(PhotoUploadComponent))
@@ -332,7 +334,7 @@ describe('EventGalleryEditor', () => {
       fixture.detectChanges();
       const confirm = row(element, 3).querySelector('[role="alertdialog"]')!;
       expect(text(confirm.querySelector('p'))).toBe(
-        "Remove this photo from the gallery? It comes off the event's page right away.",
+        'Remove this photo from the gallery? It comes off the event page right away.',
       );
       button(confirm, 'Keep it').click();
       fixture.detectChanges();
@@ -511,5 +513,84 @@ describe('EventGalleryEditor', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.gallery-editor__count')).toBeNull();
     expect(shownIds(fixture.nativeElement)).toEqual([1, 2, 3, 4]);
+  });
+
+  // AD1: Gallery Photos left curators' reach with Manage Data, so a series'
+  // gallery is edited in the series editor, by this same component.
+  describe('for a series', () => {
+    const BEAR_HAPPY_HOUR = 11;
+
+    it("lists only the series' own photos, not its events'", () => {
+      const { editor, element } = create(BEAR_HAPPY_HOUR, () => undefined, 'seriesId');
+      expect(editor.owner()).toEqual({ column: 'series_id', id: BEAR_HAPPY_HOUR, noun: 'series' });
+      expect(shownIds(element)).toEqual([]);
+      expect(text(element.querySelector('.gallery-editor__hint'))).toBe('No gallery photos yet.');
+    });
+
+    // Under the series page's h1, not the event editor's h3.
+    it('takes the heading level the page gives it', () => {
+      const { fixture, element } = create(BEAR_HAPPY_HOUR, () => undefined, 'seriesId');
+      expect(element.querySelector('h4.gallery-editor__title')).not.toBeNull();
+      expect(element.querySelector('h5.gallery-editor__add-title')).not.toBeNull();
+      fixture.componentRef.setInput('headingLevel', 2);
+      fixture.detectChanges();
+      expect(text(element.querySelector('h2.gallery-editor__title'))).toContain('Gallery');
+      expect(text(element.querySelector('h3.gallery-editor__add-title'))).toBe('Add photo');
+      expect(element.querySelector('h4, h5')).toBeNull();
+    });
+
+    it('adds a photo under the series', async () => {
+      const { fixture, editor, element, crud, upload, success } = create(
+        BEAR_HAPPY_HOUR,
+        () => undefined,
+        'seriesId',
+      );
+      const add = vi.spyOn(TestBed.inject(EVENTS_ADMIN_ACCESS), 'addGalleryPhoto');
+      fillInAdd(editor, upload);
+      button(element.querySelector('form')!, 'Add photo').click();
+      await vi.waitFor(() => expect(success).toHaveBeenCalledWith('Photo added.'));
+      fixture.detectChanges();
+
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({ series_id: BEAR_HAPPY_HOUR, alt_text: 'The bar from the door' }),
+      );
+      expect(add.mock.calls[0][0]).not.toHaveProperty('event_id');
+      const rows = dataResultsToRecords(
+        await firstValueFrom(
+          crud.getFilteredTableRows(TABLE, 'id', true, 500, 0, [
+            { column_name: 'series_id', column_value: String(BEAR_HAPPY_HOUR) },
+          ]),
+        ),
+      );
+      expect(rows.length).toBe(1);
+      expect(shownIds(element)).toEqual([Number(rows[0]['id'])]);
+    });
+
+    it('says a removed photo comes off the series page', () => {
+      const { fixture, element } = create(
+        BEAR_HAPPY_HOUR,
+        ({ crud }) =>
+          void crud
+            .addItem({
+              table_name: TABLE,
+              value: {
+                event_id: '',
+                series_id: String(BEAR_HAPPY_HOUR),
+                sort_order: '1',
+                alt_text: 'The patio on a summer Thursday',
+                caption: '',
+                credit: '',
+              },
+            })
+            .subscribe(),
+        'seriesId',
+      );
+      const [id] = shownIds(element);
+      button(row(element, id), 'Remove').click();
+      fixture.detectChanges();
+      expect(text(row(element, id))).toContain(
+        'Remove this photo from the gallery? It comes off the series page right away.',
+      );
+    });
   });
 });

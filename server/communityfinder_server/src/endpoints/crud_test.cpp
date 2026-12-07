@@ -6,11 +6,11 @@
 
 #include "endpoints/endpoint_test_helper.h"
 #include "endpoints/web_app.h"
+#include "business_logic/app_seed_test_support.h"
 #include "business_logic/auth/cookie_manager_test_util.h"
 #include "business_logic/auth/person.h"
 #include "business_logic/auth/server_config.h"
-#include "business_logic/create_app_tables.h"
-#include "business_logic/create_framework_tables.h"
+#include "db_schema/categories.h"
 #include "db_schema/config_secrets.h"
 #include "db_schema/event_gallery_photos.h"
 #include "db_schema/event_sources.h"
@@ -20,6 +20,7 @@
 #include "db_schema/guide_pages.h"
 #include "db_schema/organizations.h"
 #include "db_schema/people.h"
+#include "db_schema/permissions.h"
 #include "db_schema/places.h"
 #include "db_schema/roles.h"
 #include "db_schema/series.h"
@@ -205,9 +206,11 @@ TEST(CommunityFinderCrudTest, AdminCanCrudFrameworkTableEndToEnd) {
     Auth::ServerConfig::Shutdown();
 }
 
-// An anonymous caller cannot reach an admin-only table. Note the generic CRUD
-// contract: this is 400 ValidationError ("not an allowed table"), NOT 401/403 —
-// the endpoints gate on allowed-tables membership, not an explicit permission.
+// An anonymous caller cannot reach an admin-only table. The generic CRUD
+// contract (honuware, Beta feedback 11.11): signed out, a table that isn't
+// public is 401 NotAuthenticated, so the SPA can restore a session that ran
+// out; signed in without access it is 400 ValidationError ("not an allowed
+// table").
 TEST(CommunityFinderCrudTest, AnonymousGenericCrudDenied) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
@@ -218,19 +221,15 @@ TEST(CommunityFinderCrudTest, AnonymousGenericCrudDenied) {
         // allowed_tables), so an anonymous read is refused.
         crow::response resp = Handle(helper, crow::HTTPMethod::Get,
                                      "/api/get_table_rows/roles");
-        ASSERT_EQ(resp.code, 400) << resp.body;
+        ASSERT_EQ(resp.code, 401) << resp.body;
         Json::Value body = Json::Value::FromText(resp.body);
-        EXPECT_EQ(body["type"].Get<std::string>(), ErrorCodes::kValidationError);
+        EXPECT_EQ(body["type"].Get<std::string>(), ErrorCodes::kNotAuthenticated);
     });
     Auth::ServerConfig::Shutdown();
 }
 
-// The real seed, in --recreate_database's order: the framework baseline first
-// (the app's manage_events grant looks up its Administrator role), then the app.
-void SeedAsRecreateDatabaseDoes(Transaction& transaction, TestDatabaseUtil& testDb) {
-    PopulateFrameworkTables(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
-    PopulateAppTables(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
-}
+// The real seed, in --recreate_database's order.
+using AppSeedTest::SeedAsRecreateDatabaseDoes;
 
 // EV1 OQ1 (Option A): the site reads the shared vocabularies — and venues —
 // through the generic table reads rather than bespoke endpoints, so a signed-out
@@ -305,7 +304,7 @@ TEST(CommunityFinderCrudTest, AnonymousCannotChangeAPublicTable) {
 // The other half of OQ1: the events pipeline is NOT generically readable. A
 // pending or rejected event, or a reviewer's notes, must never reach a
 // signed-out visitor; approved events go public only through the events
-// endpoints. Refused as 400 (not an allowed table), per the generic contract.
+// endpoints. Refused signed out as 401, per the generic contract.
 TEST(CommunityFinderCrudTest, AnonymousCannotReadTheEventPipeline) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
@@ -318,7 +317,7 @@ TEST(CommunityFinderCrudTest, AnonymousCannotReadTheEventPipeline) {
              {"events", "series", "event_sources", "event_category_assignments"}) {
             crow::response resp = Handle(
                 helper, crow::HTTPMethod::Get, "/api/get_table_rows/" + table);
-            EXPECT_EQ(resp.code, 400) << table << ": " << resp.body;
+            EXPECT_EQ(resp.code, 401) << table << ": " << resp.body;
         }
     });
     Auth::ServerConfig::Shutdown();
@@ -326,8 +325,8 @@ TEST(CommunityFinderCrudTest, AnonymousCannotReadTheEventPipeline) {
 
 // EV3 §4.3: curators read submissions in the generic CRUD editor — there is no
 // bespoke list endpoint — through manage_events' admin_table_permissions row.
-// Who submitted what is never public, so a signed-out visitor and a plain
-// member are refused (400, the generic contract).
+// Who submitted what is never public, so a signed-out visitor (401) and a
+// plain member (400) are refused, per the generic contract.
 TEST(CommunityFinderCrudTest, OnlyManageEventsReadsEventSubmissions) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
@@ -339,7 +338,7 @@ TEST(CommunityFinderCrudTest, OnlyManageEventsReadsEventSubmissions) {
             "/api/get_table_rows/" + std::string(DbSchema::kEventSubmissionsTable);
 
         crow::response signedOut = Handle(helper, crow::HTTPMethod::Get, url);
-        EXPECT_EQ(signedOut.code, 400) << signedOut.body;
+        EXPECT_EQ(signedOut.code, 401) << signedOut.body;
 
         int64_t memberId = EventsEndpointTest::SignIn(
             transaction, testDb, helper, "member@example.com", false);
@@ -380,57 +379,66 @@ TEST(CommunityFinderCrudTest, AdminCannotReadConfigSecretsViaCrud) {
     Auth::ServerConfig::Shutdown();
 }
 
-// get_db_schema powers the admin CRUD editor's table list. An admin gets a JSON
-// metadata object that surfaces the tables they can edit.
-TEST(CommunityFinderCrudTest, AdminGetDbSchemaReturnsShape) {
+// The response to a generic add of one row to `table`, as the curator editors in
+// the admin portal send it (AD1).
+crow::response AddRowAsCaller(EndpointTestHelper& helper, std::string_view table,
+                              const Json::JsonObject& value) {
+    Json::Value body(Json::JsonObject{
+        {"table_name", std::string(table)},
+        {"value", Json::Value(value)},
+    });
+    return Handle(helper, crow::HTTPMethod::Post, "/api/add_item_fetch_primary_key",
+                  body.ToString());
+}
+
+using AppSeedTest::AssignSeededRole;
+using EventsEndpointTest::SignInWithSeededRole;
+
+// get_db_schema is Manage Data's: the whole schema of every table the caller
+// reaches. Since honuware 6908d29 it takes manage_data (AD1), which only the
+// seeded Developer role holds. Curators edit their tables in the admin
+// portal's own editors, and an admin is not a developer by being an admin.
+TEST(CommunityFinderCrudTest, OnlyTheDeveloperRoleGetsTheDbSchema) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
     TestDatabaseUtil testDb;
-    testDb.RunInTransaction("CFAdminGetDbSchema", [&](Transaction& transaction) {
+    testDb.RunInTransaction("CFDeveloperGetDbSchema", [&](Transaction& transaction) {
         EndpointTestHelper helper(transaction, testDb);
-        helper.AddAdminTopLevelTable(transaction, DbSchema::kPeopleTable);
-        helper.AddAdminTopLevelTable(transaction, DbSchema::kRolesTable);
-        LoginAsAdmin(transaction, testDb, helper, "schema-admin@example.com");
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        auto schemaCode = [&] {
+            return Handle(helper, crow::HTTPMethod::Get, "/api/get_db_schema").code;
+        };
 
-        crow::response resp =
-            Handle(helper, crow::HTTPMethod::Get, "/api/get_db_schema");
-        ASSERT_EQ(resp.code, 200) << resp.body;
-        Json::Value body = Json::Value::FromText(resp.body);
-        EXPECT_TRUE(body.HasChildren());
-        // The admin's editable tables appear somewhere in the metadata blob.
-        EXPECT_NE(resp.body.find(std::string(DbSchema::kPeopleTable)),
-                  std::string::npos);
-        EXPECT_NE(resp.body.find(std::string(DbSchema::kRolesTable)),
-                  std::string::npos);
+        SignInWithSeededRole(transaction, testDb, helper, "events@example.com",
+                             DbSchema::kRoleNameCurator);
+        EXPECT_EQ(schemaCode(), 403) << "an events curator";
+        SignInWithSeededRole(transaction, testDb, helper, "guide@example.com",
+                             DbSchema::kRoleNameGuideCurator);
+        EXPECT_EQ(schemaCode(), 403) << "a guide curator";
+        const int64_t adminId = SignInWithSeededRole(
+            transaction, testDb, helper, "admin@example.com", DbSchema::kRoleNameAdmin);
+        EXPECT_EQ(schemaCode(), 403) << "an admin who isn't a developer";
+
+        AssignSeededRole(transaction, testDb, adminId, DbSchema::kRoleNameDeveloper);
+        crow::response developer = Handle(helper, crow::HTTPMethod::Get, "/api/get_db_schema");
+        ASSERT_EQ(developer.code, 200) << developer.body;
+        // The tables a developer edits appear in the metadata.
+        EXPECT_NE(developer.body.find(std::string(DbSchema::kPeopleTable)), std::string::npos);
+        EXPECT_NE(developer.body.find(std::string(DbSchema::kRolesTable)), std::string::npos);
     });
     Auth::ServerConfig::Shutdown();
 }
 
-// The tables get_db_schema offers the caller's table picker (`root_tables`).
-std::set<std::string> RootTables(EndpointTestHelper& helper) {
-    crow::response resp = Handle(helper, crow::HTTPMethod::Get, "/api/get_db_schema");
-    EXPECT_EQ(resp.code, 200) << resp.body;
-    std::set<std::string> tables;
-    if (resp.code != 200) {
-        return tables;
-    }
-    Json::Value body = Json::Value::FromText(resp.body);
-    for (const Json::Value& table : body["root_tables"].GetArray()) {
-        tables.insert(table.Get<std::string>());
-    }
-    return tables;
-}
-
-// CM3 Phase 2 §12.5 and OQ24: the admin area lets in event curators and guide
-// curators, and Manage Data's table list is whatever get_db_schema offers. It
-// offers the public vocabularies plus the tables the caller's permissions
-// reach (admin_table_permissions), so each kind of curator gets their own
-// tables and never the other's private ones, or the framework's.
-TEST(CommunityFinderCrudTest, EachCuratorsTableListHoldsOnlyTheirOwnTables) {
+// CM3 §12.5 and OQ24, and AD1: the admin portal's curator editors read and
+// write through the generic CRUD, so each seeded curator role's table grants
+// (admin_table_permissions) must reach its own tables and the shared venues,
+// and never the other curator's private tables or the framework's. Writes are
+// what show it: venues and the vocabularies are public to read.
+TEST(CommunityFinderCrudTest, EachCuratorRolesGrantsReachOnlyItsOwnTables) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
     TestDatabaseUtil testDb;
-    testDb.RunInTransaction("CFCuratorTableLists", [&](Transaction& transaction) {
+    testDb.RunInTransaction("CFCuratorTableGrants", [&](Transaction& transaction) {
         EndpointTestHelper helper(transaction, testDb);
         SeedAsRecreateDatabaseDoes(transaction, testDb);
 
@@ -454,35 +462,64 @@ TEST(CommunityFinderCrudTest, EachCuratorsTableListHoldsOnlyTheirOwnTables) {
             std::string(DbSchema::kPeopleTable),
             std::string(DbSchema::kRolesTable),
         };
-        auto expectHasAll = [](const std::set<std::string>& tables,
-                               const std::set<std::string>& wanted, std::string_view who) {
-            for (const std::string& table : wanted) {
-                EXPECT_TRUE(tables.count(table)) << who << " should see " << table;
+        // A generic read's answer: 200 inside the caller's reach, 400 outside it.
+        auto expectReads = [&](const std::set<std::string>& tables, int code,
+                               std::string_view who) {
+            for (const std::string& table : tables) {
+                crow::response resp =
+                    Handle(helper, crow::HTTPMethod::Get, "/api/get_table_rows/" + table);
+                EXPECT_EQ(resp.code, code) << who << " reading " << table << ": " << resp.body;
             }
         };
-        auto expectHasNone = [](const std::set<std::string>& tables,
-                                const std::set<std::string>& unwanted, std::string_view who) {
-            for (const std::string& table : unwanted) {
-                EXPECT_FALSE(tables.count(table)) << who << " should not see " << table;
-            }
+        auto addVenue = [&](std::string_view name) {
+            return AddRowAsCaller(helper, DbSchema::kVenuesTable,
+                                  {{std::string(DbSchema::kVenuesName), std::string(name)}});
+        };
+        auto addCategory = [&](std::string_view slug) {
+            return AddRowAsCaller(helper, DbSchema::kCategoriesTable, {
+                {std::string(DbSchema::kCategoriesSlug), std::string(slug)},
+                {std::string(DbSchema::kCategoriesDisplayName), std::string(slug)}});
+        };
+        auto addOrganization = [&](std::string_view slug) {
+            return AddRowAsCaller(helper, DbSchema::kOrganizationsTable, {
+                {std::string(DbSchema::kOrganizationsName), std::string(slug)},
+                {std::string(DbSchema::kOrganizationsSlug), std::string(slug)},
+                {std::string(DbSchema::kOrganizationsOrgKind),
+                 std::string(DbSchema::kOrganizationsOrgKindClubHobby)}});
+        };
+        auto addSeries = [&](std::string_view slug) {
+            return AddRowAsCaller(helper, DbSchema::kSeriesTable, {
+                {std::string(DbSchema::kSeriesTitle), std::string(slug)},
+                {std::string(DbSchema::kSeriesSlug), std::string(slug)}});
         };
 
-        EventsEndpointTest::SignIn(transaction, testDb, helper, "events@example.com", true);
-        const std::set<std::string> eventsCurator = RootTables(helper);
-        expectHasAll(eventsCurator, eventsOnly, "an events curator");
-        EXPECT_TRUE(eventsCurator.count(std::string(DbSchema::kVenuesTable)));
-        expectHasNone(eventsCurator, guideOnly, "an events curator");
-        expectHasNone(eventsCurator, frameworkOnly, "an events curator");
+        SignInWithSeededRole(transaction, testDb, helper, "events@example.com",
+                             DbSchema::kRoleNameCurator);
+        expectReads(eventsOnly, 200, "an events curator");
+        expectReads(guideOnly, 400, "an events curator");
+        expectReads(frameworkOnly, 400, "an events curator");
+        crow::response series = addSeries("curated-series");
+        EXPECT_EQ(series.code, 200) << series.body;
+        crow::response venueByEvents = addVenue("Events Curator's Venue");
+        EXPECT_EQ(venueByEvents.code, 200) << venueByEvents.body;
+        crow::response category = addCategory("curated-category");
+        EXPECT_EQ(category.code, 200) << category.body;
+        crow::response orgByEvents = addOrganization("not-theirs");
+        EXPECT_EQ(orgByEvents.code, 403) << orgByEvents.body;
 
-        int64_t guideCuratorId = EventsEndpointTest::SignIn(
-            transaction, testDb, helper, "guide@example.com", false);
-        helper.GrantPermissionToPerson(
-            transaction, guideCuratorId, DbSchema::kPermissionManageGuide);
-        const std::set<std::string> guideCurator = RootTables(helper);
-        expectHasAll(guideCurator, guideOnly, "a guide curator");
-        EXPECT_TRUE(guideCurator.count(std::string(DbSchema::kVenuesTable)));
-        expectHasNone(guideCurator, eventsOnly, "a guide curator");
-        expectHasNone(guideCurator, frameworkOnly, "a guide curator");
+        SignInWithSeededRole(transaction, testDb, helper, "guide@example.com",
+                             DbSchema::kRoleNameGuideCurator);
+        expectReads(guideOnly, 200, "a guide curator");
+        expectReads(eventsOnly, 400, "a guide curator");
+        expectReads(frameworkOnly, 400, "a guide curator");
+        crow::response org = addOrganization("curated-club");
+        EXPECT_EQ(org.code, 200) << org.body;
+        crow::response venueByGuide = addVenue("Guide Curator's Venue");
+        EXPECT_EQ(venueByGuide.code, 200) << venueByGuide.body;
+        crow::response categoryByGuide = addCategory("not-theirs");
+        EXPECT_EQ(categoryByGuide.code, 403) << categoryByGuide.body;
+        crow::response seriesByGuide = addSeries("not-theirs");
+        EXPECT_EQ(seriesByGuide.code, 403) << seriesByGuide.body;
     });
     Auth::ServerConfig::Shutdown();
 }

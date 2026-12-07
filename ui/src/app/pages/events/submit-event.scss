@@ -60,12 +60,29 @@
   gap: 8px;
 }
 
-// A date row: the start's date and time, then the end's time and date. Each
-// pair stays together, so a narrow row wraps between them.
-.submit-event__pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+// A date row: its two `.date-time-pair` lines (styles.scss), dates then
+// times, and any note or error under them, with the row's × beside them. On
+// a phone the pickers take the whole width, so the × gives way to a
+// labelled "Remove date N" button under the row (found in the 12/5
+// walkthrough: a bare × on a line of its own, above the row's note).
+.submit-event__date-fields {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.submit-event__remove-labelled {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .submit-event__remove-icon {
+    display: none;
+  }
+
+  .submit-event__remove-labelled {
+    display: inline-flex;
+  }
 }
 
 .submit-event__date + .submit-event__date {
@@ -79,7 +96,6 @@
 
 .submit-event__date .submit-event__error,
 .submit-event__end-note {
-  flex-basis: 100%;
   margin-top: 0;
 }
 

@@ -61,6 +61,8 @@
       [photos]="detail.gallery"
       [title]="detail.series.title"
       [pageUrl]="pageUrl()"
+      targetType="series"
+      [targetId]="detail.series.id"
     />
 
     <h2 class="series-detail__subtitle">Upcoming dates</h2>
@@ -83,6 +85,9 @@
       [status]="detail.series.status"
       [lastVerifiedAtUs]="detail.series.last_verified_at_us"
       closedLabel="Ended"
+      targetType="series"
+      [targetId]="detail.series.id"
+      [pageTitle]="detail.series.title"
     />
   }
 </article>

@@ -23,6 +23,7 @@ describe('Footer', () => {
       ['Venues', '/guide/venues'],
       ['Organizations', '/guide/orgs'],
       ['Submit an event', '/events/submit'],
+      ["Tell us what we're missing", '/tips'],
     ]);
   });
 

@@ -53,6 +53,16 @@
 #include "admin_event_search.h"
 #include "photo_removal_requests.h"
 
+// CM1 — feedback loops: reports and tips, claims, the curators' queue and its
+// two scheduled jobs.
+#include "admin_feedback.h"
+#include "admin_feedback_jobs.h"
+#include "listing_claims.h"
+#include "listing_reports.h"
+
+// AD1 — the curator editors' delete check: what still points at a record.
+#include "get_record_references.h"
+
 namespace Endpoints {
 
 // Anchor every endpoint's translation unit into the final link.
@@ -128,6 +138,16 @@ void RegisterAllEndpoints() {
 
     // CM3 Phase 2 — photo-removal requests, the public form (§12.3).
     anchor = reinterpret_cast<AnchorFunc>(&Endpoints::PostPhotoRemovalRequest);
+
+    // CM1 — feedback loops. One anchor per TU; each TU's other routes ride
+    // along (reports: six routes; claims: four; the queue: ten; the jobs: two).
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::PostListingReport);
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::PostListingClaim);
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::GetAdminFeedbackReports);
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::PostAdminNotifyFeedbackQueue);
+
+    // AD1 — the curator editors' delete check.
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::GetRecordReferences);
 }
 
 }  // namespace Endpoints

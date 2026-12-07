@@ -70,6 +70,9 @@
       <app-freshness-footer
         [status]="detail.organization.status"
         [lastVerifiedAtUs]="detail.organization.last_verified_at_us"
+        targetType="organization"
+        [targetId]="detail.organization.id"
+        [pageTitle]="detail.organization.name"
       />
     </ng-template>
   </app-adult-gate>

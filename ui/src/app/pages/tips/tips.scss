@@ -1,0 +1,18 @@
+.tips {
+  padding: 16px;
+  max-width: 760px;
+}
+
+.tips__title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.tips__lead,
+.tips__events {
+  margin: 0 0 12px;
+}
+
+.tips__events a {
+  color: var(--mat-sys-primary);
+}

@@ -53,9 +53,17 @@ namespace DbSchema {
 
 	// Gates editing the guide: through admin_table_permissions, every guide
 	// table plus `venues` (verifying venue facts is a guide curator's job, GD2
-	// OQ3) in the generic CRUD editor; and previewing unpublished pages. Lives
+	// OQ3) through the generic CRUD, which the admin portal's editors use (AD1);
+	// and previewing unpublished pages. Lives
 	// with the table whose preview it gates, as manage_events lives in events.h.
 	inline constexpr std::string_view kPermissionManageGuide = "manage_guide";
+	// AD1: the seeded role that holds manage_guide and nothing else, so an admin
+	// makes a guide curator on the Roles page (making a role takes Manage Data,
+	// a developer's tool). Lower case like kRoleNameCurator.
+	inline constexpr std::string_view kRoleNameGuideCurator = "guide_curator";
+	inline constexpr std::string_view kRoleGuideCuratorDescription =
+		"Curates the guide: edits its pages, venue profiles, organizations, places, "
+		"service listings, their scenes and links, and venues' facts.";
 
 	void MakeGuidePagesTable(DatabaseInfo databaseInfo);
 

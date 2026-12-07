@@ -24,7 +24,14 @@ describe('OrganizationProfilePage', () => {
       'https://example.org/harbor-voices-chorus',
     );
     // Verified 90 days ago.
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified July 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified July 2026');
+    // CM1: reports and claims name the organization.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe(
+      'organization:302',
+    );
+    expect(element.querySelector('app-claim-listing')?.getAttribute('data-target')).toBe(
+      'organization:302',
+    );
     expect(TestBed.inject(DOCUMENT).title).toBe('Harbor Voices Chorus · CommunityFinder');
   });
 
@@ -36,7 +43,7 @@ describe('OrganizationProfilePage', () => {
     expect(facts(element)['Where']).toBe('Countywide, or it moves around');
     expect(texts(element, '.scene-chips__chip')).toEqual(['Jocks & sports']);
     expect(texts(element, '.link-out-card__label')).toEqual(['League sign-ups']);
-    expect(text(element.querySelector('app-freshness-footer'))).toBe(
+    expect(text(element.querySelector('.freshness-footer'))).toBe(
       'Seasonal Verified September 2026',
     );
   });

@@ -88,6 +88,9 @@
       <app-freshness-footer
         [status]="intro.status"
         [lastVerifiedAtUs]="intro.last_verified_at_us"
+        targetType="guide_page"
+        [targetId]="intro.id"
+        [pageTitle]="intro.title"
       />
     }
   }

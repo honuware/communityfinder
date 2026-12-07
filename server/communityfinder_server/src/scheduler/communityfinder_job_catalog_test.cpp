@@ -28,7 +28,7 @@ JobTarget ValidTarget() {
 // Every field 0 (aggregate order), so a test can switch on just the ones it
 // wants.
 JobIntervals AllOff() {
-    return { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    return { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 }
 
 TEST(CommunityFinderJobCatalogTest, TheDefaultsBuildEveryJobButTheReservedTwo) {
@@ -39,6 +39,8 @@ TEST(CommunityFinderJobCatalogTest, TheDefaultsBuildEveryJobButTheReservedTwo) {
     const Expected expected[] = {
         { "archive_past_events", 3600 },
         { "expire_unreviewed_events", 3600 },
+        { "notify_feedback_queue", 300 },
+        { "purge_old_feedback", 86400 },
         { "cleanup_expired_tokens", 86400 },
         { "cleanup_login_attempts", 86400 },
         { "cleanup_scaled_photos", 86400 },
@@ -104,7 +106,7 @@ TEST(CommunityFinderJobCatalogTest, ZeroOrNegativeIntervalsDropAJob) {
     intervals.archivePastEventsSeconds = 0;
     intervals.photoCleanupSeconds = -1;
     const std::vector<Scheduler::ScheduledJob> jobs = BuildCommunityFinderJobs(ValidTarget(), intervals);
-    EXPECT_EQ(jobs.size(), 5u);
+    EXPECT_EQ(jobs.size(), 7u);
     EXPECT_EQ(FindByName(jobs, "archive_past_events"), nullptr);
     EXPECT_EQ(FindByName(jobs, "cleanup_scaled_photos"), nullptr);
     EXPECT_NE(FindByName(jobs, "expire_unreviewed_events"), nullptr);

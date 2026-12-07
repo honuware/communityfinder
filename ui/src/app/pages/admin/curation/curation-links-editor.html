@@ -1,0 +1,142 @@
+<section class="links-editor">
+  <h2 class="links-editor__title">Links</h2>
+  <p class="links-editor__hint">
+    Its website, group chat, social accounts and the like, in the order the page lists them. Each
+    saves as soon as it's added, changed or removed.
+  </p>
+
+  @if (loading()) {
+    <mat-progress-spinner mode="indeterminate" diameter="28" />
+  } @else if (failed()) {
+    <p class="links-editor__error">The links couldn't be loaded. Please try again.</p>
+  } @else if (rows().length === 0) {
+    <p class="links-editor__hint">No links yet.</p>
+  } @else {
+    <ol class="links-editor__list">
+      @for (row of rows(); track row.id; let index = $index, first = $first, final = $last) {
+        <li class="links-editor__row" [attr.data-id]="row.id">
+          <div class="links-editor__details">
+            <span class="links-editor__label">{{ row.label }}</span>
+            <span class="links-editor__platform">{{ platformLabel(row.platform) }}</span>
+            <a class="links-editor__url" [href]="row.url" target="_blank" rel="noopener">{{
+              row.url
+            }}</a>
+          </div>
+          <div class="links-editor__actions">
+            <button
+              mat-button
+              type="button"
+              [disabled]="first || busy()"
+              (click)="move(index, -1)"
+              [attr.aria-label]="'Move ' + row.label + ' up'"
+            >
+              Up
+            </button>
+            <button
+              mat-button
+              type="button"
+              [disabled]="final || busy()"
+              (click)="move(index, 1)"
+              [attr.aria-label]="'Move ' + row.label + ' down'"
+            >
+              Down
+            </button>
+            <button
+              mat-button
+              type="button"
+              [disabled]="busy() || editingId() === row.id"
+              (click)="startEdit(row)"
+              [attr.aria-label]="'Edit ' + row.label"
+            >
+              Edit
+            </button>
+            <button
+              mat-button
+              type="button"
+              [disabled]="busy()"
+              (click)="askToRemove(row)"
+              [attr.aria-label]="'Remove ' + row.label"
+              [attr.data-remove-id]="row.id"
+            >
+              Remove
+            </button>
+          </div>
+          @if (editingId() === row.id) {
+            <form
+              class="links-editor__form"
+              [formGroup]="editForm"
+              (ngSubmit)="saveEdit(row)"
+              [attr.aria-label]="'Edit ' + row.label"
+            >
+              <mat-form-field appearance="outline">
+                <mat-label>Text</mat-label>
+                <input matInput formControlName="label" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Goes to</mat-label>
+                <mat-select formControlName="platform">
+                  @for (platform of platforms; track platform.value) {
+                    <mat-option [value]="platform.value">{{ platform.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="links-editor__wide">
+                <mat-label>Address</mat-label>
+                <input matInput type="url" formControlName="url" />
+              </mat-form-field>
+              @if (editError()) {
+                <p class="links-editor__error">{{ editError() }}</p>
+              }
+              <div class="links-editor__buttons">
+                <button mat-flat-button type="submit" [disabled]="busy()">Save</button>
+                <button mat-button type="button" [disabled]="busy()" (click)="cancelEdit()">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          }
+          @if (confirmingRemoveId() === row.id) {
+            <div
+              class="links-editor__confirm"
+              role="alertdialog"
+              [attr.aria-labelledby]="'link-remove-' + row.id"
+              (keydown.escape)="cancelRemove()"
+            >
+              <p [id]="'link-remove-' + row.id">
+                Remove {{ row.label }}? It comes off the page right away.
+              </p>
+              <button mat-flat-button type="button" (click)="remove(row)">Remove it</button>
+              <button #keepButton mat-button type="button" (click)="cancelRemove()">Keep it</button>
+            </div>
+          }
+        </li>
+      }
+    </ol>
+  }
+
+  <form class="links-editor__form links-editor__add" [formGroup]="addForm" (ngSubmit)="add()">
+    <h3 class="links-editor__add-title">Add a link</h3>
+    <mat-form-field appearance="outline">
+      <mat-label>Text</mat-label>
+      <input matInput formControlName="label" />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Goes to</mat-label>
+      <mat-select formControlName="platform">
+        @for (platform of platforms; track platform.value) {
+          <mat-option [value]="platform.value">{{ platform.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="links-editor__wide">
+      <mat-label>Address</mat-label>
+      <input matInput type="url" formControlName="url" placeholder="https://" />
+    </mat-form-field>
+    @if (addError()) {
+      <p class="links-editor__error">{{ addError() }}</p>
+    }
+    <div class="links-editor__buttons">
+      <button mat-stroked-button type="submit" [disabled]="busy()">Add link</button>
+    </div>
+  </form>
+</section>

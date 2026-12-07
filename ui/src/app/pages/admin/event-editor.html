@@ -26,51 +26,50 @@
     <fieldset class="event-editor__group">
       <legend>When</legend>
       <p class="event-editor__hint">
-        Times are Seattle time (Pacific). The end is optional; give an end date only when it ends on
-        a later day.
+        Times are Seattle time (Pacific). The end follows the start as you pick it. Clear the end
+        time if it has no set end.
       </p>
       <!-- One pass per load: a new `load` number remakes the pickers with the
-           loaded event's times (see PickerStarts). -->
+           loaded event's times (see PickerStarts). The dates share a line,
+           then the times. -->
       @for (starts of [pickerStarts()]; track starts.load) {
-        <div class="event-editor__times">
-          <div class="event-editor__pair">
-            <hw-simple-date
-              #startDatePicker
-              type="date"
-              [dataInfo]="startPickerField"
-              [value]="starts.startDate"
-              (valueChange)="syncPicked(form.controls.startDate, startDatePicker)"
-              (input)="syncPicked(form.controls.startDate, startDatePicker)"
-            />
-            <hw-simple-date
-              #startTimePicker
-              type="time"
-              [timeIncrementMinutes]="15"
-              [dataInfo]="startPickerField"
-              [value]="starts.startTime"
-              (valueChange)="syncPicked(form.controls.startTime, startTimePicker)"
-              (input)="syncPicked(form.controls.startTime, startTimePicker)"
-            />
-          </div>
-          <div class="event-editor__pair">
-            <hw-simple-date
-              #endTimePicker
-              type="time"
-              [timeIncrementMinutes]="15"
-              [dataInfo]="endPickerField"
-              [value]="starts.endTime"
-              (valueChange)="syncPicked(form.controls.endTime, endTimePicker)"
-              (input)="syncPicked(form.controls.endTime, endTimePicker)"
-            />
-            <hw-simple-date
-              #endDatePicker
-              type="date"
-              [dataInfo]="endPickerField"
-              [value]="starts.endDate"
-              (valueChange)="syncPicked(form.controls.endDate, endDatePicker)"
-              (input)="syncPicked(form.controls.endDate, endDatePicker)"
-            />
-          </div>
+        <div class="date-time-pair">
+          <hw-simple-date
+            #startDatePicker
+            type="date"
+            [dataInfo]="startPickerField"
+            [value]="starts.startDate"
+            (valueChange)="startDatePicked(startDatePicker, endDatePicker)"
+            (input)="startDatePicked(startDatePicker, endDatePicker)"
+          />
+          <hw-simple-date
+            #endDatePicker
+            type="date"
+            [dataInfo]="endPickerField"
+            [value]="starts.endDate"
+            (valueChange)="syncPicked(form.controls.endDate, endDatePicker)"
+            (input)="syncPicked(form.controls.endDate, endDatePicker)"
+          />
+        </div>
+        <div class="date-time-pair">
+          <hw-simple-date
+            #startTimePicker
+            type="time"
+            [timeIncrementMinutes]="15"
+            [dataInfo]="startPickerField"
+            [value]="starts.startTime"
+            (valueChange)="startTimePicked(startTimePicker, endTimePicker, endDatePicker)"
+            (input)="startTimePicked(startTimePicker, endTimePicker, endDatePicker)"
+          />
+          <hw-simple-date
+            #endTimePicker
+            type="time"
+            [timeIncrementMinutes]="15"
+            [dataInfo]="endPickerField"
+            [value]="starts.endTime"
+            (valueChange)="syncPicked(form.controls.endTime, endTimePicker)"
+            (input)="syncPicked(form.controls.endTime, endTimePicker)"
+          />
         </div>
       }
       @if (endNote(); as note) {

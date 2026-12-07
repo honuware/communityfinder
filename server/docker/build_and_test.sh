@@ -24,7 +24,7 @@
 #
 # Overridable:
 #   SRC_DIR / BUILD_DIR / HONUWARE_SRC_DIR   see build_common.sh
-#   MIN_EXPECTED_TESTS                       floor for the count assertion (2562)
+#   MIN_EXPECTED_TESTS                       floor for the count assertion (2845)
 #
 # THE FLOOR TRACKS THE COUNT AND MUST BE RAISED AS THE SUITE GROWS (honuware
 # Phase 12.1). It exists to catch a suite that silently stops running -- the
@@ -54,6 +54,21 @@
 # the Curator role, photo-removal requests, sample media, the startup schema
 # check and the upload limit), pinned to honuware 0b249be (Windows and Linux
 # agree); floor raised to 2562.
+# Actual count 2026-12-05: 2799 at the CM1 bucket exit (reports, tips, claims,
+# the feedback queue, its paced emails and clean-up, and the test_helper
+# commands), pinned to honuware 7635ec2 (Windows and Linux agree); floor raised
+# to 2789.
+# Actual count 2026-12-05: 2802 after CM1's live walkthrough fixes (a venue's
+# verified stamp reaching its guide profile, the queue's "can notify" flag, and
+# the curators' email naming their pace), pinned to honuware 7635ec2; floor
+# raised to 2792.
+# Actual count 2026-12-06: 2849 with AD1 (Manage Data for developers only: the
+# Developer role and honuware's route census, the guide curator role and its
+# migration, the admin user endpoints refusing before the body), pinned to
+# honuware 6908d29 (strict pinned Linux gate); floor raised to 2839.
+# Actual count 2026-12-06: 2855 after AD1's walkthrough found curators couldn't
+# delete a venue (the delete check's reference counts moved to the server),
+# pinned to honuware 6908d29 (strict pinned Linux gate); floor raised to 2845.
 
 set -euo pipefail
 
@@ -73,7 +88,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # accumulate; never lower it to make a broken endpoint anchor pass -- a silent drop
 # in the count (routes/tests vanishing at -O2 while the exit code stays 0) is
 # exactly what it guards.
-MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-2562}
+MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-2845}
 
 cf_build communityfinder_tests
 

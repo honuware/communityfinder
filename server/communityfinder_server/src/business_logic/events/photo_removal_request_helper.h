@@ -2,13 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <deque>
-#include <map>
-#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "business_logic/feedback/visitor_rate_limiter.h"
 #include "sql_util/database_access/database_helper.h"
 #include "util/mail/mail_helper.h"
 
@@ -22,11 +20,17 @@ namespace Events {
 
 // CM3 Phase 2 §12.2–12.3 (OQ11, OQ19) — "Ask us to remove a photo". The
 // gallery's form sends what the old mailto said; this checks it and emails the
-// site address plus everyone holding manage_events. Nothing is stored: the
-// email is the request.
+// site address plus everyone holding manage_events. CM1 §3.7 (OQ2): it also
+// joins the feedback queue as a photo_removal report on the event or series,
+// so a curator can resolve it once the photo is down. The email goes exactly
+// as before, and the row is kept even when every email fails.
 
 // What a visitor sends. Everything is trimmed before it's checked.
 struct PhotoRemovalRequest {
+    // The event or series the gallery belongs to: "event" or "series" and its
+    // id. Without a valid one the request is still emailed, just not queued.
+    std::string targetType;
+    int64_t targetId = 0;
     // The page the photo is on, site-relative ("/events/12"). The email's link
     // is built from the site's own address, so it can never point off-site.
     std::string pagePath;
@@ -67,6 +71,9 @@ struct PhotoRemovalResult {
     std::string errorField;  // the request field, as the endpoint names it
     std::string errorMessage;
     int64_t emailsSent = 0;
+    // The listing_reports row it joined the queue as; 0 when it had no valid
+    // target (or was dropped or refused).
+    int64_t reportId = 0;
 };
 
 struct PhotoRemovalEmail {
@@ -85,27 +92,10 @@ PhotoRemovalEmail RenderPhotoRemovalEmail(
 // lengths, and a reply address that looks like one. ok when it passes.
 PhotoRemovalResult CheckPhotoRemovalRequest(PhotoRemovalRequest& request);
 
-// A rolling-window count per visitor plus a site-wide one, in memory. A
-// restart forgets it, which is fine for a form this rare; only accepted
-// requests are counted, so memory stays bounded by the site-wide limit.
-class PhotoRemovalRateLimiter {
-public:
-    PhotoRemovalRateLimiter(int64_t maxPerVisitor, int64_t maxSiteWide, int64_t windowUs);
-
-    // True, counting it, when `visitor` may send one more at `nowUs`.
-    bool TryAcquire(std::string_view visitor, int64_t nowUs);
-    void Clear();
-
-private:
-    void Expire(int64_t nowUs);
-
-    const int64_t maxPerVisitor_;
-    const int64_t maxSiteWide_;
-    const int64_t windowUs_;
-    std::mutex mutex_;
-    std::map<std::string, std::deque<int64_t>, std::less<>> byVisitor_;
-    std::deque<int64_t> siteWide_;
-};
+// A rolling-window count per visitor plus a site-wide one, in memory. CM1
+// §3.1 moved it to Feedback::VisitorRateLimiter so reports and tips share it;
+// photo removal keeps its own instance and its own limits (3 and 20).
+using PhotoRemovalRateLimiter = Feedback::VisitorRateLimiter;
 
 // The one the endpoint uses, with the limits above. Tests Clear() it first.
 PhotoRemovalRateLimiter& SharedPhotoRemovalRateLimiter();
@@ -119,9 +109,10 @@ public:
     // confirmed email are left out.
     ::Mail::MailAddressList Recipients(Transaction& transaction, Secrets::SecretsHelper& secrets);
 
-    // The honeypot, the checks, the rate limit, then one email per recipient,
-    // so curators' addresses aren't shown to each other. ok when at least one
-    // went; NOT_SENT when none did.
+    // The honeypot, the checks, the rate limit, the queue row (when the target
+    // is a real event or series), then one email per recipient, so curators'
+    // addresses aren't shown to each other. ok when at least one went;
+    // NOT_SENT when none did, with the queue row kept.
     PhotoRemovalResult Send(
         Transaction& transaction,
         Secrets::SecretsHelper& secrets,

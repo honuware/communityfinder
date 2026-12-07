@@ -49,3 +49,13 @@
   font-size: 0.85rem;
   opacity: 0.72;
 }
+
+// The Feedback tile's waiting count (CM1 §5.7).
+.admin-dashboard__count {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}

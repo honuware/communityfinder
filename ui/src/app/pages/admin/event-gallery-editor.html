@@ -1,10 +1,15 @@
 <section class="gallery-editor">
-  <h4 class="gallery-editor__title">
+  <ng-template #title>
     Gallery
     @if (maxPhotos(); as max) {
       <span class="gallery-editor__count">{{ rows().length }} of {{ max }} photos</span>
     }
-  </h4>
+  </ng-template>
+  @if (headingLevel() === 2) {
+    <h2 class="gallery-editor__title"><ng-container [ngTemplateOutlet]="title" /></h2>
+  } @else {
+    <h4 class="gallery-editor__title"><ng-container [ngTemplateOutlet]="title" /></h4>
+  }
 
   @if (loading()) {
     <mat-progress-spinner mode="indeterminate" diameter="28" />
@@ -105,7 +110,10 @@
           }
           @if (confirmingRemoveId() === row.id) {
             <div class="gallery-editor__confirm" role="alertdialog">
-              <p>Remove this photo from the gallery? It comes off the event's page right away.</p>
+              <p>
+                Remove this photo from the gallery? It comes off the
+                {{ owner()?.noun ?? 'event' }} page right away.
+              </p>
               <button mat-flat-button type="button" (click)="remove(row)">Remove it</button>
               <button mat-button type="button" (click)="cancelRemove()">Keep it</button>
             </div>
@@ -116,7 +124,11 @@
   }
 
   <form class="gallery-editor__add" [formGroup]="addForm" (ngSubmit)="add()">
-    <h5 class="gallery-editor__add-title">Add photo</h5>
+    @if (headingLevel() === 2) {
+      <h3 class="gallery-editor__add-title">Add photo</h3>
+    } @else {
+      <h5 class="gallery-editor__add-title">Add photo</h5>
+    }
     <app-photo-policy-note />
     <hw-photo-upload [tableName]="'event_gallery_photos'" [tableItemId]="0" [deferUpload]="true" />
     <mat-form-field appearance="outline" class="gallery-editor__wide" subscriptSizing="dynamic">

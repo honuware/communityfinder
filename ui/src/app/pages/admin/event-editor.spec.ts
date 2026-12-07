@@ -20,7 +20,7 @@ import {
 } from '../../core/utils/video-links';
 import { EditRequest, EventEditor, SavedEvent } from './event-editor';
 import { EventGalleryEditor } from './event-gallery-editor';
-import { EMPTY_EVENT_FORM } from './manage-events-form';
+import { EMPTY_EVENT_FORM, NEW_EVENT_FORM } from './manage-events-form';
 
 // Wed Aug 12, 2026, 3:00 PM Pacific: the mock dataset's reference week.
 const NOW_US = pacificWallClockToUs(2026, 8, 12, 15);
@@ -148,36 +148,131 @@ describe('EventEditor', () => {
   });
 
   describe('dates and times', () => {
-    it('picks them with the honuware pickers, start then end', () => {
+    it('picks them with the honuware pickers: the dates on one line, then the times', () => {
       const { fixture, element } = create();
       expect(pickers(fixture).map((picker) => picker.type)).toEqual([
         'date',
-        'time',
-        'time',
         'date',
+        'time',
+        'time',
       ]);
-      expect(pickers(fixture)[1].timeIncrementMinutes).toBe(15);
-      const labels = Array.from(element.querySelectorAll('hw-simple-date mat-label')).map(text);
-      expect(labels).toEqual(['Start date', 'Start time', 'End time', 'End date']);
+      expect(pickers(fixture)[2].timeIncrementMinutes).toBe(15);
+      const lines = Array.from(element.querySelectorAll('.date-time-pair')).map((line) =>
+        Array.from(line.querySelectorAll('hw-simple-date mat-label')).map(text),
+      );
+      expect(lines).toEqual([
+        ['Start date', 'End date'],
+        ['Start time', 'End time'],
+      ]);
       expect(element.querySelectorAll('mat-datepicker-toggle').length).toBe(2);
       expect(element.querySelectorAll('mat-timepicker-toggle').length).toBe(2);
       expect(element.querySelector('input[type="date"], input[type="time"]')).toBeNull();
     });
 
+    it('starts a new event at 10 AM – 11 AM, with no date', () => {
+      const { editor, element } = create();
+      expect(pickerInputs(element).map(shown)).toEqual(['', '', '10:00 AM', '11:00 AM']);
+      expect(editor.form.getRawValue()).toMatchObject({
+        startDate: '',
+        startTime: '10:00',
+        endDate: '',
+        endTime: '11:00',
+      });
+    });
+
+    it('gives a blank end date the start date, then moves it as far as the start moves', () => {
+      const { editor, fixture, element } = create();
+      const [startDate, endDate] = pickerInputs(element);
+      typeInto(fixture, startDate, '8/14/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('8/14/2026');
+      expect(editor.form.controls.endDate.value).toBe('2026-08-14');
+
+      typeInto(fixture, startDate, '8/20/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('8/20/2026');
+      expect(editor.form.controls.endDate.value).toBe('2026-08-20');
+
+      // A three-day festival keeps its length (EV3 OQ13).
+      typeInto(fixture, endDate, '8/22/2026');
+      typeInto(fixture, startDate, '8/27/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('8/29/2026');
+      expect(editor.form.controls.endDate.value).toBe('2026-08-29');
+
+      // Cleared and typed again: it moves from the last whole start date.
+      typeInto(fixture, startDate, '');
+      expect(editor.form.controls.endDate.value).toBe('2026-08-29');
+      typeInto(fixture, startDate, '8/25/2026');
+      expect(editor.form.controls.endDate.value).toBe('2026-08-27');
+    });
+
+    it('moves the end time by as much as the start time moves', () => {
+      const { editor, fixture, element } = create();
+      const [startDate, , startTime, endTime] = pickerInputs(element);
+      typeInto(fixture, startDate, '8/14/2026');
+      // 10–11, start to 2 PM: ends at 3 PM.
+      typeInto(fixture, startTime, '2:00 PM');
+      expect(shown(pickerInputs(element)[3])).toBe('3:00 PM');
+      expect(editor.form.controls.endTime.value).toBe('15:00');
+
+      // 10–11:30, start to 3 PM: ends at 4:30 PM.
+      typeInto(fixture, startTime, '10:00 AM');
+      typeInto(fixture, endTime, '11:30 AM');
+      typeInto(fixture, startTime, '3:00 PM');
+      expect(shown(pickerInputs(element)[3])).toBe('4:30 PM');
+      expect(editor.form.getRawValue()).toMatchObject({
+        startDate: '2026-08-14',
+        startTime: '15:00',
+        endDate: '2026-08-14',
+        endTime: '16:30',
+      });
+    });
+
+    it('waits out a start time typed half-way, then moves from the last whole one', () => {
+      const { editor, fixture, element } = create();
+      const [, , startTime] = pickerInputs(element);
+      typeInto(fixture, startTime, '');
+      expect(editor.form.controls.endTime.value).toBe('11:00');
+      typeInto(fixture, startTime, '1:00 PM');
+      expect(editor.form.controls.endTime.value).toBe('14:00');
+    });
+
+    it('takes the end to the next day when the start moves late, and back', () => {
+      const { editor, fixture, element } = create();
+      const [startDate, , startTime] = pickerInputs(element);
+      typeInto(fixture, startDate, '8/14/2026');
+      typeInto(fixture, startTime, '11:30 PM');
+      expect(pickerInputs(element).map(shown)).toEqual([
+        '8/14/2026',
+        '8/15/2026',
+        '11:30 PM',
+        '12:30 AM',
+      ]);
+      typeInto(fixture, startTime, '9:00 PM');
+      expect(editor.form.getRawValue()).toMatchObject({ endDate: '2026-08-14', endTime: '22:00' });
+    });
+
     it('shows the opened event’s times, and keeps what is typed', () => {
       const { editor, fixture, element } = create({ id: LEATHER_NIGHT });
-      // 9 PM – 2 AM: the end time alone says it, so the end date is blank and
-      // the note says when it ends.
-      expect(pickerInputs(element).map(shown)).toEqual(['8/14/2026', '9:00 PM', '2:00 AM', '']);
-      expect(text(element.querySelector('.event-editor__end-note'))).toBe(
-        'Ends the next day: Sat, Aug 15, 2:00 AM.',
-      );
-      const [startDate, startTime] = pickerInputs(element);
+      // 9 PM – 2 AM: the end date says the next day.
+      expect(pickerInputs(element).map(shown)).toEqual([
+        '8/14/2026',
+        '8/15/2026',
+        '9:00 PM',
+        '2:00 AM',
+      ]);
+      expect(element.querySelector('.event-editor__end-note')).toBeNull();
+      const [startDate, , startTime] = pickerInputs(element);
+      // A week later: the end date moves a week too (EV3 OQ13), so it still
+      // ends the next morning, and the end date says so.
       typeInto(fixture, startDate, '8/21/2026');
+      expect(shown(pickerInputs(element)[1])).toBe('8/22/2026');
+      expect(element.querySelector('.event-editor__end-note')).toBeNull();
+      // An hour later: so is the end.
       typeInto(fixture, startTime, '10:00 PM');
       expect(editor.form.getRawValue()).toMatchObject({
         startDate: '2026-08-21',
         startTime: '22:00',
+        endDate: '2026-08-22',
+        endTime: '03:00',
       });
       expect(shown(pickerInputs(element)[0])).toBe('8/21/2026');
     });
@@ -203,6 +298,11 @@ describe('EventEditor', () => {
       fixture.detectChanges();
       expect(text(note())).toBe('Ends the next day: Sat, Aug 15, 2:00 AM.');
 
+      // An end date on the start's own day reads the same way.
+      editor.form.patchValue({ endDate: '2026-08-14' });
+      fixture.detectChanges();
+      expect(text(note())).toBe('Ends the next day: Sat, Aug 15, 2:00 AM.');
+
       editor.form.patchValue({ endDate: '2026-08-15' });
       fixture.detectChanges();
       expect(note()).toBeNull();
@@ -219,6 +319,7 @@ describe('EventEditor', () => {
         description: 'Dress code encouraged, not enforced. Coat check at the door.',
         startDate: '2026-08-14',
         startTime: '21:00',
+        endDate: '2026-08-15',
         endTime: '02:00',
         venueId: '1',
         costText: '$10 cover',
@@ -345,10 +446,10 @@ describe('EventEditor', () => {
   });
 
   describe('a new event', () => {
-    it('starts blank', () => {
+    it('starts blank but for its 10 AM – 11 AM times', () => {
       const { editor, element } = create();
       expect(editor.editingId()).toBeNull();
-      expect(editor.form.getRawValue()).toEqual(EMPTY_EVENT_FORM);
+      expect(editor.form.getRawValue()).toEqual(NEW_EVENT_FORM);
       expect(element.querySelector('.event-editor__heading')).toBeNull();
       expect(text(element.querySelector('button[type="submit"]'))).toBe('Add event');
     });
@@ -394,9 +495,9 @@ describe('EventEditor', () => {
       expect(saved).toEqual([{ id: added['id'], added: true }]);
       // Ready for the next one, pickers included.
       expect(editor.editingId()).toBeNull();
-      expect(editor.form.getRawValue()).toEqual(EMPTY_EVENT_FORM);
+      expect(editor.form.getRawValue()).toEqual(NEW_EVENT_FORM);
       expect(editor.selectedCategoryIds()).toEqual([]);
-      expect(pickerInputs(element).map(shown)).toEqual(['', '', '', '']);
+      expect(pickerInputs(element).map(shown)).toEqual(['', '', '10:00 AM', '11:00 AM']);
     });
 
     it('writes no tag rows for a series event left unchecked, so it keeps the series’', async () => {

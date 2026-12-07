@@ -7,9 +7,12 @@
 
 #include "business_logic/auth/person.h"
 #include "db_schema/events.h"
+#include "db_schema/listing_reports.h"
 #include "db_schema/people.h"
 #include "db_schema/permissions.h"
 #include "sql_util/database_access/transaction.h"
+#include "sql_util/table_helpers/listing_reports.h"
+#include "sql_util/table_helpers/listing_test_support.h"
 #include "sql_util/table_helpers/people.h"
 #include "sql_util/table_helpers/permissions.h"
 #include "sql_util/table_helpers/role_assignments.h"
@@ -19,6 +22,7 @@
 #include "util/mail/mail_helper_test_util.h"
 #include "util/secrets/secret_keys.h"
 #include "util/secrets/secrets_helper.h"
+#include "util/types.h"
 
 // CM3 Phase 2 §12.2 — photo-removal requests: the checks, the email, the rate
 // limit, and who it goes to.
@@ -142,6 +146,10 @@ TEST(PhotoRemovalRequestHelperTest, TheEmailEscapesWhatWasTypedAndLinksOnlyToThi
     // No reply address given: it says so, and there's no mailto.
     EXPECT_NE(email.bodyHtml.find("They left no reply address."), std::string::npos);
     EXPECT_EQ(email.bodyHtml.find("mailto:"), std::string::npos);
+    // AD1: where to take a photo down, in the admin portal rather than Manage
+    // Data (a developer's tool).
+    EXPECT_NE(email.bodyHtml.find("a series' is in the series editor"), std::string::npos);
+    EXPECT_EQ(email.bodyHtml.find("Gallery Photos"), std::string::npos);
     // mailio needs \r\n throughout.
     for (size_t at = email.bodyHtml.find('\n'); at != std::string::npos; at = email.bodyHtml.find('\n', at + 1)) {
         ASSERT_GT(at, 0u);
@@ -266,6 +274,71 @@ TEST(PhotoRemovalRequestHelperTest, EachRecipientGetsTheirOwnEmail) {
         EXPECT_EQ(helper.Send(transaction, *secrets, mail, MakeRemovalRequest(), tight, "198.51.100.9", 1).errorCode,
                   kPhotoRemovalErrorRateLimited);
         EXPECT_EQ(mail->GetMessages().size(), before);
+    });
+}
+
+// CM1 §3.7 (OQ2): the request also joins the feedback queue, even when no
+// email could go.
+TEST(PhotoRemovalRequestHelperTest, ARequestJoinsTheFeedbackQueue) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("ARequestJoinsTheFeedbackQueue", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        SetSiteAddress(transaction, *secrets);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        PhotoRemovalRequestHelper helper(db);
+        PhotoRemovalRateLimiter limiter(10, 10, kPhotoRemovalRateWindowUs);
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+        TableHelpers::ListingReports reports(db);
+
+        PhotoRemovalRequest request = MakeRemovalRequest();
+        request.targetType = "event";
+        request.targetId = listings.eventId;
+        request.message = "I'm the one in the hat.";
+        request.replyEmail = "visitor@example.com";
+        PhotoRemovalResult sent = helper.Send(transaction, *secrets, mail, request, limiter, "198.51.100.1", 0);
+        ASSERT_TRUE(sent.ok) << sent.errorCode;
+        ASSERT_GT(sent.reportId, 0);
+        KeyValueTable row = reports.GetById(transaction, sent.reportId);
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsKind)), "photo_removal");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsEventId)), StringFromInt(listings.eventId));
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsPagePath)), "/events/12");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsPageTitle)), "Board Game Night");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsPhoto)), "photo 2 of 4 (\"Midnight on the floor.\")");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsMessage)), "I'm the one in the hat.");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsReplyEmail)), "visitor@example.com");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsPersonId)), "");
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingReportsStatus)), "new");
+
+        // A series' gallery is the series'.
+        request.targetType = "series";
+        request.targetId = listings.seriesId;
+        PhotoRemovalResult series = helper.Send(transaction, *secrets, mail, request, limiter, "198.51.100.1", 1);
+        ASSERT_GT(series.reportId, 0);
+        EXPECT_EQ(reports.GetById(transaction, series.reportId).at(std::string(DbSchema::kListingReportsSeriesId)),
+                  StringFromInt(listings.seriesId));
+
+        // Kept even when no email goes.
+        request.targetType = "event";
+        request.targetId = listings.eventId;
+        PhotoRemovalResult notSent = helper.Send(transaction, *secrets, nullptr, request, limiter, "198.51.100.1", 2);
+        EXPECT_EQ(notSent.errorCode, kPhotoRemovalErrorNotSent);
+        ASSERT_GT(notSent.reportId, 0);
+        EXPECT_FALSE(reports.GetById(transaction, notSent.reportId).empty());
+
+        // No gallery it could be (none, a venue's, or one since deleted):
+        // still emailed, just not queued.
+        const size_t emailsBefore = mail->GetMessages().size();
+        for (auto [type, id] : std::vector<std::pair<std::string, int64_t>>{
+                 { "", 0 }, { "venue", listings.venueId }, { "event", 999999999 } }) {
+            request.targetType = type;
+            request.targetId = id;
+            PhotoRemovalResult unqueued = helper.Send(transaction, *secrets, mail, request, limiter, "198.51.100.2", 3);
+            EXPECT_TRUE(unqueued.ok) << type;
+            EXPECT_EQ(unqueued.reportId, 0) << type;
+        }
+        EXPECT_GT(mail->GetMessages().size(), emailsBefore);
+        EXPECT_EQ(std::stoll(transaction.RunSqlStatementReturningOneValue("SELECT COUNT(*) FROM listing_reports")), 3);
     });
 }
 

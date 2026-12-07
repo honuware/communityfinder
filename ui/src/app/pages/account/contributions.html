@@ -1,0 +1,20 @@
+<div class="contributions">
+  <h1 class="contributions__title">Your contributions</h1>
+  <p class="contributions__hint">
+    What you've sent us while signed in. You can change or withdraw a report until we've looked at
+    it. Reports about health services aren't kept with your account, so they don't show here.
+  </p>
+
+  <mat-tab-group [selectedIndex]="tabIndex()" (selectedIndexChange)="onTab($event)">
+    <mat-tab label="Reports & tips">
+      <div class="contributions__tab">
+        <app-my-reports />
+      </div>
+    </mat-tab>
+    <mat-tab label="Listings you manage">
+      <div class="contributions__tab">
+        <app-my-listings />
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

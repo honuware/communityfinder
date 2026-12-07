@@ -134,6 +134,13 @@ namespace {
 		AddRow(kMasonId, DbSchema::kRoleNameAdmin);  // Mason  -> admin
 		AddRow(kLeviId, DbSchema::kRoleNameAdmin);   // Levi   -> admin
 		AddRow(kCalebId, DbSchema::kRoleNameAdmin);  // Caleb  -> admin
+		// AD1: Manage Data (manage_data) is a developer's tool, held through the
+		// framework's Developer role rather than implied by admin. These three are
+		// the site's developers. An older database gets the same through honuware
+		// migration 0006, which gives the role to every admin it finds.
+		AddRow(kMasonId, DbSchema::kRoleNameDeveloper);
+		AddRow(kLeviId, DbSchema::kRoleNameDeveloper);
+		AddRow(kCalebId, DbSchema::kRoleNameDeveloper);
 	}
 
 	void PopulateConfigSecrets(

@@ -28,7 +28,12 @@ describe('GuideArticlePage', () => {
       'Iron & Oak Venue · 18+',
       'Pacific Leather Collective Social meetup · 18+',
     ]);
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified September 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified September 2026');
+    // CM1: a report names the page; a guide page isn't claimable.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe(
+      'guide_page:701',
+    );
+    expect(element.querySelector('app-claim-listing')).toBeNull();
     expect(element.querySelector('.guide-article__preview')).toBeNull();
     expect(TestBed.inject(DOCUMENT).title).toBe('Leather & kink · CommunityFinder');
   });

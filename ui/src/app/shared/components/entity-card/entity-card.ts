@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { ClaimableTargetType } from '../../../core/feedback-access/feedback-access';
 import {
   EMPTY_GUIDE_VOCABULARIES,
   GuideVocabularies,
@@ -19,6 +20,8 @@ import {
   PLACE_KIND_LABELS,
   SERVICE_KIND_LABELS,
 } from '../../../core/utils/guide-labels';
+import { ClaimListing } from '../claim-listing/claim-listing';
+import { ReportListing } from '../report-listing/report-listing';
 import { SceneChips } from '../scene-chips/scene-chips';
 
 // One listing as a card, whatever its type. The *CardItem functions below make
@@ -42,6 +45,10 @@ export interface EntityCardItem {
   lastVerifiedAtUs: number | null;
   // What happened to a closed or moved listing ("Closed 2021, lease lost").
   closureNote: string;
+  // CM1 §5.2 and §5.4: a listing with no page of its own (a service) carries
+  // "Tell us" and "Claim it" on its card. Listings with a page have them in
+  // their page's footer instead.
+  feedbackTarget?: { type: ClaimableTargetType; id: number };
 }
 
 export function venueCardItem(venue: GuideVenue): EntityCardItem {
@@ -111,6 +118,7 @@ export function serviceCardItem(service: GuideService): EntityCardItem {
     status: service.status,
     lastVerifiedAtUs: service.last_verified_at_us,
     closureNote: '',
+    feedbackTarget: { type: 'service_listing', id: service.id },
   };
 }
 
@@ -121,7 +129,7 @@ export function serviceCardItem(service: GuideService): EntityCardItem {
 // their closure note.
 @Component({
   selector: 'app-entity-card',
-  imports: [RouterLink, MatIconModule, SceneChips],
+  imports: [RouterLink, MatIconModule, ClaimListing, ReportListing, SceneChips],
   templateUrl: './entity-card.html',
   styleUrl: './entity-card.scss',
 })

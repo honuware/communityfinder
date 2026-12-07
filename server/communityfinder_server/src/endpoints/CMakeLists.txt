@@ -130,6 +130,41 @@ target_sources(communityfinder_test_cases PUBLIC
     photo_removal_requests_test.cpp
 )
 
+# CM1 §4 — feedback loops: reports and tips (the public form and the member's
+# own), claims, the curators' queue with its settings, and the queue's two
+# scheduled jobs, sharing feedback_json.
+target_sources(communityfinder_core PRIVATE
+    feedback_json.h
+    feedback_json.cpp
+    listing_reports.h
+    listing_reports.cpp
+    listing_claims.h
+    listing_claims.cpp
+    admin_feedback.h
+    admin_feedback.cpp
+    admin_feedback_jobs.h
+    admin_feedback_jobs.cpp
+)
+
+target_sources(communityfinder_test_cases PUBLIC
+    feedback_json_test.cpp
+    listing_reports_test.cpp
+    listing_claims_test.cpp
+    admin_feedback_test.cpp
+    admin_feedback_jobs_test.cpp
+)
+
+# AD1 — the curator editors' delete check: what still points at a record,
+# counted with the server's reach.
+target_sources(communityfinder_core PRIVATE
+    get_record_references.h
+    get_record_references.cpp
+)
+
+target_sources(communityfinder_test_cases PUBLIC
+    get_record_references_test.cpp
+)
+
 target_sources(communityfinder_test_cases PUBLIC
     guide_endpoint_test_support.h
     guide_endpoint_test_support.cpp
@@ -169,4 +204,10 @@ target_sources(communityfinder_test_cases PUBLIC
     get_events_ics_feed_test.cpp
     get_upcoming_events_test.cpp
     register_app_services_test.cpp
+)
+
+# AD1: CF's reviewed public routes for honuware's route census (honuware
+# 6908d29), which runs in this executable over every route it serves.
+target_sources(communityfinder_test_cases PUBLIC
+    app_public_routes_test.cpp
 )

@@ -44,14 +44,8 @@ function table(
 
 const ID = column('id', 'BIGSERIAL', { readonly: true });
 
+// Venues and series are curation-crud-mock's (AD1), with all their columns.
 export const EVENTS_CRUD_MOCK_TABLES: TableSchema[] = [
-  table('venues', 'Venues', [ID, column('name', 'VARCHAR'), column('address', 'VARCHAR')]),
-  table('series', 'Series', [
-    ID,
-    column('title', 'VARCHAR'),
-    column('slug', 'VARCHAR'),
-    column('video_url', 'VARCHAR'),
-  ]),
   table(
     'events',
     'Events',
@@ -59,8 +53,20 @@ export const EVENTS_CRUD_MOCK_TABLES: TableSchema[] = [
       ID,
       column('title', 'VARCHAR'),
       column('description', 'VARCHAR'),
-      column('starts_at_us', 'BIGINT'),
-      column('ends_at_us', 'BIGINT', { nullable: true }),
+      // Labelled date columns, as the server seeds them, so Manage Data shows
+      // them as a start and end pair (honuware's hw-date-time-pair).
+      column('starts_at_us', 'BIGINT', {
+        label: 'Starts',
+        hint: 'When it starts',
+        html_input_type: 'date',
+        required: true,
+      }),
+      column('ends_at_us', 'BIGINT', {
+        nullable: true,
+        label: 'Ends',
+        hint: 'When it ends; leave empty if no end is stated',
+        html_input_type: 'date',
+      }),
       column('venue_id', 'BIGINT', { nullable: true }),
       column('location_text', 'VARCHAR'),
       column('url', 'VARCHAR'),
@@ -72,10 +78,13 @@ export const EVENTS_CRUD_MOCK_TABLES: TableSchema[] = [
       column('created_by_person_id', 'BIGINT', { nullable: true }),
       column('review_notes', 'VARCHAR'),
       column('submission_id', 'BIGINT', { nullable: true, readonly: true }),
+      // The source the scanner found it through (none of the mock's were).
+      column('source_id', 'BIGINT', { nullable: true, readonly: true }),
     ],
     [
       { column_name: 'venue_id', parent_table_name: 'venues', parent_column_name: 'id' },
       { column_name: 'series_id', parent_table_name: 'series', parent_column_name: 'id' },
+      { column_name: 'source_id', parent_table_name: 'event_sources', parent_column_name: 'id' },
       {
         column_name: 'submission_id',
         parent_table_name: 'event_submissions',
@@ -99,13 +108,19 @@ export const EVENTS_CRUD_MOCK_TABLES: TableSchema[] = [
     'event_category_assignments',
     'Event Categories',
     [ID, column('event_id', 'BIGINT'), column('category_id', 'BIGINT')],
-    [{ column_name: 'event_id', parent_table_name: 'events', parent_column_name: 'id' }],
+    [
+      { column_name: 'event_id', parent_table_name: 'events', parent_column_name: 'id' },
+      { column_name: 'category_id', parent_table_name: 'categories', parent_column_name: 'id' },
+    ],
   ),
   table(
     'event_scene_tag_assignments',
     'Event Scene Tags',
     [ID, column('event_id', 'BIGINT'), column('scene_tag_id', 'BIGINT')],
-    [{ column_name: 'event_id', parent_table_name: 'events', parent_column_name: 'id' }],
+    [
+      { column_name: 'event_id', parent_table_name: 'events', parent_column_name: 'id' },
+      { column_name: 'scene_tag_id', parent_table_name: 'scene_tags', parent_column_name: 'id' },
+    ],
   ),
   // CM3: one row per gallery picture, its photo the row's own. Rows are added
   // through POST /api/admin/event_gallery_photos (the mock's addGalleryPhoto),
@@ -199,18 +214,8 @@ export function buildEventsCrudSeedRows(data: EventsMockData): Record<string, Mo
     };
   });
 
+  // Venues and series are buildCurationCrudSeedRows' (AD1).
   return {
-    venues: data.venues.map((venue) => ({
-      id: String(venue.id),
-      name: venue.name,
-      address: venue.address,
-    })),
-    series: data.series.map((series) => ({
-      id: String(series.id),
-      title: series.title,
-      slug: series.slug,
-      video_url: '',
-    })),
     events,
     event_category_assignments: categoryRows,
     event_scene_tag_assignments: sceneTagRows,

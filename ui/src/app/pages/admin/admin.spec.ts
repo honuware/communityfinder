@@ -47,4 +47,17 @@ describe('AdminPage', () => {
     expect(component.friendlyName('people')).toBe('People');
     expect(component.friendlyName('event_sessions')).toBe('Event sessions');
   });
+
+  // AD1: Manage Data is for developers; the page says so, and points curators
+  // at their editors.
+  it('says it is a developer tool, with no undo', () => {
+    configure();
+    const fixture = TestBed.createComponent(AdminPage);
+    fixture.detectChanges();
+    const banner = (fixture.nativeElement as HTMLElement).querySelector('hw-developer-tool-banner');
+    expect(banner).not.toBeNull();
+    const text = (banner?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('this edits the raw tables, with no undo');
+    expect(text).toContain('Curators use the editors on the Admin Dashboard.');
+  });
 });

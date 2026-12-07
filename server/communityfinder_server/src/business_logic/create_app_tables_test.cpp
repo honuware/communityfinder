@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include "business_logic/app_seed_test_support.h"
 #include "business_logic/app_service_account_config.h"
 #include "business_logic/auth/person.h"
 #include "business_logic/auth/service_account.h"
@@ -27,7 +28,10 @@
 #include "db_schema/event_sources.h"
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
+#include "db_schema/feedback_email_paces.h"
 #include "db_schema/guide_links.h"
+#include "db_schema/listing_claims.h"
+#include "db_schema/listing_reports.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
 #include "db_schema/guide_pages.h"
 #include "db_schema/make_database_info.h"
@@ -64,13 +68,9 @@ Rows Query(Transaction& transaction, const std::string& sql) {
     return transaction.RunSqlStatementReturningStringTable(sql);
 }
 
-// The seed exactly as --recreate_database runs it: the framework baseline
-// first (it creates the Administrator role the app's manage_events grant looks
-// up by name), then the app's rows.
-void SeedAsRecreateDatabaseDoes(Transaction& transaction, TestDatabaseUtil& testDb) {
-    PopulateFrameworkTables(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
-    PopulateAppTables(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
-}
+using AppSeedTest::PermissionsOfRole;
+using AppSeedTest::RoleDescription;
+using AppSeedTest::SeedAsRecreateDatabaseDoes;
 
 // EV1's eleven tables, EV3's submissions, and CM3's gallery — the thirteen
 // manage_events reaches in the admin editor.
@@ -650,21 +650,6 @@ TEST(CreateAppTablesTest, EnablesPhotosForOrganizationsPlacesAndGuidePages) {
 
 // --- EV4: scheduled jobs ------------------------------------------------------
 
-// The permission names a role holds, sorted.
-std::vector<std::string> PermissionsOfRole(
-    Transaction& transaction, std::string_view roleName) {
-    std::vector<std::string> names;
-    for (const auto& row : transaction.RunSqlStatementReturningStringTable(
-             "SELECT p.name FROM role_permissions rp "
-             "JOIN roles r ON r.id = rp.role_id "
-             "JOIN permissions p ON p.id = rp.permission_id "
-             "WHERE r.name = $1 ORDER BY p.name",
-             std::string(roleName))) {
-        names.push_back(row.at(0));
-    }
-    return names;
-}
-
 std::string SchedulerAccountCount(Transaction& transaction) {
     return transaction.RunSqlStatementReturningOneValue(
         "SELECT count(*) FROM people WHERE email = $1",
@@ -695,6 +680,30 @@ TEST(CreateAppTablesTest, SeedsTheCuratorRoleHoldingOnlyManageEvents) {
         EXPECT_EQ(std::count(adminPermissions.begin(), adminPermissions.end(),
                              std::string(DbSchema::kPermissionManageEvents)),
                   1);
+    });
+}
+
+// AD1: the guide curator role exists, holds manage_guide and nothing else (so
+// not manage_data: no Manage Data), and starts with nobody in it. Its
+// description is the one the migration gives an older database.
+TEST(CreateAppTablesTest, SeedsTheGuideCuratorRoleHoldingOnlyManageGuide) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("GuideCuratorRole", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+
+        EXPECT_EQ(transaction.RunSqlStatementReturningOneValue(
+                      "SELECT count(*) FROM roles WHERE name = $1",
+                      std::string(DbSchema::kRoleNameGuideCurator)),
+                  "1");
+        EXPECT_EQ(PermissionsOfRole(transaction, DbSchema::kRoleNameGuideCurator),
+                  std::vector<std::string>{ std::string(DbSchema::kPermissionManageGuide) });
+        EXPECT_EQ(transaction.RunSqlStatementReturningOneValue(
+                      "SELECT count(*) FROM role_assignments ra "
+                      "JOIN roles r ON r.id = ra.role_id WHERE r.name = $1",
+                      std::string(DbSchema::kRoleNameGuideCurator)),
+                  "0");
+        EXPECT_EQ(RoleDescription(transaction, DbSchema::kRoleNameGuideCurator),
+                  DbSchema::kRoleGuideCuratorDescription);
     });
 }
 
@@ -907,6 +916,52 @@ TEST(CreateAppTablesTest, DescribesTheGuideColumnsForTheAdminEditor) {
                       "date")
                 << table;
         }
+    });
+}
+
+// --- CM1: feedback loops -----------------------------------------------------
+
+// Pin-down 10: curators work reports and claims on /admin/feedback, which
+// filters by what each may act on. So the three tables are admin-only in the
+// editor (no permission opens them), never public, and what the sender or the
+// pipeline recorded is read-only there.
+TEST(CreateAppTablesTest, KeepsTheFeedbackTablesAdminOnly) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("FeedbackTables", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+
+        const std::set<std::string> allowed = NamesIn(
+            transaction, DbSchema::kAllowedTablesTable, DbSchema::kAllowedTablesName);
+        const std::set<std::string> permitted = NamesIn(
+            transaction, "admin_table_permissions", "table_name");
+        for (std::string_view table :
+             {DbSchema::kListingReportsTable, DbSchema::kListingClaimsTable,
+              DbSchema::kFeedbackEmailPacesTable}) {
+            EXPECT_EQ(allowed.count(std::string(table)), 0u) << table;
+            EXPECT_EQ(permitted.count(std::string(table)), 0u) << table;
+        }
+
+        for (std::string_view column :
+             {DbSchema::kListingReportsPersonId, DbSchema::kListingReportsFromOwner,
+              DbSchema::kListingReportsFromMember, DbSchema::kListingReportsReviewedByPersonId,
+              DbSchema::kListingReportsReviewedUs, DbSchema::kListingReportsVerifiedStamped}) {
+            EXPECT_EQ(ColumnDataInfo(transaction, "readonly",
+                                     DbSchema::kListingReportsTable, column),
+                      "true")
+                << column;
+        }
+        for (std::string_view column :
+             {DbSchema::kListingClaimsPersonId, DbSchema::kListingClaimsReviewedByPersonId,
+              DbSchema::kListingClaimsReviewedUs}) {
+            EXPECT_EQ(ColumnDataInfo(transaction, "readonly",
+                                     DbSchema::kListingClaimsTable, column),
+                      "true")
+                << column;
+        }
+        EXPECT_EQ(ColumnDataInfo(transaction, "html_input_type",
+                                 DbSchema::kListingReportsTable,
+                                 DbSchema::kListingReportsEffectiveDateUs),
+                  "date");
     });
 }
 

@@ -1,0 +1,113 @@
+@if (loading()) {
+  <mat-progress-spinner mode="indeterminate" diameter="36" />
+} @else if (failed()) {
+  <p class="contributions__empty">Your reports couldn't be loaded. Please try again.</p>
+} @else if (reports().length === 0) {
+  <p class="contributions__empty">
+    You haven't sent any reports or tips while signed in. Look for "Something wrong or out of date?
+    Tell us" at the bottom of a listing, or <a routerLink="/tips">tell us what we're missing</a>.
+  </p>
+} @else {
+  @for (report of reports(); track report.id) {
+    <mat-card appearance="outlined" class="contributions__card" [attr.data-id]="report.id">
+      <div class="contributions__heading-row">
+        <h2 class="contributions__heading">
+          @if (report.target_path) {
+            <a [routerLink]="report.target_path">{{ title(report) }}</a>
+          } @else {
+            {{ title(report) }}
+          }
+        </h2>
+        <span class="contributions__status contributions__status--{{ report.status }}">
+          {{ statusLabel(report) }}
+        </span>
+      </div>
+      <p class="contributions__hint">
+        {{ kindLabel(report.kind, report) }} · Sent {{ sentOn(report) }}
+        @if (since(report); as since) {
+          · Since {{ since }}
+        }
+      </p>
+
+      @if (editingId() === report.id) {
+        <form class="contributions__form" [formGroup]="editForm" (ngSubmit)="save(report)" novalidate>
+          @if (kindsFor(report).length) {
+            <fieldset class="contributions__group">
+              <legend>What's changed?</legend>
+              <mat-radio-group formControlName="kind" class="contributions__list">
+                @for (kind of kindsFor(report); track kind) {
+                  <mat-radio-button [value]="kind">{{ kindLabel(kind, report) }}</mat-radio-button>
+                }
+              </mat-radio-group>
+            </fieldset>
+          }
+          @if (editTakesDate()) {
+            <div class="contributions__date">
+              <p class="contributions__hint">Since when? (optional)</p>
+              <hw-simple-date
+                #sincePicker
+                type="date"
+                [dataInfo]="datePickerField()"
+                [value]="startDate()"
+                (valueChange)="syncPicked(sincePicker)"
+                (input)="syncPicked(sincePicker)"
+              />
+            </div>
+            @if (errorFor('effective_date_us'); as message) {
+              <p class="contributions__error" data-field="effective_date_us">{{ message }}</p>
+            }
+          }
+          <mat-form-field class="contributions__wide" subscriptSizing="dynamic">
+            <mat-label>{{ report.kind === 'tip' ? 'What is it, and where?' : 'What did you notice?' }}</mat-label>
+            <textarea matInput formControlName="message" rows="4"></textarea>
+          </mat-form-field>
+          @if (errorFor('message'); as message) {
+            <p class="contributions__error" data-field="message">{{ message }}</p>
+          }
+          <mat-form-field class="contributions__wide">
+            <mat-label>Your email (optional)</mat-label>
+            <input matInput type="email" formControlName="replyEmail" [attr.maxlength]="emailMax" />
+            <mat-hint>If you'd like to hear back.</mat-hint>
+          </mat-form-field>
+          @if (errorFor('reply_email'); as message) {
+            <p class="contributions__error" data-field="reply_email">{{ message }}</p>
+          }
+          <div class="contributions__actions">
+            <button mat-flat-button type="submit" [disabled]="saving()">
+              {{ saving() ? 'Saving…' : 'Save' }}
+            </button>
+            <button mat-button type="button" [disabled]="saving()" (click)="cancelEdit()">Cancel</button>
+          </div>
+        </form>
+      } @else {
+        @if (report.message) {
+          <p class="contributions__message">{{ report.message }}</p>
+        }
+        @if (report.reply_email) {
+          <p class="contributions__hint">Reply to {{ report.reply_email }}</p>
+        }
+        @if (report.status !== 'new') {
+          <p class="contributions__hint">We looked at it {{ lookedOn(report) }}.</p>
+        } @else if (confirmingId() === report.id) {
+          <div class="contributions__confirm" role="alertdialog">
+            <p>Withdraw this {{ report.kind === 'tip' ? 'tip' : 'report' }}? We won't look at it.</p>
+            <button mat-flat-button type="button" (click)="withdraw(report)">Withdraw it</button>
+            <button mat-button type="button" (click)="cancelWithdraw()">Keep it</button>
+          </div>
+        } @else {
+          <div class="contributions__actions">
+            <button mat-stroked-button type="button" (click)="startEdit(report)">Edit</button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="withdrawingId() === report.id"
+              (click)="askToWithdraw(report)"
+            >
+              Withdraw
+            </button>
+          </div>
+        }
+      }
+    </mat-card>
+  }
+}

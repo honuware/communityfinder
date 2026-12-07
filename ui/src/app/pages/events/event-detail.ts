@@ -32,6 +32,7 @@ import {
 } from '../../core/utils/events-date.utils';
 import { JSON_LD_GALLERY_IMAGES, PageMeta } from '../../core/utils/page-meta';
 import { PhotoGallery } from '../../shared/components/photo-gallery/photo-gallery';
+import { ReportListing } from '../../shared/components/report-listing/report-listing';
 import { VideoEmbed } from '../../shared/components/video-embed/video-embed';
 import { tagChips } from './events-view';
 
@@ -53,6 +54,7 @@ import { tagChips } from './events-view';
     MatIconModule,
     MatProgressSpinnerModule,
     PhotoGallery,
+    ReportListing,
     VideoEmbed,
   ],
   templateUrl: './event-detail.html',

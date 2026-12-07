@@ -1,21 +1,15 @@
 #include "admin_create_user.h"
 
 #include <string>
-#include <string_view>
 
 #include "endpoints/endpoint_auth_helper.h"
 #include "business_logic/auth/quick_account_helper.h"
+#include "db_schema/permissions.h"
 #include "util/error_response.h"
 #include "util/json_value.h"
 
 namespace Endpoints {
 namespace {
-
-// The framework permission seeded + granted to the Administrator role
-// (honuware create_framework_tables.cpp). It has no framework string constant, so
-// the CF admin endpoints name it here. This is the same gate the admin CRUD editor
-// relies on (admins hold it via the admin role).
-constexpr std::string_view kPermissionAdminPortal = "admin_portal";
 
 void HandlePost(WebApp* webApp, const crow::request& req, crow::response& resp) {
     try {
@@ -37,7 +31,7 @@ class SetupRouting : public RoutingBase {
 public:
     void AddRoute(WebApp* webApp) override {
         CROW_ROUTE(webApp->GetApp(), "/api/admin/create_user")
-            .methods(crow::HTTPMethod::POST)(
+            .methods(crow::HTTPMethod::Post)(
                 [=](const crow::request& req, crow::response& resp) {
                     HandlePost(webApp, req, resp);
                 });
@@ -51,35 +45,11 @@ Json::Value PostAdminCreateUser(
     const crow::request& req,
     crow::response& resp) {
 
-    if (req.body.empty()) {
-        resp = ErrorResponse::BadRequest("Request body required");
-        return {};
-    }
-
-    Json::Value body = Json::Value::FromText(req.body);
-
-    const Json::Value* val = nullptr;
-    if (!body.HasChild("first_name", &val)) {
-        resp = ErrorResponse::ValidationError("first_name is required");
-        return {};
-    }
-    std::string firstName = val->Get<std::string>();
-
-    if (!body.HasChild("last_name", &val)) {
-        resp = ErrorResponse::ValidationError("last_name is required");
-        return {};
-    }
-    std::string lastName = val->Get<std::string>();
-
-    if (!body.HasChild("email", &val)) {
-        resp = ErrorResponse::ValidationError("email is required");
-        return {};
-    }
-    std::string email = val->Get<std::string>();
-
-    if (firstName.empty() || lastName.empty() || email.empty()) {
-        resp = ErrorResponse::ValidationError(
-            "first_name, last_name, and email must not be empty");
+    // Sign-in, then the permission, before anything about the body, so a
+    // caller who may not use this learns nothing from its validation
+    // (honuware's route census, AD1; as admin_ingest_events does).
+    if (!endpointAuthHelper.GetSession().IsLoggedIn()) {
+        resp = ErrorResponse::NotAuthenticated();
         return {};
     }
 
@@ -93,7 +63,35 @@ Json::Value PostAdminCreateUser(
     tp->RunInTransaction([&](Transaction& transaction) {
         // Admin-only: managing accounts requires the `admin_portal` permission.
         if (!endpointAuthHelper.RequirePermission(
-                transaction, kPermissionAdminPortal, resp)) {
+                transaction, DbSchema::kPermissionAdminPortal, resp)) {
+            return;
+        }
+
+        if (req.body.empty()) {
+            resp = ErrorResponse::BadRequest("Request body required");
+            return;
+        }
+        Json::Value body = Json::Value::FromText(req.body);
+
+        const Json::Value* val = nullptr;
+        if (!body.HasChild("first_name", &val)) {
+            resp = ErrorResponse::ValidationError("first_name is required");
+            return;
+        }
+        const std::string firstName = val->Get<std::string>();
+        if (!body.HasChild("last_name", &val)) {
+            resp = ErrorResponse::ValidationError("last_name is required");
+            return;
+        }
+        const std::string lastName = val->Get<std::string>();
+        if (!body.HasChild("email", &val)) {
+            resp = ErrorResponse::ValidationError("email is required");
+            return;
+        }
+        const std::string email = val->Get<std::string>();
+        if (firstName.empty() || lastName.empty() || email.empty()) {
+            resp = ErrorResponse::ValidationError(
+                "first_name, last_name, and email must not be empty");
             return;
         }
 

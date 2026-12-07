@@ -1,0 +1,135 @@
+.curation-edit {
+  padding: 16px;
+  max-width: 960px;
+}
+
+.curation-edit__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.curation-edit__title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+// Two fields to a line on a desktop, one on a phone. Top-aligned: stretched to
+// the line's height, a field beside one with a longer hint grew a taller box.
+.curation-edit__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 12px;
+}
+
+.curation-edit__field {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.curation-edit__wide {
+  flex-basis: 100%;
+}
+
+.curation-edit__check {
+  margin-bottom: 8px;
+
+  .curation-edit__hint {
+    margin: 0 0 0 40px;
+  }
+}
+
+.curation-edit__verified .curation-edit__hint {
+  margin: 0 0 4px;
+}
+
+.curation-edit__group {
+  margin: 0 0 12px;
+  padding: 8px 12px 4px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+
+  legend {
+    padding: 0 4px;
+    font-weight: 500;
+  }
+
+  @media (max-width: 600px) {
+    padding-inline: 8px;
+  }
+}
+
+.curation-edit__tags {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.curation-edit__tags-hint {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+}
+
+.curation-edit__readonly {
+  margin: 0 0 8px;
+}
+
+.curation-edit__readonly-label {
+  font-weight: 500;
+}
+
+.curation-edit__hint {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.curation-edit__error {
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.curation-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// Away from Save, so it isn't pressed by mistake.
+.curation-edit__delete {
+  margin-left: auto;
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.curation-edit__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-error-container, #f9dedc);
+  color: var(--mat-sys-on-error-container, #410e0b);
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.curation-edit__media {
+  display: block;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.curation-edit__section-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}

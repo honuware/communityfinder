@@ -38,6 +38,8 @@ std::vector<Scheduler::ScheduledJob> BuildCommunityFinderJobs(
     std::vector<Scheduler::ScheduledJob> jobs;
     AppendIfEnabled(jobs, target, "archive_past_events", intervals.archivePastEventsSeconds);
     AppendIfEnabled(jobs, target, "expire_unreviewed_events", intervals.expireUnreviewedEventsSeconds);
+    AppendIfEnabled(jobs, target, "notify_feedback_queue", intervals.notifyFeedbackQueueSeconds);
+    AppendIfEnabled(jobs, target, "purge_old_feedback", intervals.purgeOldFeedbackSeconds);
     AppendIfEnabled(jobs, target, "cleanup_expired_tokens", intervals.tokenCleanupSeconds);
     AppendIfEnabled(jobs, target, "cleanup_login_attempts", intervals.loginAttemptsCleanupSeconds);
     AppendIfEnabled(jobs, target, "cleanup_scaled_photos", intervals.photoCleanupSeconds);
@@ -64,6 +66,8 @@ std::vector<std::string> ValidateCommunityFinderConfig(
     }
     CheckInterval(errors, "archive_past_events_interval", intervals.archivePastEventsSeconds);
     CheckInterval(errors, "expire_unreviewed_events_interval", intervals.expireUnreviewedEventsSeconds);
+    CheckInterval(errors, "notify_feedback_queue_interval", intervals.notifyFeedbackQueueSeconds);
+    CheckInterval(errors, "purge_old_feedback_interval", intervals.purgeOldFeedbackSeconds);
     CheckInterval(errors, "token_cleanup_interval", intervals.tokenCleanupSeconds);
     CheckInterval(errors, "login_attempts_cleanup_interval", intervals.loginAttemptsCleanupSeconds);
     CheckInterval(errors, "photo_cleanup_interval", intervals.photoCleanupSeconds);

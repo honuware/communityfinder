@@ -239,5 +239,77 @@ TEST(CommunityFinderAdminUsersTest, NonAdminCannotCreateUser) {
     Auth::ServerConfig::Shutdown();
 }
 
+// AD1: signed in without admin_portal, both answer 403 before reading the body,
+// so a malformed body gets no validation message, and nothing changes.
+TEST(CommunityFinderAdminUsersTest, NonAdminIsRefusedBeforeTheBodyIsRead) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("CFAdminUsersNonAdminBody", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        EnsureSessionSecret(transaction, helper);
+        TestSession member = SetupPerson(transaction, testDb, helper,
+            "member@example.com", "OldPass123!", false);
+        ActAs(helper, member.token);
+
+        for (const std::string& body : { std::string("{}"), std::string() }) {
+            crow::response create = Handle(helper, crow::HTTPMethod::Post,
+                "/api/admin/create_user", body);
+            EXPECT_EQ(create.code, 403) << body << " -> " << create.body;
+        }
+        for (const std::string& body :
+             { ResetBody("member@example.com"), std::string("{}"), std::string() }) {
+            crow::response reset = Handle(helper, crow::HTTPMethod::Post,
+                "/api/admin/reset_password", body);
+            EXPECT_EQ(reset.code, 403) << body << " -> " << reset.body;
+        }
+
+        Auth::PersonHelper personHelper(testDb.GetDatabaseHelper());
+        EXPECT_TRUE(personHelper.VerifyPassword(
+            transaction, "member@example.com", "OldPass123!"));
+        auto mail = helper.GetMailHelper();
+        ASSERT_TRUE(mail);
+        EXPECT_EQ(mail->GetMessages().size(), 0u);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
+// AD1 (honuware's route census): signed out, both answer 401 before reading the
+// body, whether it's whole, missing a field or empty, and change nothing.
+TEST(CommunityFinderAdminUsersTest, SignedOutIsRefusedBeforeTheBodyIsRead) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("CFAdminUsersSignedOut", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        EnsureSessionSecret(transaction, helper);
+        SetupPerson(transaction, testDb, helper, "member@example.com", "OldPass123!", false);
+
+        for (const std::string& body :
+             { CreateUserBody("Ada", "Lovelace", "ada@example.com"),
+               std::string("{}"), std::string() }) {
+            crow::response create = Handle(helper, crow::HTTPMethod::Post,
+                "/api/admin/create_user", body);
+            EXPECT_EQ(create.code, 401) << body << " -> " << create.body;
+        }
+        for (const std::string& body :
+             { ResetBody("member@example.com"), std::string("{}"), std::string() }) {
+            crow::response reset = Handle(helper, crow::HTTPMethod::Post,
+                "/api/admin/reset_password", body);
+            EXPECT_EQ(reset.code, 401) << body << " -> " << reset.body;
+        }
+
+        TableHelpers::People people(testDb.GetDatabaseHelper());
+        EXPECT_TRUE(people.LookupPersonByEmail(transaction, "ada@example.com").empty());
+        Auth::PersonHelper personHelper(testDb.GetDatabaseHelper());
+        EXPECT_TRUE(personHelper.VerifyPassword(
+            transaction, "member@example.com", "OldPass123!"));
+        auto mail = helper.GetMailHelper();
+        ASSERT_TRUE(mail);
+        EXPECT_EQ(mail->GetMessages().size(), 0u);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

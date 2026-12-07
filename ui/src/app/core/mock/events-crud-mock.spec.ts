@@ -1,9 +1,24 @@
 import { pacificWallClockToUs } from '../utils/events-date.utils';
-import { buildEventsCrudSeedRows, buildSubmissionsCrudSeedRows } from './events-crud-mock';
+import {
+  buildEventsCrudSeedRows,
+  buildSubmissionsCrudSeedRows,
+  EVENTS_CRUD_MOCK_TABLES,
+} from './events-crud-mock';
 import { buildEventsMockData } from './events-mock-data';
 
 // Wed Aug 12, 2026, 3:00 PM Pacific.
 const NOW_US = pacificWallClockToUs(2026, 8, 12, 15);
+
+describe('EVENTS_CRUD_MOCK_TABLES', () => {
+  // As the server seeds them (create_app_tables.cpp), so Manage Data enters
+  // them as a start and end pair (EV3 §8.14).
+  it('labels an event’s start and end as date columns', () => {
+    const events = EVENTS_CRUD_MOCK_TABLES.find((table) => table.table_name === 'events')!;
+    const column = (name: string) => events.columns.find((col) => col.column_name === name)!;
+    expect(column('starts_at_us')).toMatchObject({ label: 'Starts', html_input_type: 'date' });
+    expect(column('ends_at_us')).toMatchObject({ label: 'Ends', html_input_type: 'date' });
+  });
+});
 
 describe('buildEventsCrudSeedRows', () => {
   const rows = buildEventsCrudSeedRows(buildEventsMockData(NOW_US));

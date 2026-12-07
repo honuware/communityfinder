@@ -7,6 +7,11 @@
   font-weight: 600;
 }
 
+// The banner keeps its own 16px bottom margin.
+.admin__banner {
+  display: block;
+}
+
 .admin__toolbar {
   display: flex;
   align-items: center;

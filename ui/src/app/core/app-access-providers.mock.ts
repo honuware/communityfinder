@@ -5,10 +5,14 @@ import { ADMIN_USERS_ACCESS } from './admin-users-access/admin-users-access';
 import { AdminUsersMockAccess } from './admin-users-access/admin-users-access.mock';
 import { COMMUNITY_ACCESS } from './community-access/community-access';
 import { CommunityMockAccess } from './community-access/community-access.mock';
+import { CURATION_ACCESS } from './curation-access/curation-access';
+import { CurationMockAccess } from './curation-access/curation-access.mock';
 import { EVENT_SUBMISSIONS_ACCESS } from './event-submissions-access/event-submissions-access';
 import { EventSubmissionsMockAccess } from './event-submissions-access/event-submissions-access.mock';
 import { EVENTS_ADMIN_ACCESS } from './events-admin-access/events-admin-access';
 import { EventsAdminMockAccess } from './events-admin-access/events-admin-access.mock';
+import { FEEDBACK_ACCESS } from './feedback-access/feedback-access';
+import { FeedbackMockAccess } from './feedback-access/feedback-access.mock';
 import { DemoPhotoUrlBuilder, seedDemoPhotos } from './mock/demo-photo-art';
 import { HONUWARE_MOCK_OPTIONS } from './mock/honuware-mock';
 
@@ -29,5 +33,7 @@ export function provideAppAccess(): Provider[] {
     { provide: ADMIN_USERS_ACCESS, useClass: AdminUsersMockAccess },
     { provide: EVENTS_ADMIN_ACCESS, useClass: EventsAdminMockAccess },
     { provide: EVENT_SUBMISSIONS_ACCESS, useClass: EventSubmissionsMockAccess },
+    { provide: FEEDBACK_ACCESS, useClass: FeedbackMockAccess },
+    { provide: CURATION_ACCESS, useClass: CurationMockAccess },
   ];
 }

@@ -1,0 +1,47 @@
+.feedback-settings {
+  display: block;
+  margin: 0 0 16px;
+  padding: 16px;
+}
+
+.feedback-settings__title {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.feedback-settings__switch {
+  margin: 8px 0 16px;
+}
+
+.feedback-settings__number {
+  margin: 0 0 12px;
+
+  mat-form-field {
+    width: 100%;
+    max-width: 420px;
+  }
+}
+
+.feedback-settings__hint {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.feedback-settings__warning {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.feedback-settings__error {
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.feedback-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

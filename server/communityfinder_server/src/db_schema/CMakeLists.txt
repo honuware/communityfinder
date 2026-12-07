@@ -16,6 +16,8 @@ target_sources(communityfinder_core PRIVATE
     event_submissions.cpp
     events.h
     events.cpp
+    feedback_email_paces.h
+    feedback_email_paces.cpp
     freshness.h
     guide_links.h
     guide_links.cpp
@@ -23,6 +25,10 @@ target_sources(communityfinder_core PRIVATE
     guide_page_scene_tag_assignments.cpp
     guide_pages.h
     guide_pages.cpp
+    listing_claims.h
+    listing_claims.cpp
+    listing_reports.h
+    listing_reports.cpp
     make_app_tables.h
     make_app_tables.cpp
     make_database_info.h

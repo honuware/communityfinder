@@ -35,6 +35,12 @@ ABSL_FLAG(int64_t, archive_past_events_interval, 3600,
 ABSL_FLAG(int64_t, expire_unreviewed_events_interval, 3600,
     "Interval (seconds) between expire_unreviewed_events calls: pending events "
     "whose start has passed are rejected. 0 disables.");
+ABSL_FLAG(int64_t, notify_feedback_queue_interval, 300,
+    "Interval (seconds) between notify_feedback_queue calls: tells the feedback "
+    "queue's curators about new items, each at their own pace. 0 disables.");
+ABSL_FLAG(int64_t, purge_old_feedback_interval, 86400,
+    "Interval (seconds) between purge_old_feedback calls: deletes decided "
+    "reports and tips past the keeping period. 0 disables.");
 ABSL_FLAG(int64_t, token_cleanup_interval, 86400,
     "Interval (seconds) between cleanup_expired_tokens calls. 0 disables.");
 ABSL_FLAG(int64_t, login_attempts_cleanup_interval, 86400,
@@ -81,6 +87,8 @@ CommunityFinder::JobIntervals BuildIntervalsFromFlags() {
     CommunityFinder::JobIntervals intervals;
     intervals.archivePastEventsSeconds = absl::GetFlag(FLAGS_archive_past_events_interval);
     intervals.expireUnreviewedEventsSeconds = absl::GetFlag(FLAGS_expire_unreviewed_events_interval);
+    intervals.notifyFeedbackQueueSeconds = absl::GetFlag(FLAGS_notify_feedback_queue_interval);
+    intervals.purgeOldFeedbackSeconds = absl::GetFlag(FLAGS_purge_old_feedback_interval);
     intervals.tokenCleanupSeconds = absl::GetFlag(FLAGS_token_cleanup_interval);
     intervals.loginAttemptsCleanupSeconds = absl::GetFlag(FLAGS_login_attempts_cleanup_interval);
     intervals.photoCleanupSeconds = absl::GetFlag(FLAGS_photo_cleanup_interval);
@@ -101,6 +109,8 @@ void LogConfigSummary(const CommunityFinder::JobTarget& target,
               << " origin_secret=" << (target.headers.empty() ? "unset" : "set")
               << " archive_past_events=" << intervals.archivePastEventsSeconds
               << " expire_unreviewed_events=" << intervals.expireUnreviewedEventsSeconds
+              << " notify_feedback_queue=" << intervals.notifyFeedbackQueueSeconds
+              << " purge_old_feedback=" << intervals.purgeOldFeedbackSeconds
               << " token_cleanup=" << intervals.tokenCleanupSeconds
               << " login_attempts_cleanup=" << intervals.loginAttemptsCleanupSeconds
               << " photo_cleanup=" << intervals.photoCleanupSeconds

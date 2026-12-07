@@ -10,6 +10,7 @@
 #include "business_logic/auth/quick_account_welcome_mail.h"
 #include "business_logic/branding/mail_layout.h"
 #include "db_schema/people.h"
+#include "db_schema/permissions.h"
 #include "sql_util/table_helpers/people.h"
 #include "util/error_response.h"
 #include "util/json_value.h"
@@ -19,9 +20,6 @@
 
 namespace Endpoints {
 namespace {
-
-// See admin_create_user.cpp — the admin-only gate (no framework string constant).
-constexpr std::string_view kPermissionAdminPortal = "admin_portal";
 
 // Random temporary password. Mirrors the framework quick-account generator
 // (honuware quick_account_helper.cpp): ambiguous glyphs (I/l/1, O/0) are excluded
@@ -65,7 +63,7 @@ class SetupRouting : public RoutingBase {
 public:
     void AddRoute(WebApp* webApp) override {
         CROW_ROUTE(webApp->GetApp(), "/api/admin/reset_password")
-            .methods(crow::HTTPMethod::POST)(
+            .methods(crow::HTTPMethod::Post)(
                 [=](const crow::request& req, crow::response& resp) {
                     HandlePost(webApp, req, resp);
                 });
@@ -79,21 +77,11 @@ Json::Value PostAdminResetPassword(
     const crow::request& req,
     crow::response& resp) {
 
-    if (req.body.empty()) {
-        resp = ErrorResponse::BadRequest("Request body required");
-        return {};
-    }
-
-    Json::Value body = Json::Value::FromText(req.body);
-
-    const Json::Value* val = nullptr;
-    if (!body.HasChild("email", &val)) {
-        resp = ErrorResponse::ValidationError("email is required");
-        return {};
-    }
-    std::string email = val->Get<std::string>();
-    if (email.empty()) {
-        resp = ErrorResponse::ValidationError("email must not be empty");
+    // Sign-in, then the permission, before anything about the body, so a
+    // caller who may not use this learns nothing from its validation
+    // (honuware's route census, AD1; as admin_ingest_events does).
+    if (!endpointAuthHelper.GetSession().IsLoggedIn()) {
+        resp = ErrorResponse::NotAuthenticated();
         return {};
     }
 
@@ -107,7 +95,23 @@ Json::Value PostAdminResetPassword(
     tp->RunInTransaction([&](Transaction& transaction) {
         // Admin-only: resetting another account's password requires `admin_portal`.
         if (!endpointAuthHelper.RequirePermission(
-                transaction, kPermissionAdminPortal, resp)) {
+                transaction, DbSchema::kPermissionAdminPortal, resp)) {
+            return;
+        }
+
+        if (req.body.empty()) {
+            resp = ErrorResponse::BadRequest("Request body required");
+            return;
+        }
+        Json::Value body = Json::Value::FromText(req.body);
+        const Json::Value* val = nullptr;
+        if (!body.HasChild("email", &val)) {
+            resp = ErrorResponse::ValidationError("email is required");
+            return;
+        }
+        const std::string email = val->Get<std::string>();
+        if (email.empty()) {
+            resp = ErrorResponse::ValidationError("email must not be empty");
             return;
         }
 

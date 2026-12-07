@@ -44,4 +44,20 @@ inline constexpr std::string_view kEventsShowPastByDefault = "events_show_past_b
 // the default.
 inline constexpr std::string_view kEventGalleryMaxPhotos = "event_gallery_max_photos";
 
+// CM1 §3.8 — the feedback settings, changed by an admin on Site settings
+// (/api/admin/feedback/settings). Read them only through
+// Feedback::LoadFeedbackSettings, which reads a missing or bad value as the
+// default. Days a decided report or tip is kept (pin-down 13):
+inline constexpr std::string_view kFeedbackKeepDays = "feedback_keep_days";
+// "false" shows signed-out visitors "Sign in to tell us" instead of the report
+// and tip forms (pin-down 5); "true" or anything else accepts them.
+inline constexpr std::string_view kFeedbackAcceptSignedOut = "feedback_accept_signed_out";
+// The longest message the report and tip forms take (pin-down 4).
+inline constexpr std::string_view kFeedbackMessageMaxLength = "feedback_message_max_length";
+// The hourly limits (pin-down 6): per signed-out visitor, for all signed-out
+// reports together, and per signed-in account.
+inline constexpr std::string_view kFeedbackSignedOutVisitorHourly = "feedback_signed_out_visitor_hourly";
+inline constexpr std::string_view kFeedbackSignedOutSiteHourly = "feedback_signed_out_site_hourly";
+inline constexpr std::string_view kFeedbackMemberHourly = "feedback_member_hourly";
+
 }  // namespace Secrets

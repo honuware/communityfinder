@@ -31,6 +31,7 @@ import {
   pickedDateText,
   pickedTimeText,
   pickerField,
+  setPicked,
   timePickerValue,
 } from '../../core/utils/date-picker-values';
 import { eventPagePath } from '../../core/utils/event-links';
@@ -38,10 +39,13 @@ import {
   AssignmentRow,
   assignmentChanges,
   composeEventTimes,
-  EMPTY_EVENT_FORM,
+  endAfterStartTimeMove,
+  endDateForStartDate,
   eventFormFromRow,
   EventFormValue,
   eventRowValue,
+  isDayText,
+  NEW_EVENT_FORM,
   nextDayEndNote,
   rowChanges,
   rowForCreate,
@@ -114,7 +118,10 @@ function pickerStartsFor(value: EventFormValue, load: number): PickerStarts {
 // HONUWARE_CRUD_ACCESS directly.
 //
 // - Dates and times use the honuware pickers. They're Seattle wall-clock
-//   time, stored as `_us` instants.
+//   time, stored as `_us` instants. The dates share a line, then the times
+//   (Mason, 12/5/2026). A new event starts at 10 AM – 11 AM; picking the
+//   start date gives a blank or earlier end date the same day, and moving
+//   the start time moves the end by as much.
 // - Category and scene checkboxes write the two assignment tables. Left all
 //   unchecked, an event in a series shows the series' own tags (EV1's
 //   inheritance rule).
@@ -166,7 +173,7 @@ export class EventEditor {
 
   readonly startPickerField = pickerField('Start', true);
   readonly endPickerField = pickerField('End', false);
-  readonly pickerStarts = signal<PickerStarts>(pickerStartsFor(EMPTY_EVENT_FORM, 0));
+  readonly pickerStarts = signal<PickerStarts>(pickerStartsFor(NEW_EVENT_FORM, 0));
 
   readonly selectedCategoryIds = signal<number[]>([]);
   readonly selectedSceneTagIds = signal<number[]>([]);
@@ -192,6 +199,11 @@ export class EventEditor {
     videoUrl: new FormControl('', { nonNullable: true }),
   });
 
+  // The last readable start date and time, which the end moves from. Typing
+  // can blank the start for a moment; the move waits for a readable one.
+  private lastStartDate = NEW_EVENT_FORM.startDate;
+  private lastStartTime = NEW_EVENT_FORM.startTime;
+
   // The row and assignments as loaded, to save only what changed.
   private original: Record<string, string> = {};
   private originalCategories: AssignmentRow[] = [];
@@ -210,6 +222,43 @@ export class EventEditor {
   syncPicked(control: FormControl<string>, picker: SimpleDateComponent): void {
     const value = picker.dateControl.value;
     control.setValue(picker.type === 'time' ? pickedTimeText(value) : pickedDateText(value));
+  }
+
+  // The start date, picked or typed: a blank end date takes it, and a set one
+  // moves as many days as the start did (EV3 OQ13).
+  startDatePicked(startDatePicker: SimpleDateComponent, endDatePicker: SimpleDateComponent): void {
+    const controls = this.form.controls;
+    this.syncPicked(controls.startDate, startDatePicker);
+    const endDate = endDateForStartDate(
+      controls.startDate.value,
+      controls.endDate.value,
+      this.lastStartDate,
+    );
+    if (isDayText(controls.startDate.value)) {
+      this.lastStartDate = controls.startDate.value;
+    }
+    if (endDate !== null) {
+      setPicked(endDatePicker, controls.endDate, endDate);
+    }
+  }
+
+  // The start time, picked or typed: the end moves by as much.
+  startTimePicked(
+    startTimePicker: SimpleDateComponent,
+    endTimePicker: SimpleDateComponent,
+    endDatePicker: SimpleDateComponent,
+  ): void {
+    const controls = this.form.controls;
+    this.syncPicked(controls.startTime, startTimePicker);
+    if (!controls.startTime.value) {
+      return;
+    }
+    const end = endAfterStartTimeMove(this.form.getRawValue(), this.lastStartTime);
+    this.lastStartTime = controls.startTime.value;
+    if (end) {
+      setPicked(endTimePicker, controls.endTime, end.endTime);
+      setPicked(endDatePicker, controls.endDate, end.endDate);
+    }
   }
 
   endNote(): string {
@@ -311,14 +360,14 @@ export class EventEditor {
       });
   }
 
-  // A blank form, for a new event.
+  // A new event's form: blank but for its 10 AM – 11 AM times.
   private clear(): void {
     this.editingId.set(null);
     this.editingTitle.set('');
     this.original = {};
     this.originalCategories = [];
     this.originalSceneTags = [];
-    this.fill(EMPTY_EVENT_FORM, [], []);
+    this.fill(NEW_EVENT_FORM, [], []);
     this.formError.set('');
   }
 
@@ -361,6 +410,8 @@ export class EventEditor {
     sceneTags: AssignmentRow[],
   ): void {
     this.form.reset(value);
+    this.lastStartDate = value.startDate;
+    this.lastStartTime = value.startTime;
     this.pickerStarts.update((starts) => pickerStartsFor(value, starts.load + 1));
     this.selectedCategoryIds.set(categories.map((row) => row.tagId));
     this.selectedSceneTagIds.set(sceneTags.map((row) => row.tagId));

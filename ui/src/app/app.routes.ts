@@ -27,6 +27,13 @@ export const routes: Routes = [
   { path: 'account/password', component: ChangePasswordPage, canActivate: [AuthGuard] },
   // The member's own event submissions (EV3 §5.3).
   { path: 'account/submissions', component: MySubmissionsPage, canActivate: [AuthGuard] },
+  // The member's reports, tips and claimed listings (CM1 §5.5). Lazy-loaded:
+  // its edit form brings the date picker.
+  {
+    path: 'account/contributions',
+    loadComponent: () => import('./pages/account/contributions').then((page) => page.ContributionsPage),
+    canActivate: [AuthGuard],
+  },
 
   // The public events pages (EV2 §3): list, calendar, series, and each event.
   // Lazy-loaded; anonymous.
@@ -36,6 +43,11 @@ export const routes: Routes = [
   // neighborhoods, the graveyard and articles. Lazy-loaded with its own data
   // access and markdown renderer; anonymous.
   { path: 'guide', loadChildren: () => import('./pages/guide/guide.routes') },
+
+  // "Tell us what we're missing" (CM1 §5.3): anyone, signed in or not, while
+  // the admin switch allows it. Lazy-loaded, as the listing pages that share
+  // its form are.
+  { path: 'tips', loadComponent: () => import('./pages/tips/tips').then((page) => page.TipsPage) },
 
   // The admin area (the dashboard, the Events pages, and @honuware/ui/crud's
   // editor), lazy-loaded so its pages stay out of the initial bundle. AuthGuard

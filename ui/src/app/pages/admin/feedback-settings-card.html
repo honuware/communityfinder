@@ -1,0 +1,60 @@
+<mat-card appearance="outlined" class="feedback-settings">
+  <h2 class="feedback-settings__title">Feedback</h2>
+  <p class="feedback-settings__hint">
+    Reports, tips and claims about listings, which curators answer on Admin › Feedback.
+  </p>
+  @if (loading()) {
+    <mat-progress-spinner mode="indeterminate" diameter="36" />
+  } @else if (failed()) {
+    <p class="feedback-settings__error">The settings couldn't be loaded. Please try again.</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <div class="feedback-settings__switch" data-field="feedback_accept_signed_out">
+        <mat-slide-toggle formControlName="feedback_accept_signed_out">
+          Accept reports and tips from people who aren't signed in
+        </mat-slide-toggle>
+        <p class="feedback-settings__hint">
+          Off, people sign in to send one. Photo-removal requests are always taken.
+        </p>
+      </div>
+
+      @for (field of fields; track field.key) {
+        @if (range(field.key); as range) {
+          <div class="feedback-settings__number" [attr.data-field]="field.key">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ field.label }}</mat-label>
+              <input
+                matInput
+                type="number"
+                [formControlName]="field.key"
+                [min]="range.min"
+                [max]="range.max"
+              />
+              <mat-hint>Default {{ range.default }} · allowed {{ range.min }} to {{ range.max }}</mat-hint>
+            </mat-form-field>
+            @if (field.hint) {
+              <p class="feedback-settings__hint">{{ field.hint }}</p>
+            }
+            @if (field.key === 'feedback_keep_days' && shortenedTo(); as days) {
+              <p class="feedback-settings__warning">
+                Shortening it: decided reports and tips older than {{ days }} days go at the next
+                nightly clean-up.
+              </p>
+            }
+            @if (errorFor(field.key); as message) {
+              <p class="feedback-settings__error">{{ message }}</p>
+            }
+          </div>
+        }
+      }
+
+      @if (formError()) {
+        <p class="feedback-settings__error">{{ formError() }}</p>
+      }
+      <div class="feedback-settings__actions">
+        <button mat-flat-button type="submit" [disabled]="!changed() || saving()">Save</button>
+        <button mat-button type="button" (click)="resetToDefaults()">Reset to defaults</button>
+      </div>
+    </form>
+  }
+</mat-card>

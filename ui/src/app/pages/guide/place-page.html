@@ -52,6 +52,9 @@
       <app-freshness-footer
         [status]="detail.place.status"
         [lastVerifiedAtUs]="detail.place.last_verified_at_us"
+        targetType="place"
+        [targetId]="detail.place.id"
+        [pageTitle]="detail.place.name"
       />
     </ng-template>
   </app-adult-gate>

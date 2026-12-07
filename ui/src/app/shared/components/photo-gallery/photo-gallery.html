@@ -26,6 +26,8 @@
         class="photo-gallery__removal-form"
         [pageTitle]="title()"
         [pageUrl]="pageUrl()"
+        [targetType]="targetType()"
+        [targetId]="targetId()"
         (closed)="closeRemovalForm()"
       />
     } @else {
@@ -101,6 +103,8 @@
             [pageTitle]="title()"
             [photo]="currentDescription()"
             [pageUrl]="pageUrl()"
+            [targetType]="targetType()"
+            [targetId]="targetId()"
             (closed)="closeRemovalForm()"
           />
         } @else {

@@ -106,6 +106,10 @@ describe('EventDetailPage', () => {
     });
     // Not a curator: no edit link.
     expect(link(element, 'edit Edit this event')).toBeUndefined();
+    // CM1 §5.2: no freshness footer here, so the page offers the report link
+    // itself. An event isn't claimable (its series is).
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe('event:103');
+    expect(element.querySelector('app-claim-listing')).toBeNull();
   });
 
   // CM3 §5.2, §5.5. Leather Night has its own photo, a gallery of four and a

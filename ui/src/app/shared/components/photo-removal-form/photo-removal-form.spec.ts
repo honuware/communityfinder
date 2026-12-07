@@ -86,6 +86,19 @@ describe('PhotoRemovalForm', () => {
     expect(element.querySelector('form')).toBeNull();
   });
 
+  // Found in the 12/5 live walkthrough: without these the request was emailed
+  // but never waited on Feedback (CM1 §3.7).
+  it('names the event or series it is about, when the page says', () => {
+    const { fixture, requestPhotoRemoval, send } = render();
+    fixture.componentRef.setInput('targetType', 'event');
+    fixture.componentRef.setInput('targetId', 103);
+    fixture.detectChanges();
+    send();
+    expect(requestPhotoRemoval).toHaveBeenCalledWith(
+      expect.objectContaining({ target_type: 'event', target_id: 103 }),
+    );
+  });
+
   it('needs nothing typed when the photo is named', () => {
     const { requestPhotoRemoval, send } = render();
     send();
@@ -118,6 +131,17 @@ describe('PhotoRemovalForm', () => {
     expect(text(element.querySelector('[data-field="reply_email"]'))).toBe(
       "That doesn't look like an email address.",
     );
+  });
+
+  // Found in the 12/5 live walkthrough: the error stayed after it was fixed.
+  it('drops an error once they change the form', () => {
+    const { fixture, form, element, send } = render();
+    form.form.controls.replyEmail.setValue('not an address');
+    send();
+    expect(element.querySelector('[data-field="reply_email"]')).not.toBeNull();
+    form.form.controls.replyEmail.setValue('visitor@example.com');
+    fixture.detectChanges();
+    expect(element.querySelector('[data-field="reply_email"]')).toBeNull();
   });
 
   it('shows a refusal about a field by that field, keeping what was typed', () => {

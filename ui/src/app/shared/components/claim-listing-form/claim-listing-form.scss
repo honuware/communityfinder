@@ -1,0 +1,76 @@
+:host {
+  display: block;
+}
+
+.claim-form {
+  max-width: 560px;
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-card, 12px);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  text-align: start;
+}
+
+.claim-form__heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.claim-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.claim-form__hint,
+.claim-form__sent,
+.claim-form__failed {
+  margin: 0;
+}
+
+.claim-form__hint {
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.claim-form__sent a,
+.claim-form__failed a {
+  color: var(--mat-sys-primary);
+}
+
+.claim-form__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+}
+
+.claim-form__list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.claim-form__wide {
+  width: 100%;
+}
+
+.claim-form__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.claim-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

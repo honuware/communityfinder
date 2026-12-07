@@ -1,0 +1,152 @@
+@if (loading()) {
+  <mat-progress-spinner mode="indeterminate" diameter="36" />
+} @else if (failed()) {
+  <p class="contributions__empty">Your listings couldn't be loaded. Please try again.</p>
+} @else if (claims().length === 0) {
+  <p class="contributions__empty">
+    You haven't claimed a listing. If you run a venue, an organization, a series or a service we
+    list, look for "Is this yours? Claim it" on its page.
+  </p>
+} @else {
+  @for (claim of claims(); track claim.id) {
+    <mat-card appearance="outlined" class="contributions__card" [attr.data-id]="claim.id">
+      <div class="contributions__heading-row">
+        <h2 class="contributions__heading">
+          @if (claim.target_path) {
+            <a [routerLink]="claim.target_path">{{ claim.target_name }}</a>
+          } @else {
+            {{ claim.target_name || 'A listing that has been removed' }}
+          }
+        </h2>
+        <span class="contributions__status contributions__status--{{ claim.status }}">
+          {{ statusLabel(claim) }}
+        </span>
+      </div>
+      <p class="contributions__hint">
+        {{ typeLabel(claim) }} · {{ relationshipLabel(claim.relationship) }} · Claimed
+        {{ sentOn(claim) }}
+      </p>
+
+      @if (claim.review_notes && claim.status !== 'pending') {
+        <blockquote class="contributions__note">
+          <span class="contributions__note-label">Our note:</span> {{ claim.review_notes }}
+        </blockquote>
+      }
+
+      @if (confirmingId() === claim.id) {
+        <div class="contributions__confirm" role="alertdialog">
+          @if (claim.status === 'approved') {
+            <p>Stop managing {{ claim.target_name }}? You can claim it again later.</p>
+            <button mat-flat-button type="button" (click)="remove(claim)">Stop managing it</button>
+          } @else {
+            <p>Withdraw your claim on {{ claim.target_name }}?</p>
+            <button mat-flat-button type="button" (click)="remove(claim)">Withdraw it</button>
+          }
+          <button mat-button type="button" (click)="cancelRemove()">Keep it</button>
+        </div>
+      } @else if (claim.status === 'pending') {
+        @if (editingId() === claim.id) {
+          <form class="contributions__form" [formGroup]="editForm" (ngSubmit)="saveEdit(claim)" novalidate>
+            <fieldset class="contributions__group">
+              <legend>How are you connected to it?</legend>
+              <mat-radio-group formControlName="relationship" class="contributions__list">
+                @for (relationship of relationships; track relationship) {
+                  <mat-radio-button [value]="relationship">{{ relationshipLabel(relationship) }}</mat-radio-button>
+                }
+              </mat-radio-group>
+            </fieldset>
+            <fieldset class="contributions__group" formGroupName="checks">
+              <legend>How can we check? Tick any you can do.</legend>
+              <div class="contributions__list">
+                @for (check of checks; track check) {
+                  <mat-checkbox [formControlName]="check">{{ check }}</mat-checkbox>
+                }
+              </div>
+            </fieldset>
+            <mat-form-field appearance="outline" class="contributions__wide">
+              <mat-label>Anything else that helps us check (optional)</mat-label>
+              <textarea matInput formControlName="note" rows="3" [attr.maxlength]="noteMax"></textarea>
+            </mat-form-field>
+            @if (editError()) {
+              <p class="contributions__error">{{ editError() }}</p>
+            }
+            <div class="contributions__actions">
+              <button mat-flat-button type="submit" [disabled]="busyId() === claim.id">Save</button>
+              <button mat-button type="button" (click)="closePanels()">Cancel</button>
+            </div>
+          </form>
+        } @else {
+          @if (claim.how_to_verify) {
+            @let verify = howToVerify(claim);
+            @if (verify.checks.length) {
+              <ul class="contributions__checks">
+                @for (check of verify.checks; track check) {
+                  <li>{{ check }}</li>
+                }
+              </ul>
+            }
+            @if (verify.note) {
+              <p class="contributions__message">{{ verify.note }}</p>
+            }
+          }
+          <div class="contributions__actions">
+            <button mat-stroked-button type="button" (click)="startEdit(claim)">Edit</button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="busyId() === claim.id"
+              (click)="askToRemove(claim)"
+            >
+              Withdraw
+            </button>
+          </div>
+        }
+      } @else if (claim.status === 'approved') {
+        @if (updatingId() === claim.id) {
+          <form class="contributions__form" [formGroup]="updateForm" (ngSubmit)="sendUpdate(claim)" novalidate>
+            @if (seriesDates().length) {
+              <mat-form-field appearance="outline" class="contributions__wide">
+                <mat-label>About</mat-label>
+                <mat-select formControlName="about">
+                  <mat-option [value]="0">The whole series</mat-option>
+                  @for (date of seriesDates(); track date.id) {
+                    <mat-option [value]="date.id">Just {{ date.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline" class="contributions__wide" subscriptSizing="dynamic">
+              <mat-label>What changed?</mat-label>
+              <textarea matInput formControlName="message" rows="4"></textarea>
+              <mat-hint>New hours, a new night, a cancelled date. We'll check it and update the listing.</mat-hint>
+            </mat-form-field>
+            @if (updateError()) {
+              <p class="contributions__error" data-field="message">{{ updateError() }}</p>
+            }
+            <div class="contributions__actions">
+              <button mat-flat-button type="submit" [disabled]="busyId() === claim.id">Send</button>
+              <button mat-button type="button" (click)="closePanels()">Cancel</button>
+            </div>
+          </form>
+        } @else {
+          <div class="contributions__actions">
+            <button mat-flat-button type="button" (click)="startUpdate(claim)">Send an update</button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="busyId() === claim.id"
+              (click)="confirmStillRight(claim)"
+            >
+              Everything's still right
+            </button>
+            <button mat-button type="button" (click)="askToRemove(claim)">Stop managing this</button>
+          </div>
+        }
+      } @else {
+        <p class="contributions__hint">
+          Decided {{ decidedOn(claim) }}. It stays here for your records.
+        </p>
+      }
+    </mat-card>
+  }
+}

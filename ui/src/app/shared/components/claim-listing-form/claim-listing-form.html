@@ -1,0 +1,96 @@
+<section class="claim-form" [attr.aria-labelledby]="headingId">
+  <h3 class="claim-form__heading" [id]="headingId">Is {{ pageTitle() }} yours?</h3>
+
+  @switch (state()) {
+    @case ('signIn') {
+      <p class="claim-form__hint">
+        Sign in to claim it. Once we've checked, you can send us updates about it.
+      </p>
+      <div class="claim-form__actions">
+        <a mat-flat-button routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">
+          Sign in to claim it
+        </a>
+        <button mat-button type="button" (click)="close()">Cancel</button>
+      </div>
+    }
+    @case ('sent') {
+      <p class="claim-form__sent" role="status">
+        Thanks. We'll check and email you either way. You'll find it under
+        <a routerLink="/account/contributions" [queryParams]="{ tab: 'listings' }">Your contributions</a>.
+      </p>
+      <div class="claim-form__actions">
+        <button mat-button type="button" (click)="close()">Close</button>
+      </div>
+    }
+    @case ('refused') {
+      <p class="claim-form__failed" role="alert">
+        {{ refusal() }}
+        @if (unconfirmed()) {
+          <a routerLink="/account">Go to your account</a>
+        }
+      </p>
+      <div class="claim-form__actions">
+        <button mat-button type="button" (click)="close()">Close</button>
+      </div>
+    }
+    @case ('failed') {
+      <p class="claim-form__failed" role="alert">{{ refusal() }}</p>
+      <div class="claim-form__actions">
+        <button mat-button type="button" (click)="tryAgain()">Try again</button>
+        <button mat-button type="button" (click)="close()">Close</button>
+      </div>
+    }
+    @default {
+      <form class="claim-form__form" [formGroup]="form" (ngSubmit)="send()" novalidate>
+        <p class="claim-form__hint">
+          Only you and the people who look after this site see a claim. Once it's approved you can
+          send us updates, and we'll mark them as from the listing's owner.
+        </p>
+
+        <fieldset class="claim-form__group" [attr.aria-invalid]="errorFor('relationship') ? 'true' : null">
+          <legend>How are you connected to it?</legend>
+          <mat-radio-group formControlName="relationship" class="claim-form__list">
+            @for (relationship of relationships; track relationship) {
+              <mat-radio-button [value]="relationship">{{ relationshipLabel(relationship) }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </fieldset>
+        @if (errorFor('relationship'); as message) {
+          <p class="claim-form__error" data-field="relationship">{{ message }}</p>
+        }
+
+        <fieldset class="claim-form__group" formGroupName="checks">
+          <legend>How can we check? Tick any you can do.</legend>
+          <div class="claim-form__list">
+            @for (check of checks; track check) {
+              <mat-checkbox [formControlName]="check">{{ check }}</mat-checkbox>
+            }
+          </div>
+        </fieldset>
+
+        <mat-form-field appearance="outline" class="claim-form__wide" subscriptSizing="dynamic">
+          <mat-label>Anything else that helps us check (optional)</mat-label>
+          <textarea
+            matInput
+            formControlName="note"
+            rows="3"
+            [attr.maxlength]="noteMax"
+            [attr.aria-invalid]="errorFor('how_to_verify') ? 'true' : null"
+          ></textarea>
+        </mat-form-field>
+        @if (errorFor('how_to_verify'); as message) {
+          <p class="claim-form__error" data-field="how_to_verify">{{ message }}</p>
+        }
+
+        <div class="claim-form__actions">
+          <button mat-flat-button type="submit" [disabled]="state() === 'sending'">
+            {{ state() === 'sending' ? 'Sending…' : 'Send' }}
+          </button>
+          <button mat-button type="button" [disabled]="state() === 'sending'" (click)="close()">
+            Cancel
+          </button>
+        </div>
+      </form>
+    }
+  }
+</section>

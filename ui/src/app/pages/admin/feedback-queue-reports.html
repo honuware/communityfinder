@@ -1,0 +1,164 @@
+<div class="feedback-queue__filters">
+  <mat-button-toggle-group
+    class="filter-toggles"
+    aria-label="Which ones"
+    [value]="status()"
+    (change)="setStatus($event.value)"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="new">New</mat-button-toggle>
+    <mat-button-toggle value="resolved">Done</mat-button-toggle>
+    <mat-button-toggle value="dismissed">Dismissed</mat-button-toggle>
+    <mat-button-toggle value="">All</mat-button-toggle>
+  </mat-button-toggle-group>
+  <mat-slide-toggle [checked]="membersOnly()" (change)="setMembersOnly($event.checked)">
+    Members only
+  </mat-slide-toggle>
+  <button mat-stroked-button type="button" class="feedback-queue__add-tip" (click)="startTip()">
+    Add a tip
+  </button>
+</div>
+
+@if (addingTip()) {
+  <mat-card appearance="outlined" class="feedback-queue__card feedback-queue__tip-form">
+    <form [formGroup]="tipForm" (ngSubmit)="addTip()" novalidate class="feedback-queue__form">
+      <h2 class="feedback-queue__heading">Add a tip that came another way</h2>
+      <mat-radio-group formControlName="source" class="feedback-queue__inline">
+        <mat-radio-button value="newsletter">From the newsletter</mat-radio-button>
+        <mat-radio-button value="email">By email</mat-radio-button>
+      </mat-radio-group>
+      <mat-form-field appearance="outline" class="feedback-queue__wide" subscriptSizing="dynamic">
+        <mat-label>The tip</mat-label>
+        <textarea matInput formControlName="message" rows="3"></textarea>
+      </mat-form-field>
+      @if (tipErrorFor('message'); as message) {
+        <p class="feedback-queue__error" data-field="message">{{ message }}</p>
+      }
+      <mat-form-field appearance="outline" class="feedback-queue__wide">
+        <mat-label>Their email (optional)</mat-label>
+        <input matInput type="email" formControlName="replyEmail" />
+        <mat-hint>To tell them what we did.</mat-hint>
+      </mat-form-field>
+      @if (tipErrorFor('reply_email'); as message) {
+        <p class="feedback-queue__error" data-field="reply_email">{{ message }}</p>
+      }
+      <div class="feedback-queue__actions">
+        <button mat-flat-button type="submit" [disabled]="busy()">Add it</button>
+        <button mat-button type="button" (click)="cancelTip()">Cancel</button>
+      </div>
+    </form>
+  </mat-card>
+}
+
+@if (loading()) {
+  <mat-progress-spinner mode="indeterminate" diameter="36" />
+} @else if (failed()) {
+  <p class="feedback-queue__empty">The queue couldn't be loaded. Please try again.</p>
+} @else if (reports().length === 0) {
+  <p class="feedback-queue__empty">Nothing here.</p>
+} @else {
+  @for (report of reports(); track report.id) {
+    <mat-card appearance="outlined" class="feedback-queue__card" [attr.data-id]="report.id">
+      <div class="feedback-queue__heading-row">
+        <h2 class="feedback-queue__heading">
+          @if (report.target_path) {
+            <a [routerLink]="report.target_path" target="_blank">{{ title(report) }}</a>
+          } @else {
+            {{ title(report) }}
+          }
+        </h2>
+        <span class="feedback-queue__status feedback-queue__status--{{ report.status }}">
+          {{ statusLabel(report) }}
+        </span>
+      </div>
+      <p class="feedback-queue__meta">
+        <span class="feedback-queue__kind">{{ kindLabel(report) }}</span>
+        @if (typeLabel(report); as type) {
+          · {{ type }}
+        }
+        · Sent {{ sentOn(report) }}
+        @if (since(report); as since) {
+          · Since {{ since }}
+        }
+      </p>
+      @if (from(report); as from) {
+        <p class="feedback-queue__from">{{ from }}</p>
+      }
+      @if (report.photo) {
+        <p class="feedback-queue__photo">Photo: {{ report.photo }}</p>
+      }
+      @if (report.message) {
+        <p class="feedback-queue__message">{{ report.message }}</p>
+      }
+      @if (report.reply_email) {
+        <p class="feedback-queue__meta">
+          Reply to <a [href]="'mailto:' + report.reply_email">{{ report.reply_email }}</a>
+        </p>
+      }
+      @if (report.page_path && report.page_path !== report.target_path) {
+        <p class="feedback-queue__meta">Sent from {{ report.page_path }}</p>
+      }
+      @if (photoEditorLink(report); as editor) {
+        <p class="feedback-queue__meta">
+          Take the photo down in
+          <a [routerLink]="editor.path" [queryParams]="editor.query">{{ editor.label }}</a>, then resolve
+          this.
+        </p>
+      }
+
+      @if (report.status !== 'new') {
+        <p class="feedback-queue__meta">
+          {{ statusLabel(report) }} {{ decidedOn(report) }}
+          @if (report.verified_stamped) {
+            · Marked verified
+          }
+        </p>
+        @if (report.review_notes) {
+          <blockquote class="feedback-queue__note">{{ report.review_notes }}</blockquote>
+        }
+      } @else if (deciding()?.id === report.id) {
+        <form
+          class="feedback-queue__form"
+          [formGroup]="decideForm"
+          (ngSubmit)="decide(report)"
+          novalidate
+          role="group"
+          aria-label="Decide"
+        >
+          <mat-form-field appearance="outline" class="feedback-queue__wide" subscriptSizing="dynamic">
+            <mat-label>Notes</mat-label>
+            <textarea matInput formControlName="notes" rows="3" [attr.maxlength]="notesMax"></textarea>
+            <mat-hint>What you checked, and what you did. If you let them know, the email carries these words.</mat-hint>
+          </mat-form-field>
+          @if (deciding()?.outcome === 'resolved' && canStamp(report)) {
+            <mat-checkbox formControlName="stampVerified">
+              I checked the facts: mark the listing verified today
+            </mat-checkbox>
+          }
+          @if (canNotify(report)) {
+            <mat-checkbox formControlName="notify">Let them know</mat-checkbox>
+          }
+          @if (decideError()) {
+            <p class="feedback-queue__error">{{ decideError() }}</p>
+          }
+          <div class="feedback-queue__actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ deciding()?.outcome === 'resolved' ? 'Resolve it' : 'Dismiss it' }}
+            </button>
+            <button mat-button type="button" (click)="cancelDeciding()">Cancel</button>
+          </div>
+        </form>
+      } @else {
+        <div class="feedback-queue__actions">
+          <button mat-flat-button type="button" (click)="startDeciding(report, 'resolved')">Resolve</button>
+          <button mat-stroked-button type="button" (click)="startDeciding(report, 'dismissed')">
+            Dismiss
+          </button>
+        </div>
+      }
+    </mat-card>
+  }
+  @if (more()) {
+    <button mat-stroked-button type="button" (click)="load(true)">Show more</button>
+  }
+}

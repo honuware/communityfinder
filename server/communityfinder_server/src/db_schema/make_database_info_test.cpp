@@ -15,9 +15,12 @@
 #include "event_sources.h"
 #include "event_submissions.h"
 #include "events.h"
+#include "feedback_email_paces.h"
 #include "guide_links.h"
 #include "guide_page_scene_tag_assignments.h"
 #include "guide_pages.h"
+#include "listing_claims.h"
+#include "listing_reports.h"
 #include "make_app_tables.h"
 #include "neighborhoods.h"
 #include "organization_scene_tag_assignments.h"
@@ -210,7 +213,8 @@ TEST(MakeDatabaseInfoTest, AppTablesFollowTheFrameworkTables) {
           kServiceListingsTable, kGuidePagesTable,
           kVenueProfileSceneTagAssignmentsTable,
           kOrganizationSceneTagAssignmentsTable, kPlaceSceneTagAssignmentsTable,
-          kGuidePageSceneTagAssignmentsTable, kGuideLinksTable}) {
+          kGuidePageSceneTagAssignmentsTable, kGuideLinksTable,
+          kListingReportsTable, kListingClaimsTable, kFeedbackEmailPacesTable}) {
         expected.push_back(std::string(appTable));
     }
     EXPECT_EQ(MakeDatabaseInfo("test_db").GetAllTables(), expected);
@@ -744,6 +748,141 @@ TEST(MakeDatabaseInfoTest, GuideLinksHaveExactlyOneParent) {
          {kGuideLinksLabel, kGuideLinksUrl, kGuideLinksPlatform}) {
         EXPECT_FALSE(Column(databaseInfo, kGuideLinksTable, column).IsNullable()) << column;
     }
+}
+
+// --- CM1: feedback loops -----------------------------------------------------
+
+// CM1 §1.1: one table for every kind of report, a real FK to each kind of
+// listing, and a CHECK that a tip names none and everything else exactly one.
+// The sender is a real FK (deleting an account deletes what it sent); the
+// reviewer is a plain id, as events has it.
+TEST(MakeDatabaseInfoTest, ListingReportsNameOneTargetExceptTips) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+
+    EXPECT_EQ(ColumnNames(databaseInfo, kListingReportsTable),
+              (std::vector<std::string>{
+                  "id", "kind", "venue_id", "organization_id", "place_id",
+                  "service_listing_id", "guide_page_id", "series_id", "event_id",
+                  "page_path", "page_title", "message", "photo", "effective_date_us",
+                  "reply_email", "person_id", "from_owner", "from_member", "source",
+                  "status", "reviewed_by_person_id", "reviewed_us", "review_notes",
+                  "verified_stamped", "created_us", "updated_us"}));
+
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable, kListingReportsKindCheck),
+              "kind IN ('closed', 'moved', 'out_of_date', 'new_info', 'tip', "
+              "'owner_update', 'owner_confirmed', 'photo_removal')");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable, kListingReportsTargetCheck),
+              "num_nonnulls(venue_id, organization_id, place_id, service_listing_id, "
+              "guide_page_id, series_id, event_id) = CASE WHEN kind = 'tip' THEN 0 "
+              "ELSE 1 END");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable,
+                              kListingReportsEffectiveDateCheck),
+              "effective_date_us IS NULL OR kind IN ('closed', 'moved')");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable, kListingReportsSourceCheck),
+              "source IN ('site', 'newsletter', 'email')");
+    EXPECT_EQ(DefaultValue(databaseInfo, kListingReportsTable, kListingReportsSource), "'site'");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable, kListingReportsStatusCheck),
+              "status IN ('new', 'resolved', 'dismissed')");
+    EXPECT_EQ(DefaultValue(databaseInfo, kListingReportsTable, kListingReportsStatus), "'new'");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingReportsTable, kListingReportsLengthsCheck),
+              "char_length(page_path) <= 300 AND char_length(page_title) <= 200 AND "
+              "char_length(message) <= 5000 AND char_length(photo) <= 500 AND "
+              "char_length(reply_email) <= 254");
+
+    const std::pair<std::string_view, std::string_view> kTargets[] = {
+        {kListingReportsVenueId, "venues.id"},
+        {kListingReportsOrganizationId, "organizations.id"},
+        {kListingReportsPlaceId, "places.id"},
+        {kListingReportsServiceListingId, "service_listings.id"},
+        {kListingReportsGuidePageId, "guide_pages.id"},
+        {kListingReportsSeriesId, "series.id"},
+        {kListingReportsEventId, "events.id"},
+        {kListingReportsPersonId, "people.id"},
+    };
+    for (const auto& [column, parent] : kTargets) {
+        EXPECT_EQ(ReferencedColumn(databaseInfo, kListingReportsTable, column), parent)
+            << column;
+        EXPECT_TRUE(Column(databaseInfo, kListingReportsTable, column).IsNullable()) << column;
+    }
+    EXPECT_EQ(ReferencedColumn(databaseInfo, kListingReportsTable,
+                               kListingReportsReviewedByPersonId),
+              "");
+    for (std::string_view column :
+         {kListingReportsFromOwner, kListingReportsFromMember, kListingReportsVerifiedStamped}) {
+        EXPECT_EQ(DefaultValue(databaseInfo, kListingReportsTable, column), "FALSE") << column;
+    }
+    EXPECT_FALSE(Column(databaseInfo, kListingReportsTable, kListingReportsKind).IsNullable());
+    EXPECT_EQ(DefaultValue(databaseInfo, kListingReportsTable, kListingReportsKind), "");
+}
+
+// CM1 §1.2: a claim names exactly one of the four claimable kinds (OQ5) and
+// always its claimant.
+TEST(MakeDatabaseInfoTest, ListingClaimsNameExactlyOneClaimableListing) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+
+    EXPECT_EQ(ColumnNames(databaseInfo, kListingClaimsTable),
+              (std::vector<std::string>{
+                  "id", "person_id", "venue_id", "organization_id",
+                  "service_listing_id", "series_id", "relationship", "how_to_verify",
+                  "status", "reviewed_by_person_id", "reviewed_us", "review_notes",
+                  "created_us", "updated_us"}));
+
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingClaimsTable,
+                              kListingClaimsExactlyOneTargetCheck),
+              "num_nonnulls(venue_id, organization_id, service_listing_id, series_id) = 1");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingClaimsTable, kListingClaimsRelationshipCheck),
+              "relationship IN ('owner', 'manager', 'organizer', 'staff', 'other')");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingClaimsTable, kListingClaimsStatusCheck),
+              "status IN ('pending', 'approved', 'rejected', 'revoked')");
+    EXPECT_EQ(DefaultValue(databaseInfo, kListingClaimsTable, kListingClaimsStatus), "'pending'");
+    EXPECT_EQ(CheckExpression(databaseInfo, kListingClaimsTable, kListingClaimsHowToVerifyCheck),
+              "char_length(how_to_verify) <= 1000");
+
+    EXPECT_EQ(ReferencedColumn(databaseInfo, kListingClaimsTable, kListingClaimsPersonId),
+              "people.id");
+    EXPECT_FALSE(Column(databaseInfo, kListingClaimsTable, kListingClaimsPersonId).IsNullable());
+    const std::pair<std::string_view, std::string_view> kTargets[] = {
+        {kListingClaimsVenueId, "venues.id"},
+        {kListingClaimsOrganizationId, "organizations.id"},
+        {kListingClaimsServiceListingId, "service_listings.id"},
+        {kListingClaimsSeriesId, "series.id"},
+    };
+    for (const auto& [column, parent] : kTargets) {
+        EXPECT_EQ(ReferencedColumn(databaseInfo, kListingClaimsTable, column), parent)
+            << column;
+        EXPECT_TRUE(Column(databaseInfo, kListingClaimsTable, column).IsNullable()) << column;
+    }
+    EXPECT_EQ(ReferencedColumn(databaseInfo, kListingClaimsTable,
+                               kListingClaimsReviewedByPersonId),
+              "");
+}
+
+// CM1 §1.3: one row per worker, hourly until they choose, starting from zero.
+TEST(MakeDatabaseInfoTest, FeedbackEmailPacesAreOnePerWorker) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+
+    EXPECT_EQ(ColumnNames(databaseInfo, kFeedbackEmailPacesTable),
+              (std::vector<std::string>{
+                  "id", "person_id", "pace", "told_through_us", "last_sent_us",
+                  "created_us", "updated_us"}));
+    EXPECT_EQ(ReferencedColumn(databaseInfo, kFeedbackEmailPacesTable,
+                               kFeedbackEmailPacesPersonId),
+              "people.id");
+    EXPECT_TRUE(IsUniqueOnItsOwn(databaseInfo, kFeedbackEmailPacesTable,
+                                 kFeedbackEmailPacesPersonId));
+    EXPECT_FALSE(Column(databaseInfo, kFeedbackEmailPacesTable,
+                        kFeedbackEmailPacesPersonId).IsNullable());
+    EXPECT_EQ(CheckExpression(databaseInfo, kFeedbackEmailPacesTable,
+                              kFeedbackEmailPacesPaceCheck),
+              "pace IN ('every_item', 'hourly', 'daily', 'none')");
+    EXPECT_EQ(DefaultValue(databaseInfo, kFeedbackEmailPacesTable, kFeedbackEmailPacesPace),
+              "'hourly'");
+    EXPECT_EQ(DefaultValue(databaseInfo, kFeedbackEmailPacesTable,
+                           kFeedbackEmailPacesToldThroughUs),
+              "0");
+    EXPECT_EQ(DefaultValue(databaseInfo, kFeedbackEmailPacesTable,
+                           kFeedbackEmailPacesLastSentUs),
+              "0");
 }
 
 }  // namespace

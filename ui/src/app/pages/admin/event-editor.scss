@@ -30,22 +30,20 @@
     padding: 0 4px;
     font-weight: 500;
   }
+
+  // Room for the start and end pickers side by side on a phone.
+  @media (max-width: 600px) {
+    padding-inline: 8px;
+  }
 }
 
-// The start's date and time, then the end's time and date. Each pair stays
-// together, so a narrow form wraps between them.
-.event-editor__times,
-.event-editor__pair,
+// The start and end pickers are `.date-time-pair` lines (styles.scss).
 .event-editor__row,
 .event-editor__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
-}
-
-.event-editor__times {
-  column-gap: 24px;
 }
 
 .event-editor__row mat-form-field {

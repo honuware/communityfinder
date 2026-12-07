@@ -37,4 +37,10 @@
   }
   <app-scene-chips [slugs]="item().sceneTagSlugs" [scenes]="vocabularies().scenes" />
   <div class="entity-card__verified">{{ verifiedText() }}</div>
+  @if (item().feedbackTarget; as target) {
+    <div class="entity-card__feedback">
+      <app-report-listing [targetType]="target.type" [targetId]="target.id" [pageTitle]="item().name" />
+      <app-claim-listing [targetType]="target.type" [targetId]="target.id" [pageTitle]="item().name" />
+    </div>
+  }
 </article>

@@ -1,0 +1,103 @@
+<div class="feedback-queue__filters">
+  <mat-button-toggle-group
+    class="filter-toggles"
+    aria-label="Which ones"
+    [value]="status()"
+    (change)="setStatus($event.value)"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="pending">Waiting</mat-button-toggle>
+    <mat-button-toggle value="approved">Approved</mat-button-toggle>
+    <mat-button-toggle value="rejected">Declined</mat-button-toggle>
+    <mat-button-toggle value="revoked">Ended</mat-button-toggle>
+    <mat-button-toggle value="">All</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
+
+@if (loading()) {
+  <mat-progress-spinner mode="indeterminate" diameter="36" />
+} @else if (failed()) {
+  <p class="feedback-queue__empty">The claims couldn't be loaded. Please try again.</p>
+} @else if (claims().length === 0) {
+  <p class="feedback-queue__empty">Nothing here.</p>
+} @else {
+  @for (claim of claims(); track claim.id) {
+    <mat-card appearance="outlined" class="feedback-queue__card" [attr.data-id]="claim.id">
+      <div class="feedback-queue__heading-row">
+        <h2 class="feedback-queue__heading">
+          @if (claim.target_path) {
+            <a [routerLink]="claim.target_path" target="_blank">{{ claim.target_name }}</a>
+          } @else {
+            {{ claim.target_name || 'A listing that has been removed' }}
+          }
+        </h2>
+        <span class="feedback-queue__status feedback-queue__status--{{ claim.status }}">
+          {{ statusLabel(claim) }}
+        </span>
+      </div>
+      <p class="feedback-queue__meta">{{ typeLabel(claim) }} · Claimed {{ claimedOn(claim) }}</p>
+      <p class="feedback-queue__claimant">
+        {{ claim.claimant_name }}
+        @if (claim.claimant_email) {
+          (<a [href]="'mailto:' + claim.claimant_email">{{ claim.claimant_email }}</a>)
+        }
+        · {{ relationshipLabel(claim) }}
+      </p>
+      @if (claim.how_to_verify) {
+        @let verify = howToVerify(claim);
+        @if (verify.checks.length) {
+          <ul class="feedback-queue__checks">
+            @for (check of verify.checks; track check) {
+              <li>{{ check }}</li>
+            }
+          </ul>
+        }
+        @if (verify.note) {
+          <p class="feedback-queue__message">{{ verify.note }}</p>
+        }
+      }
+
+      @if (claim.status !== 'pending' && (claim.review_notes || claim.reviewed_us)) {
+        <p class="feedback-queue__meta">{{ statusLabel(claim) }} {{ decidedOn(claim) }}</p>
+        @if (claim.review_notes) {
+          <blockquote class="feedback-queue__note">{{ claim.review_notes }}</blockquote>
+        }
+      }
+
+      @if (deciding()?.id === claim.id) {
+        <form
+          class="feedback-queue__form"
+          [formGroup]="decideForm"
+          (ngSubmit)="decide(claim)"
+          novalidate
+          role="group"
+          aria-label="Decide"
+        >
+          <mat-form-field appearance="outline" class="feedback-queue__wide" subscriptSizing="dynamic">
+            <mat-label>Notes</mat-label>
+            <textarea matInput formControlName="notes" rows="3" [attr.maxlength]="notesMax"></textarea>
+            <mat-hint>What you checked. The email to them carries these words.</mat-hint>
+          </mat-form-field>
+          @if (decideError()) {
+            <p class="feedback-queue__error">{{ decideError() }}</p>
+          }
+          <div class="feedback-queue__actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ decisionButton(deciding()!.decision) }}
+            </button>
+            <button mat-button type="button" (click)="cancelDeciding()">Cancel</button>
+          </div>
+        </form>
+      } @else if (claim.status === 'pending') {
+        <div class="feedback-queue__actions">
+          <button mat-flat-button type="button" (click)="startDeciding(claim, 'approve')">Approve</button>
+          <button mat-stroked-button type="button" (click)="startDeciding(claim, 'reject')">Decline</button>
+        </div>
+      } @else if (claim.status === 'approved') {
+        <div class="feedback-queue__actions">
+          <button mat-stroked-button type="button" (click)="startDeciding(claim, 'revoke')">End it</button>
+        </div>
+      }
+    </mat-card>
+  }
+}

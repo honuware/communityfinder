@@ -23,6 +23,8 @@ import {
   PHOTO_REMOVAL_EMAIL_MAX,
   PHOTO_REMOVAL_MESSAGE_MAX,
   PHOTO_REMOVAL_RATE_LIMITED,
+  PhotoRemovalRequest,
+  PhotoRemovalTargetType,
 } from '../../../core/community-access/community-access';
 import { SiteConfigService } from '../../../core/services/site-config.service';
 
@@ -75,6 +77,11 @@ export class PhotoRemovalForm {
   readonly photo = input('');
   // The page's absolute address, for the fallback email.
   readonly pageUrl = input('');
+  // The event or series the gallery belongs to, so the request also waits on
+  // Feedback until it's resolved (CM1 §3.7). Found missing in the 12/5 live
+  // walkthrough: without them the request was emailed but never queued.
+  readonly targetType = input<PhotoRemovalTargetType | null>(null);
+  readonly targetId = input<number | null>(null);
   readonly closed = output<void>();
 
   readonly state = signal<PhotoRemovalState>('open');
@@ -110,6 +117,9 @@ export class PhotoRemovalForm {
 
   constructor() {
     afterNextRender(() => this.messageField()?.nativeElement.focus(), { injector: this.injector });
+    // An error goes once they change the form, so it doesn't linger after
+    // they've fixed it; Send checks again.
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.problem.set(null));
   }
 
   // Getters, not fields: the unit-test transform can leave an imported
@@ -144,15 +154,22 @@ export class PhotoRemovalForm {
       return;
     }
     this.state.set('sending');
+    const request: PhotoRemovalRequest = {
+      page_path: this.pagePath(),
+      page_title: this.pageTitle(),
+      photo: this.photo(),
+      message,
+      reply_email: replyEmail,
+      website: value.website,
+    };
+    const targetType = this.targetType();
+    const targetId = this.targetId();
+    if (targetType && targetId !== null) {
+      request.target_type = targetType;
+      request.target_id = targetId;
+    }
     this.access
-      .requestPhotoRemoval({
-        page_path: this.pagePath(),
-        page_title: this.pageTitle(),
-        photo: this.photo(),
-        message,
-        reply_email: replyEmail,
-        website: value.website,
-      })
+      .requestPhotoRemoval(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.state.set('sent'),

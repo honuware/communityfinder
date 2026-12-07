@@ -28,7 +28,11 @@ describe('NeighborhoodPage', () => {
       'Rainbow Mural Wall',
     ]);
     // The rundown was published 20 days ago.
-    expect(text(element.querySelector('app-freshness-footer'))).toBe('Verified October 2026');
+    expect(text(element.querySelector('.freshness-footer'))).toBe('Verified October 2026');
+    // CM1: a report names the rundown page.
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe(
+      'guide_page:703',
+    );
     expect(TestBed.inject(DOCUMENT).title).toBe('Capitol Hill · CommunityFinder');
   });
 
