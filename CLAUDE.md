@@ -25,6 +25,15 @@ questions in its Open Questions section rather than blocking on them.
   cross-repo bump-point: Mason pushes honuware → Claude re-pins + verifies the
   pinned build (fresh clone, no override) → Mason commits.
 
+## Git in a stream (agentic streams, plan D6)
+
+This repo's own folder keeps the rule above. In a **slot's worktree** (`C:\Users\mason\wt\<short>\<slot>`, the folder with a `stream.json`), Claude may:
+- work on branches named `claude/<project>/<item>` (made by `checkout_item.ps1`), committing as each step lands;
+- rebase a `claude/...` branch onto `master` (or the branch it's stacked on) and rerun its gates;
+- merge it into `master` only after you tick `signed_off` in the work item's note, rerun the gates on the merged tree, then fast-forward your checkout (`--ff-only`, never over uncommitted work);
+- delete a `claude/...` branch once it has merged.
+
+Never, from a stream: push to any remote, force-push, merge without sign-off, or touch a branch that isn't `claude/...` (other than merging into `master`).
 ## Architecture — layering is law
 
 App runtime layering, high→low: **endpoints → business_logic → table_helpers →
@@ -113,6 +122,13 @@ pulled in (libpqxx does so transitively), so `POST`/`GET`/… all vanish too.
 - `HONUWARE_SECRET_KEY` — at-rest `config_secrets` key (non-prod falls back to a
   fixed dev key).
 - `HONUWARE_ALLOW_DESTRUCTIVE=1` — gates `--recreate_database`.
+- `PORT` — the server's listen port (default 18081).
+- `HONUWARE_BIND_ADDRESS` — the address the server listens on (`main.cpp` via
+  honuware's `Util::ReadBindAddress`). Unset or empty → `0.0.0.0`, every address.
+  `127.0.0.1` listens on this machine only and never raises the Windows Firewall
+  prompt (remembered per program file, so every worktree's build asks again);
+  agentic streams set it. A value that isn't an IP address stops the server at
+  startup.
 - `SCHEDULER_SERVICE_ACCOUNT_PASSWORD` — the scheduler service account password.
 - `HONUWARE_SRC_DIR` → `-DFETCHCONTENT_SOURCE_DIR_HONUWARE` for local co-dev.
 - App databases: `communityfinder` (prod/dev); tests use a **platform-qualified**

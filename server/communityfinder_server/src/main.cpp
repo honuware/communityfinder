@@ -12,6 +12,7 @@
 #include "util/secrets/secrets_at_rest.h"
 #include "util/mail/mail_helper.h"
 #include "util/types.h"
+#include "util/bind_address.h"
 #include "util/logging.h"
 #include "sql_util/database_access/production_transaction_provider.h"
 #include "sql_util/database_access/schema_check.h"
@@ -32,6 +33,10 @@ int main() {
     char* port = getenv("PORT");
     uint16_t iPort = static_cast<uint16_t>(port ? std::stoi(port) : 18081);
     LogInfo() << "PORT = " << iPort << "\n";
+    // HONUWARE_BIND_ADDRESS: read before any database work so a typo stops
+    // the server at once (it throws on a value that isn't an IP address).
+    const std::string bindAddress = Util::ReadBindAddress();
+    LogInfo() << "Listening address = " << bindAddress << "\n";
     LogInfo() << "Current path is " << std::filesystem::current_path() << "\n";
     DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
     TransactionProviderPtr transactionProvider =
@@ -177,7 +182,7 @@ int main() {
     });
     // One-line startup summary of the security posture (dev AND prod).
     LogInfo() << Auth::ServerConfig::BuildSecurityPostureSummary() << "\n";
-    webApp.GetApp().port(iPort).multithreaded().run();
+    webApp.GetApp().bindaddr(bindAddress).port(iPort).multithreaded().run();
 
     return 0;
 }
