@@ -10,6 +10,7 @@
 #include "console_colors.h"
 #include "dashboard/dashboard.h"
 #include "repl/repl.h"
+#include "util/clock.h"
 
 ABSL_FLAG(std::string, command, "", "Run a single command and exit (use 'help' to list)");
 ABSL_FLAG(bool, repl, false, "Start in command-line mode (skip dashboard)");
@@ -55,6 +56,16 @@ int main(int argc, char** argv) {
 
     bool sendRealEmail = absl::GetFlag(FLAGS_send_real_email);
     std::string command = absl::GetFlag(FLAGS_command);
+
+    // HONUWARE_TEST_CLOCK (6b.2): rows a walkthrough sets up are dated on the
+    // same clock its server runs on. Read before the first connection, which
+    // carries the offset.
+    try {
+        Util::StartClockFromEnvironment();
+    } catch (const std::exception& e) {
+        TestHelper::Color::PrintError(e.what());
+        return 1;
+    }
 
     // Create the shared context
     std::cout << "Connecting to database...\n";

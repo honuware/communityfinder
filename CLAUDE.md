@@ -113,6 +113,22 @@ pulled in (libpqxx does so transitively), so `POST`/`GET`/… all vanish too.
   `::Mail::` — nested namespaces can shadow it). Its brand values come from this
   app's secret defaults (`app_secret_values.*`), not honuware.
 
+## Common Commands
+
+The backend in Linux containers, `wst dev` (workstation_tools): from your own checkout, never a
+slot (the stream guard refuses it). Each prints the docker command it runs; build/db/test/helper
+go through the build queue at priority 1. `wst dev` alone lists them all.
+
+```bash
+wst dev communityfinder build                  # every program, in the volume communityfinder-linux-build-dev
+wst dev communityfinder db                     # --recreate_database, then --populate_sample_data, on your local database
+wst dev communityfinder test RouteCensus*      # the unit tests; the filter is optional
+wst dev communityfinder helper --command=...   # the test helper, with what you pass
+wst dev communityfinder server                 # in the background on 18081; ng serve's proxy reaches it as usual
+wst dev communityfinder stop | logs [--follow]
+wst dev communityfinder build --local-honuware # against ..\server_components, in its own volume
+```
+
 ## Environment variables
 
 - `HONUWARE_DB_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_SSLMODE` — Postgres
@@ -129,6 +145,15 @@ pulled in (libpqxx does so transitively), so `POST`/`GET`/… all vanish too.
   prompt (remembered per program file, so every worktree's build asks again);
   agentic streams set it. A value that isn't an IP address stops the server at
   startup.
+- `HONUWARE_TEST_CLOCK` — **testing and walkthroughs only.** An ISO-8601 time with
+  a zone (`2027-03-14T01:59:00-08:00`, `…Z`); the clock starts there when the
+  program starts and runs forward (every program's `main.cpp` via honuware's
+  `Util::StartClockFromEnvironment`). C++ reads it through `Util::NowUs()`, SQL
+  through `now_us()` (each connection carries the offset as the
+  `honuware.clock_offset_us` setting). Set the same value on every program. A
+  malformed value stops the program at startup; in production mode a set value
+  stops the server (`ServerConfig::ValidateProdEnvironment`). Unset → the real
+  clock; log timestamps always stay on it. Tests use `ScopedTestClock` instead.
 - `SCHEDULER_SERVICE_ACCOUNT_PASSWORD` — the scheduler service account password.
 - `HONUWARE_SRC_DIR` → `-DFETCHCONTENT_SOURCE_DIR_HONUWARE` for local co-dev.
 - App databases: `communityfinder` (prod/dev); tests use a **platform-qualified**

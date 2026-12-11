@@ -210,4 +210,5 @@ target_sources(communityfinder_test_cases PUBLIC
 # 6908d29), which runs in this executable over every route it serves.
 target_sources(communityfinder_test_cases PUBLIC
     app_public_routes_test.cpp
+    app_permission_matrix_test.cpp
 )

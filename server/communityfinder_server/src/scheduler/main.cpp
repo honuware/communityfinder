@@ -15,6 +15,7 @@
 #include "business_logic/auth/service_account.h"
 #include "communityfinder_job_catalog.h"
 #include "scheduler/scheduler.h"
+#include "util/clock.h"
 #include "util/env.h"
 #include "util/http/http_client.h"
 #include "util/logging.h"
@@ -126,6 +127,15 @@ void LogConfigSummary(const CommunityFinder::JobTarget& target,
 int main(int argc, char** argv) {
     InitializeLogging();
     absl::ParseCommandLine(argc, argv);
+    // HONUWARE_TEST_CLOCK (6b.2): the jobs it calls run on the server's
+    // clock; here it only moves the control-database connection's now_us().
+    // A malformed value stops it, as it stops the server.
+    try {
+        Util::StartClockFromEnvironment();
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << "\n";
+        return 1;
+    }
 
     CommunityFinder::JobTarget target = BuildTargetFromFlags();
     CommunityFinder::JobIntervals intervals = BuildIntervalsFromFlags();

@@ -17,6 +17,7 @@
 #include "sql_util/database_access/database_helper.h"
 #include "sql_util/database_access/production_transaction_provider.h"
 #include "sql_util/database_access/transaction_provider.h"
+#include "util/clock.h"
 #include "util/destructive_guard.h"
 #include "util/logging.h"
 
@@ -150,6 +151,15 @@ int main(int argc, char** argv)
             "                          of events from today. Safe to re-run. After the other\n"
             "                          when combined. Requires HONUWARE_ALLOW_DESTRUCTIVE=1.\n"
             "  (--create_tenant is wired in Phase 14 — multi-community control plane.)\n";
+        return 1;
+    }
+    // HONUWARE_TEST_CLOCK (6b.2): a walkthrough's scratch database is seeded
+    // on the same clock its server will run on. Read before the first
+    // connection, which carries the offset.
+    try {
+        Util::StartClockFromEnvironment();
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << "\n";
         return 1;
     }
 

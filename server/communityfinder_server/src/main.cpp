@@ -13,6 +13,7 @@
 #include "util/mail/mail_helper.h"
 #include "util/types.h"
 #include "util/bind_address.h"
+#include "util/clock.h"
 #include "util/logging.h"
 #include "sql_util/database_access/production_transaction_provider.h"
 #include "sql_util/database_access/schema_check.h"
@@ -37,6 +38,12 @@ int main() {
     // the server at once (it throws on a value that isn't an IP address).
     const std::string bindAddress = Util::ReadBindAddress();
     LogInfo() << "Listening address = " << bindAddress << "\n";
+    // HONUWARE_TEST_CLOCK: read before the first database connection, which
+    // carries its offset (a malformed value throws here). In production mode
+    // ServerConfig::ValidateProdEnvironment refuses a set value.
+    if (Util::StartClockFromEnvironment()) {
+        LogInfo() << "Test clock: started at " << std::getenv(Util::kTestClockEnvVar) << "\n";
+    }
     LogInfo() << "Current path is " << std::filesystem::current_path() << "\n";
     DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
     TransactionProviderPtr transactionProvider =
