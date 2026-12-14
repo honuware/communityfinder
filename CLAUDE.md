@@ -28,12 +28,12 @@ questions in its Open Questions section rather than blocking on them.
 ## Git in a stream (agentic streams, plan D6)
 
 This repo's own folder keeps the rule above. In a **slot's worktree** (`C:\Users\mason\wt\<short>\<slot>`, the folder with a `stream.json`), Claude may:
-- work on branches named `claude/<project>/<item>` (made by `checkout_item.ps1`), committing as each step lands;
+- work on branches named `claude/<project>/<item>` (named by the kernel when it dispatches the item), committing as each step lands;
 - rebase a `claude/...` branch onto `master` (or the branch it's stacked on) and rerun its gates;
 - merge it into `master` only after you tick `signed_off` in the work item's note, rerun the gates on the merged tree, then fast-forward your checkout (`--ff-only`, never over uncommitted work);
 - delete a `claude/...` branch once it has merged.
 
-Never, from a stream: push to any remote, force-push, merge without sign-off, or touch a branch that isn't `claude/...` (other than merging into `master`).
+**After sign-off, the kernel pushes `master`** (plan OQ-27: `wst submitMerge`, never forced); that push starts CI as yours does. Never, from a stream session: push to any remote, force-push, merge without sign-off, or touch a branch that isn't `claude/...` (other than merging into `master`).
 ## Architecture — layering is law
 
 App runtime layering, high→low: **endpoints → business_logic → table_helpers →
