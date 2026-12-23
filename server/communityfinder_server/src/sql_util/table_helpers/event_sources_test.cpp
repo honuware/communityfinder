@@ -116,5 +116,22 @@ TEST(EventSourcesTest, UnknownKindIsRejected) {
     });
 }
 
+// EV7: off unless a curator ticks it, and an update that doesn't mention it
+// leaves it alone.
+TEST(EventSourcesTest, DefaultAdultStartsFalseAndIsKept) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("DefaultAdult", [&](Transaction& transaction) {
+        EventSources sources(testDb.GetDatabaseHelper());
+        const std::string defaultAdult(DbSchema::kEventSourcesDefaultAdult);
+        const int64_t id = sources.AddSource(transaction, {
+            { std::string(DbSchema::kEventSourcesName), "Example Studio" },
+            { std::string(DbSchema::kEventSourcesKind), std::string(DbSchema::kEventSourcesKindIcsFeed) } });
+        EXPECT_EQ(sources.GetSource(transaction, id).at(defaultAdult), "f");
+        sources.UpdateSource(transaction, id, { { defaultAdult, "true" } });
+        sources.UpdateSource(transaction, id, { { std::string(DbSchema::kEventSourcesNotes), "Classes" } });
+        EXPECT_EQ(sources.GetSource(transaction, id).at(defaultAdult), "t");
+    });
+}
+
 }  // namespace
 }  // namespace TableHelpers

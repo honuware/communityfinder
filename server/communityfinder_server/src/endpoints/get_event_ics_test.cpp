@@ -151,5 +151,27 @@ TEST(GetEventICalTest, ACuratorGetsNoPendingDownloadEither) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetEventICalTest, AnAdultEventDownloadsOnlyWhileListed) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AnAdultEventDownloadsOnlyWhileListed", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        const int64_t adult = AddEvent(transaction, db, world, { "rope", nowUs + Events::kUsPerDay });
+        MarkAdult(transaction, db, adult);
+        const std::string url = "/api/events/" + StringFromInt(adult) + "/ical";
+        EXPECT_EQ(Request(helper, crow::HTTPMethod::Get, url).code, 404);
+        ListAdultEvents(transaction, helper, true);
+        crow::response resp = Request(helper, crow::HTTPMethod::Get, url);
+        EXPECT_EQ(resp.code, 200);
+        EXPECT_NE(resp.body.find("Event rope"), std::string::npos) << "titled as on the page";
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

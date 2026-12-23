@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include "business_logic/events/adult_event_settings.h"
 #include "db_schema/event_gallery_photos.h"
 #include "db_schema/events.h"
 #include "db_schema/series.h"
@@ -42,15 +43,16 @@ TEST(PhotoVisibilityTest, AnEventsPhotoIsPublicOnlyWithAPublicStatus) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("AnEventsPhotoIsPublicOnlyWithAPublicStatus", [&](Transaction& transaction) {
         DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(databaseHelper);
         for (const auto& [status, isPublic] : { std::pair<std::string_view, bool>{ DbSchema::kEventsStatusApproved, true },
                                                 std::pair<std::string_view, bool>{ DbSchema::kEventsStatusArchived, true },
                                                 std::pair<std::string_view, bool>{ DbSchema::kEventsStatusPending, false },
                                                 std::pair<std::string_view, bool>{ DbSchema::kEventsStatusRejected, false } }) {
             int64_t eventId = AddEventWithStatus(transaction, databaseHelper, status);
-            EXPECT_EQ(IsPhotoRowPublic(databaseHelper, transaction, DbSchema::kEventsTable, eventId), isPublic)
+            EXPECT_EQ(IsPhotoRowPublic(databaseHelper, *secrets, transaction, DbSchema::kEventsTable, eventId), isPublic)
                 << status;
         }
-        EXPECT_FALSE(IsPhotoRowPublic(databaseHelper, transaction, DbSchema::kEventsTable, 999999));
+        EXPECT_FALSE(IsPhotoRowPublic(databaseHelper, *secrets, transaction, DbSchema::kEventsTable, 999999));
     });
 }
 
@@ -58,6 +60,7 @@ TEST(PhotoVisibilityTest, AGalleryRowFollowsItsParent) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("AGalleryRowFollowsItsParent", [&](Transaction& transaction) {
         DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(databaseHelper);
         int64_t seriesId = TableHelpers::Series(databaseHelper).AddSeries(transaction, {
             { std::string(DbSchema::kSeriesTitle), "Sample Night" },
             { std::string(DbSchema::kSeriesSlug), "sample-night" },
@@ -66,7 +69,7 @@ TEST(PhotoVisibilityTest, AGalleryRowFollowsItsParent) {
         int64_t pending = AddEventWithStatus(transaction, databaseHelper, DbSchema::kEventsStatusPending);
 
         auto isPublic = [&](int64_t row) {
-            return IsPhotoRowPublic(databaseHelper, transaction, DbSchema::kEventGalleryPhotosTable, row);
+            return IsPhotoRowPublic(databaseHelper, *secrets, transaction, DbSchema::kEventGalleryPhotosTable, row);
         };
         EXPECT_TRUE(isPublic(AddGalleryRow(transaction, databaseHelper,
                                            DbSchema::kEventGalleryPhotosSeriesId, seriesId)));
@@ -81,13 +84,58 @@ TEST(PhotoVisibilityTest, AGalleryRowFollowsItsParent) {
     });
 }
 
-// Every other listed table is public row by row, as before H15.
+// Every other listed table is public row by row, as before H15; so is a series
+// that isn't 18+, and an id with no row.
 TEST(PhotoVisibilityTest, OtherTablesAreAlwaysPublic) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("OtherTablesAreAlwaysPublic", [&](Transaction& transaction) {
         DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
-        EXPECT_TRUE(IsPhotoRowPublic(databaseHelper, transaction, DbSchema::kSeriesTable, 1));
-        EXPECT_TRUE(IsPhotoRowPublic(databaseHelper, transaction, DbSchema::kVenuesTable, 1));
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(databaseHelper);
+        EXPECT_TRUE(IsPhotoRowPublic(databaseHelper, *secrets, transaction, DbSchema::kSeriesTable, 1));
+        EXPECT_TRUE(IsPhotoRowPublic(databaseHelper, *secrets, transaction, DbSchema::kVenuesTable, 1));
+    });
+}
+
+// EV7: an 18+ event's photo and gallery, by its own mark or its series', and an
+// 18+ series' own, serve only while the site lists 18+ events.
+TEST(PhotoVisibilityTest, AdultPhotosFollowTheSwitch) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultPhotosFollowTheSwitch", [&](Transaction& transaction) {
+        DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(databaseHelper);
+        TableHelpers::Events events(databaseHelper);
+        const int64_t seriesId = TableHelpers::Series(databaseHelper).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" },
+        });
+        const int64_t own = AddEventWithStatus(transaction, databaseHelper, DbSchema::kEventsStatusApproved);
+        events.UpdateEvent(transaction, own, { { std::string(DbSchema::kEventsAdult), "true" } });
+        const int64_t bySeries =
+            AddEventWithStatus(transaction, databaseHelper, DbSchema::kEventsStatusApproved);
+        events.UpdateEvent(transaction, bySeries, {
+            { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
+        const int64_t pending = AddEventWithStatus(transaction, databaseHelper, DbSchema::kEventsStatusPending);
+        events.UpdateEvent(transaction, pending, { { std::string(DbSchema::kEventsAdult), "true" } });
+
+        const std::pair<std::string_view, int64_t> adultPhotos[] = {
+            { DbSchema::kEventsTable, own },
+            { DbSchema::kEventsTable, bySeries },
+            { DbSchema::kSeriesTable, seriesId },
+            { DbSchema::kEventGalleryPhotosTable,
+              AddGalleryRow(transaction, databaseHelper, DbSchema::kEventGalleryPhotosEventId, own) },
+            { DbSchema::kEventGalleryPhotosTable,
+              AddGalleryRow(transaction, databaseHelper, DbSchema::kEventGalleryPhotosSeriesId, seriesId) },
+        };
+        for (bool listed : { false, true }) {
+            SaveAdultEventSettings(*secrets, transaction, { listed });
+            for (const auto& [table, id] : adultPhotos) {
+                EXPECT_EQ(IsPhotoRowPublic(databaseHelper, *secrets, transaction, table, id), listed)
+                    << table << " " << id;
+            }
+            EXPECT_FALSE(IsPhotoRowPublic(databaseHelper, *secrets, transaction,
+                                          DbSchema::kEventsTable, pending));
+        }
     });
 }
 

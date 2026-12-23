@@ -150,6 +150,7 @@ const RouteCensus::MatrixRowRegistrar g_appMatrixRows({
     Row("PUT", "/api/admin/past_event_settings", kStaffAccess),
 
     // Admins only.
+    Row("GET", "/api/admin/adult_event_settings", kAdminAccess),
     Row("GET", "/api/admin/feedback/settings", kAdminAccess),
     Row("GET", "/api/curation/record_references/<string>/<int>", kAdminAccess,
         "gated as a delete of the named table; the census's table only an admin may write"),
@@ -160,6 +161,7 @@ const RouteCensus::MatrixRowRegistrar g_appMatrixRows({
     Row("POST", "/api/admin/notify_feedback_queue", kAdminAccess),
     Row("POST", "/api/admin/purge_old_feedback", kAdminAccess),
     Row("POST", "/api/admin/reset_password", kAdminAccess),
+    Row("PUT", "/api/admin/adult_event_settings", kAdminAccess),
 
     // A member's own rows, sent by another member: "not found".
     OwnedRow("POST", "/api/event_submissions/<int>/withdraw", kSignedInAccess, Answer::NotFound,

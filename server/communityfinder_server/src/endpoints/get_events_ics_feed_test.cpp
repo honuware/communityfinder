@@ -1,6 +1,7 @@
 #include "get_events_ics_feed.h"
 
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -206,6 +207,32 @@ TEST(GetEventsICalFeedTest, EntriesLinkToTheirEventPage) {
         crow::response unlinked = GetFeed(helper);
         ASSERT_EQ(unlinked.code, 200) << unlinked.body;
         EXPECT_EQ(unlinked.body.find("DESCRIPTION:"), std::string::npos);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
+TEST(GetEventsICalFeedTest, NeverCarriesAnAdultEvent) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("NeverCarriesAnAdultEvent", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        AddEvent(transaction, db, world, { "plain", nowUs + Events::kUsPerDay });
+        MarkAdult(transaction, db, AddEvent(transaction, db, world, { "rope", nowUs + Events::kUsPerDay }));
+        for (bool listed : { false, true }) {
+            ListAdultEvents(transaction, helper, listed);
+            for (const std::string& query : std::vector<std::string>{ "", "category=dance", "series_id=1" }) {
+                crow::response resp =
+                    Request(helper, crow::HTTPMethod::Get, "/api/events/feed.ics", "", query);
+                ASSERT_EQ(resp.code, 200);
+                EXPECT_EQ(resp.body.find("Event rope"), std::string::npos) << query;
+                EXPECT_EQ(resp.get_header_value("Cache-Control"), "max-age=3600");
+            }
+        }
     });
     Auth::ServerConfig::Shutdown();
 }

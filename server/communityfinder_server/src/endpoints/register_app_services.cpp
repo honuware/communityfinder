@@ -24,13 +24,19 @@ void RegisterAppServices(WebApp& webApp) {
     // this only opens the scaled read.
     //
     // CM3 §0.1 (H15): the per-row rule keeps an event's photos, and its
-    // gallery's, private until the event is public (Events::IsPhotoRowPublic).
+    // gallery's, private until the event is public (Events::IsPhotoRowPublic),
+    // and an 18+ one's private while the site doesn't list 18+ events (EV7).
     webApp.SetService<PublicPhotoTables>(std::make_shared<PublicPhotoTables>(PublicPhotoTables{
         { std::string(DbSchema::kEventsTable), std::string(DbSchema::kVenuesTable),
           std::string(DbSchema::kOrganizationsTable), std::string(DbSchema::kPlacesTable),
           std::string(DbSchema::kGuidePagesTable), std::string(DbSchema::kSeriesTable),
           std::string(DbSchema::kEventGalleryPhotosTable) },
-        &Events::IsPhotoRowPublic }));
+        [secrets = webApp.GetSecretsHelper()](
+            const DatabaseHelper& databaseHelper, Transaction& transaction,
+            std::string_view tableName, int64_t tableItemId) {
+            return Events::IsPhotoRowPublic(
+                databaseHelper, *secrets, transaction, tableName, tableItemId);
+        } }));
 }
 
 }  // namespace Endpoints

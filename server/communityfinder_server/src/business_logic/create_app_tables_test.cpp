@@ -965,4 +965,25 @@ TEST(CreateAppTablesTest, KeepsTheFeedbackTablesAdminOnly) {
     });
 }
 
+// EV7: the 18+ boxes, named as the curators' editors name them.
+TEST(CreateAppTablesTest, LabelsTheAdultFlags) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultLabels", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        auto label = [&](std::string_view table, std::string_view column) {
+            return transaction.RunSqlStatementReturningOneValue(
+                "SELECT friendly_name FROM admin_column_friendly_names "
+                "WHERE table_name = $1 AND column_name = $2",
+                std::string(table), std::string(column));
+        };
+        EXPECT_EQ(label(DbSchema::kEventsTable, DbSchema::kEventsAdult), "18+");
+        EXPECT_EQ(label(DbSchema::kSeriesTable, DbSchema::kSeriesAdult), "18+");
+        EXPECT_EQ(label(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult),
+                  "18+ by default");
+        EXPECT_EQ(ColumnDataInfo(transaction, "html_input_type", DbSchema::kEventsTable,
+                                 DbSchema::kEventsAdult),
+                  "bool");
+    });
+}
+
 }  // namespace

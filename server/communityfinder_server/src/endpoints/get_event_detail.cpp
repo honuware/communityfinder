@@ -2,32 +2,14 @@
 
 #include <optional>
 
-#include "business_logic/auth/session.h"
 #include "business_logic/events/event_helper.h"
-#include "db_schema/events.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "endpoints/events_json.h"
+#include "endpoints/events_reviewer.h"
 #include "util/error_response.h"
 
 namespace Endpoints {
 namespace {
-
-// Whether the caller holds manage_events. A quiet check, not RequirePermission:
-// lacking it here just means the public view, never a 401/403.
-bool HoldsManageEvents(EndpointAuthHelper& endpointAuthHelper, Transaction& transaction) {
-    Auth::Session& session = endpointAuthHelper.GetSession();
-    if (!session.IsLoggedIn()) {
-        return false;
-    }
-    try {
-        return session.ActiveUserHasPermission(transaction, DbSchema::kPermissionManageEvents);
-    }
-    catch (const std::exception&) {
-        // Thrown when the permission isn't seeded. Fail closed, as
-        // RequirePermission does.
-        return false;
-    }
-}
 
 void HandleGet(WebApp* webApp, const crow::request& req, crow::response& resp, int64_t eventId) {
     try {
@@ -38,6 +20,8 @@ void HandleGet(WebApp* webApp, const crow::request& req, crow::response& resp, i
             resp.set_header("Content-Type", "application/json");
             resp.write(result.ToString());
         }
+        // A 404 too: the same address can answer a curator, or a later visit.
+        resp.set_header("Cache-Control", kEventsCacheControl);
     }
     catch (std::exception& e) {
         resp = ErrorResponse::InternalError(e.what());
@@ -74,11 +58,14 @@ Json::Value GetEventDetail(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        std::optional<Events::EventDetail> detail = helper.GetEventDetail(transaction, eventId);
+        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
+            Events::EventPlace::kOwnPage, {}, helper.VisibilitySettings(transaction));
+        std::optional<Events::EventDetail> detail =
+            helper.GetEventDetail(transaction, eventId, visibility);
         const bool reviewer = HoldsManageEvents(endpointAuthHelper, transaction);
         // Archived events stay readable (EV4 OQ3), so an old link still works,
         // until the past-events window passes them (§10). A curator still sees
-        // every event.
+        // every event, 18+ ones with the switch off included (EV7).
         if (!detail || (!detail->isPublic && !reviewer)) {
             resp = ErrorResponse::NotFound("Event not found");
             return;
@@ -87,6 +74,8 @@ Json::Value GetEventDetail(
         // CM3: only here, not on the lists, and only once the event is visible
         // (or to a curator's preview).
         result["gallery"] = GalleryToJson(detail->gallery);
+        // EV7: whether the page asks the 18+ question first.
+        result["gated"] = Json::Value(detail->gated);
         if (reviewer) {
             result["status"] = detail->status;
             result["review_notes"] = detail->reviewNotes;

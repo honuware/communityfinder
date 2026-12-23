@@ -122,5 +122,43 @@ TEST(AppMigrationsTest, GuideCuratorRoleMigrationLeavesAnExistingRoleAlone) {
     });
 }
 
+// EV7: a database made before the 18+ columns gets them, every row false, even
+// at an 18+ venue. A second run changes nothing a curator has set since.
+TEST(AppMigrationsTest, AdultEventsMigrationAddsTheFlagsAndIsIdempotent) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventsMigration", [&](Transaction& transaction) {
+        transaction.RunSqlStatement("ALTER TABLE events DROP COLUMN adult");
+        transaction.RunSqlStatement("ALTER TABLE series DROP COLUMN adult");
+        transaction.RunSqlStatement("ALTER TABLE event_sources DROP COLUMN default_adult");
+        transaction.RunSqlStatement("INSERT INTO venues (name) VALUES ('Iron & Oak')");
+        transaction.RunSqlStatement(
+            "INSERT INTO venue_profiles (venue_id, slug, adult) "
+            "SELECT id, 'iron-and-oak', true FROM venues WHERE name = 'Iron & Oak'");
+        transaction.RunSqlStatement(
+            "INSERT INTO events (title, starts_at_us, venue_id) "
+            "SELECT 'Leather Night', 1800000000000000, id FROM venues WHERE name = 'Iron & Oak'");
+        transaction.RunSqlStatement("INSERT INTO series (title, slug) VALUES ('T4T', 't4t')");
+        transaction.RunSqlStatement(
+            "INSERT INTO event_sources (name, kind) VALUES ('A feed', 'ics_feed')");
+
+        ApplyAppMigration(transaction, "0002_adult_events");
+        auto value = [&](const std::string& sql) {
+            return transaction.RunSqlStatementReturningOneValue(sql);
+        };
+        EXPECT_EQ(value("SELECT adult FROM events WHERE title = 'Leather Night'"), "f");
+        EXPECT_EQ(value("SELECT adult FROM series WHERE slug = 't4t'"), "f");
+        EXPECT_EQ(value("SELECT default_adult FROM event_sources WHERE name = 'A feed'"), "f");
+
+        transaction.RunSqlStatement("UPDATE events SET adult = true");
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(value("SELECT adult FROM events WHERE title = 'Leather Night'"), "t");
+        EXPECT_EQ(value("SELECT count(*) FROM information_schema.columns "
+                        "WHERE table_name IN ('events', 'series', 'event_sources') "
+                        "AND column_name IN ('adult', 'default_adult') "
+                        "AND is_nullable = 'NO' AND column_default = 'false'"),
+                  "3");
+    });
+}
+
 }  // namespace
 }  // namespace Migration

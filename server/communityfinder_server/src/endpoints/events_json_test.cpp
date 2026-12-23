@@ -134,5 +134,15 @@ TEST(EventsJsonTest, ListsKeepOrder) {
     EXPECT_EQ(seriesList.GetArray()[1]["id"].Get<int64_t>(), 2);
 }
 
+TEST(EventsJsonTest, AdultIsARealBoolean) {
+    Events::PublicEvent event;
+    EXPECT_FALSE(PublicEventToJson(event)["adult"].Get<bool>());
+    event.adult = true;
+    EXPECT_TRUE(PublicEventToJson(event)["adult"].Get<bool>());
+    Events::PublicSeries series;
+    series.adult = true;
+    EXPECT_TRUE(PublicSeriesToJson(series)["adult"].Get<bool>());
+}
+
 }  // namespace
 }  // namespace Endpoints

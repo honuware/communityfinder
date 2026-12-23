@@ -25,6 +25,8 @@ namespace DbSchema {
 	// CM3 — the series' embedded video, which an instance without its own
 	// shows (db_schema/video_links.h). '' = none.
 	inline constexpr std::string_view kSeriesVideoUrl = "video_url";
+	// EV7: the series is 18+, and so is every event in it.
+	inline constexpr std::string_view kSeriesAdult = "adult";
 	// NULL = the series moves around.
 	inline constexpr std::string_view kSeriesVenueId = "venue_id";
 	inline constexpr std::string_view kSeriesStatus = "status";

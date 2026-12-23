@@ -29,6 +29,9 @@ namespace DbSchema {
 	// CM3 — one embedded video, as a canonical link (db_schema/video_links.h).
 	// '' = none; the event then shows its series' video, if any.
 	inline constexpr std::string_view kEventsVideoUrl = "video_url";
+	// EV7: this event is 18+. It's also 18+ when its series is, so read the two
+	// together (business_logic/events/event_visibility.h decides who sees it).
+	inline constexpr std::string_view kEventsAdult = "adult";
 	// NULL = entered by hand, not ingested.
 	inline constexpr std::string_view kEventsSourceId = "source_id";
 	// NULL = a one-off.

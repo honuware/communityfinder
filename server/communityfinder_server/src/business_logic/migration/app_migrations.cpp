@@ -4,10 +4,13 @@
 #include <string>
 
 #include "business_logic/migration/migration_namespace.h"
+#include "db_schema/event_sources.h"
+#include "db_schema/events.h"
 #include "db_schema/guide_pages.h"
 #include "db_schema/permissions.h"
 #include "db_schema/role_permissions.h"
 #include "db_schema/roles.h"
+#include "db_schema/series.h"
 
 namespace Migration {
 
@@ -63,6 +66,21 @@ void AddGuideCuratorRole(Transaction& transaction) {
     }
 }
 
+// A FALSE-by-default flag, added only when it isn't there.
+void AddFlagColumn(Transaction& transaction, std::string_view table, std::string_view column) {
+    transaction.RunSqlStatement(
+        "ALTER TABLE " + std::string(table) + " ADD COLUMN IF NOT EXISTS "
+            + std::string(column) + " BOOLEAN NOT NULL DEFAULT false");
+}
+
+// EV7: the 18+ flags. Every existing row becomes false: it doesn't guess from
+// the venue, so a curator marks what's already listed.
+void AddAdultEvents(Transaction& transaction) {
+    AddFlagColumn(transaction, DbSchema::kEventsTable, DbSchema::kEventsAdult);
+    AddFlagColumn(transaction, DbSchema::kSeriesTable, DbSchema::kSeriesAdult);
+    AddFlagColumn(transaction, DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult);
+}
+
 }  // namespace
 
 std::vector<Migration> BuildAppMigrations() {
@@ -73,6 +91,10 @@ std::vector<Migration> BuildAppMigrations() {
         Migration{
             NamespacedMigrationId(kAppMigrationNamespace, "0001_guide_curator_role"),
             AddGuideCuratorRole,
+        },
+        Migration{
+            NamespacedMigrationId(kAppMigrationNamespace, "0002_adult_events"),
+            AddAdultEvents,
         },
     };
 }

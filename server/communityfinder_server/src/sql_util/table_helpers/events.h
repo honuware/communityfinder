@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "adult_visibility.h"
 #include "sql_util/database_access/database_helper.h"
 #include "sql_util/database_common.h"
 
@@ -71,18 +72,22 @@ public:
     // READ — events in any of `statuses` starting in [fromUs, toUs), ordered by
     // start then id. Shaped for the (status, starts_at_us) index. The public
     // calendar passes approved + archived (EV4); EV3's duplicate-hint scan,
-    // approved. No statuses, no rows.
+    // approved. No statuses, no rows. 18+ events only when `visibility` lists
+    // them (EV7), decided in the query, so a limit counts what's shown.
     KeyValueTableArray GetEventsStartingBetween(
         Transaction& transaction, int64_t fromUs, int64_t toUs,
-        const std::vector<std::string_view>& statuses) const;
+        const std::vector<std::string_view>& statuses,
+        AdultVisibility visibility = AdultVisibility::kHide) const;
 
     // READ — EV4 §10's past-events list: events in any of `statuses` that
     // started before `startedBeforeUs` and END at or after `endingSinceUs`,
     // newest start first (then id, descending). An event with no end ends
-    // `defaultDurationUs` after its start. No statuses, no rows.
+    // `defaultDurationUs` after its start. No statuses, no rows. `visibility` as
+    // in GetEventsStartingBetween.
     KeyValueTableArray GetStartedBeforeEndingSince(
         Transaction& transaction, int64_t startedBeforeUs, int64_t endingSinceUs,
-        int64_t defaultDurationUs, const std::vector<std::string_view>& statuses) const;
+        int64_t defaultDurationUs, const std::vector<std::string_view>& statuses,
+        AdultVisibility visibility = AdultVisibility::kHide) const;
 
     // READ — EV4's archive sweep: approved events that ENDED before `cutoffUs`,
     // oldest start first, at most `limit`. An event with no end ends

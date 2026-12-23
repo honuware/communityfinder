@@ -96,6 +96,19 @@ target_sources(communityfinder_test_cases PUBLIC
     get_past_events_test.cpp
 )
 
+# EV7 — 18+ events: the site's switch, and the quiet manage_events check both
+# detail endpoints use for a curator's preview.
+target_sources(communityfinder_core PRIVATE
+    admin_adult_event_settings.h
+    admin_adult_event_settings.cpp
+    events_reviewer.h
+    events_reviewer.cpp
+)
+
+target_sources(communityfinder_test_cases PUBLIC
+    admin_adult_event_settings_test.cpp
+)
+
 # CM3 — event photos and video: the curator's gallery-row add (consent stamp
 # and cap) and the cap's admin setting. The flyer route rides event_submissions.
 target_sources(communityfinder_core PRIVATE

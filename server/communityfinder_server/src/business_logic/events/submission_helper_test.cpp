@@ -18,6 +18,10 @@
 #include "db_schema/events.h"
 #include "db_schema/people.h"
 #include "db_schema/scene_tags.h"
+#include "business_logic/events/adult_event_settings.h"
+#include "db_schema/series.h"
+#include "db_schema/venue_profiles.h"
+#include "sql_util/table_helpers/venue_profiles.h"
 #include "db_schema/venues.h"
 #include "sql_util/table_helpers/admin_alerts.h"
 #include "sql_util/table_helpers/photo_test_support.h"
@@ -1211,6 +1215,76 @@ TEST(SubmissionHelperTest, AFailedSendAlertsAndReleasesTheClaim) {
         EXPECT_FALSE(helper.SendDecisionNotice(transaction, *secrets, nullptr, *again));
         EXPECT_TRUE(Column(SubmissionRow(transaction, db, submitted.submissionId),
                            DbSchema::kEventSubmissionsDecisionNotifiedUs).empty());
+    });
+}
+
+// --- EV7: 18+ submissions ---
+
+TEST(SubmissionHelperTest, AdultIsTheBoxOrTheVenueOnEveryDate) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultSubmission", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        TableHelpers::VenueProfiles(db).AddProfile(transaction, {
+            { std::string(DbSchema::kVenueProfilesVenueId), StringFromInt(world.venueTwo) },
+            { std::string(DbSchema::kVenueProfilesSlug), "venue-two" },
+            { std::string(DbSchema::kVenueProfilesAdult), "true" } });
+
+        SubmissionHelper helper(db);
+        auto submit = [&](bool ticked, int64_t venueId) {
+            SubmissionRequest request = MakeRequest(NowUs(transaction), 2);
+            request.adult = ticked;
+            request.venueId = venueId;
+            return helper.Submit(transaction, *secrets, request, personId);
+        };
+        auto expectAdult = [&](const SubmitResult& result, const std::string& adult) {
+            ASSERT_TRUE(result.ok) << result.errorCode;
+            ASSERT_EQ(result.eventIds.size(), 2u);
+            for (int64_t id : result.eventIds) {
+                EXPECT_EQ(Column(EventRow(transaction, db, id), DbSchema::kEventsAdult), adult);
+            }
+        };
+        const SubmitResult plain = submit(false, world.venueOne);
+        expectAdult(plain, "f");
+        expectAdult(submit(true, world.venueOne), "t");
+        expectAdult(submit(false, world.venueTwo), "t");
+
+        // "My submissions" says which are; a date put in an 18+ series is too.
+        const int64_t seriesId = TableHelpers::Series(db).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        TableHelpers::Events(db).UpdateEvent(transaction, plain.eventIds[0], {
+            { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
+        int adultDates = 0;
+        for (const SubmissionView& view : helper.GetMySubmissions(transaction, personId)) {
+            for (const SubmissionDateView& date : view.dates) adultDates += date.adult ? 1 : 0;
+        }
+        EXPECT_EQ(adultDates, 5);
+    });
+}
+
+TEST(SubmissionHelperTest, PossibleDuplicatesLeaveOutAdultEvents) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("DuplicatesLeaveOutAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        SaveAdultEventSettings(*secrets, transaction, { true });  // even while listed
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionRequest request = MakeRequest(NowUs(transaction));
+        request.adult = true;
+        const int64_t startsAtUs = request.dates[0].startsAtUs;
+        const int64_t plain = AddApprovedEvent(transaction, db, request.title, startsAtUs, std::nullopt);
+        const int64_t adult = AddApprovedEvent(transaction, db, request.title, startsAtUs, std::nullopt);
+        TableHelpers::Events(db).UpdateEvent(transaction, adult, {
+            { std::string(DbSchema::kEventsAdult), "true" } });
+
+        const SubmitResult result = SubmissionHelper(db).Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(result.ok) << result.errorCode;
+        ASSERT_EQ(result.possibleDuplicates.size(), 1u);
+        EXPECT_EQ(result.possibleDuplicates[0].eventId, plain);
     });
 }
 

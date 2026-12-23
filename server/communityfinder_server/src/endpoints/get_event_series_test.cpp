@@ -162,5 +162,48 @@ TEST(GetEventSeriesTest, AClosedSeriesKeepsItsPageAndUnknownSlugsAre404) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetEventSeriesTest, AnAdultSeriesLeavesTheIndexAndItsPageIsGated) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AnAdultSeriesLeavesTheIndexAndItsPageIsGated", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        const int64_t date = AddEvent(transaction, db, world, {
+            .externalKey = "date", .startsAtUs = nowUs + Events::kUsPerDay, .seriesSlug = "t4t" });
+        TableHelpers::Series(db).UpdateSeries(transaction, world.t4t, {
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        auto get = [&](const std::string& url) { return Request(helper, crow::HTTPMethod::Get, url); };
+        for (bool listed : { false, true }) {
+            ListAdultEvents(transaction, helper, listed);
+            crow::response index = get("/api/event_series");
+            ASSERT_EQ(index.code, 200);
+            EXPECT_EQ(index.get_header_value("Cache-Control"), "private, no-cache");
+            const Json::Value body = Json::Value::FromText(index.body);
+            EXPECT_TRUE(body["items"].GetArray().empty());
+            EXPECT_EQ(body["adult_hidden"].Get<bool>(), listed);
+        }
+        crow::response page = get("/api/event_series/t4t");
+        ASSERT_EQ(page.code, 200) << page.body;
+        EXPECT_EQ(page.get_header_value("Cache-Control"), "private, no-cache");
+        Json::Value body = Json::Value::FromText(page.body);
+        EXPECT_TRUE(body["gated"].Get<bool>());
+        EXPECT_FALSE(body["adult_hidden"].Get<bool>());
+        EXPECT_TRUE(body["series"]["adult"].Get<bool>());
+        EXPECT_EQ(IdsOf(body["upcoming"].GetArray()), std::vector<int64_t>{ date });
+
+        ListAdultEvents(transaction, helper, false);
+        EXPECT_EQ(get("/api/event_series/t4t").code, 404);
+        SignIn(transaction, testDb, helper, "curator@example.com", true);
+        crow::response preview = get("/api/event_series/t4t");
+        ASSERT_EQ(preview.code, 200) << preview.body;
+        EXPECT_FALSE(Json::Value::FromText(preview.body)["gated"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

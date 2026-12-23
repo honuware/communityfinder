@@ -17,6 +17,9 @@ namespace DbSchema {
 	// multi-venue sources (aggregators, ticketing orgs, editorial monitors).
 	inline constexpr std::string_view kEventSourcesVenueId = "venue_id";
 	inline constexpr std::string_view kEventSourcesEnabled = "enabled";
+	// EV7: a new event from this source starts as 18+ unless the item says
+	// otherwise. Changing it never changes the events already here.
+	inline constexpr std::string_view kEventSourcesDefaultAdult = "default_adult";
 	// Free-form notes for the scanner (EV5): selectors, quirks, what to skip.
 	inline constexpr std::string_view kEventSourcesScanHints = "scan_hints";
 	// How often EV5 re-scans this source (GD1 §5's tiers).

@@ -44,6 +44,10 @@ inline constexpr std::string_view kEventSubmissionsPausedValue = "false";
 // (PastEventSettingsTest.AppSecretDefaultsMatchTheCodeDefaults pins it).
 inline constexpr std::string_view kArchivedEventsVisibleDaysValue = "365";
 inline constexpr std::string_view kEventsShowPastByDefaultValue = "false";
+// EV7's switch. It must match the default in
+// business_logic/events/adult_event_settings.h
+// (AdultEventSettingsTest.AppSecretDefaultMatchesTheCodeDefault pins it).
+inline constexpr std::string_view kAdultEventsListedValue = "false";
 // CM3's gallery cap. It must match the default in
 // business_logic/events/gallery_settings.h
 // (GallerySettingsTest.AppSecretDefaultMatchesTheCodeDefault pins it).
@@ -84,6 +88,7 @@ void FillInAppSecretDefaults(
     addSecret(Secrets::kEventSubmissionsPaused, kEventSubmissionsPausedValue);
     addSecret(Secrets::kArchivedEventsVisibleDays, kArchivedEventsVisibleDaysValue);
     addSecret(Secrets::kEventsShowPastByDefault, kEventsShowPastByDefaultValue);
+    addSecret(Secrets::kAdultEventsListed, kAdultEventsListedValue);
     addSecret(Secrets::kEventGalleryMaxPhotos, kEventGalleryMaxPhotosValue);
     addSecret(Secrets::kFeedbackKeepDays, kFeedbackKeepDaysValue);
     addSecret(Secrets::kFeedbackAcceptSignedOut, kFeedbackAcceptSignedOutValue);

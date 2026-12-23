@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "business_logic/auth/server_config.h"
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/images/image_helper.h"
 #include "db_schema/event_gallery_photos.h"
 #include "db_schema/events.h"
@@ -27,6 +28,7 @@
 #include "sql_util/table_helpers/venues.h"
 #include "test/src/util/database_test_helper.h"
 #include "util/image_resize.h"
+#include "util/secrets/secrets_helper_test_util.h"
 #include "util/thread_pool.h"
 
 // After the app headers: on Windows, <windows.h> (pulled in above) must come
@@ -288,6 +290,27 @@ TEST(RegisterAppServicesTest, OtherPhotosStillNeedALogin) {
         EndpointTestHelper helper(transaction, testDb);
         RegisterAppServices(helper.GetWebApp());
         EXPECT_EQ(GetScaledPhoto(helper, DbSchema::kPeopleTable, 1).code, 401);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
+TEST(RegisterAppServicesTest, AnAdultEventsPhotoServesOnlyWhileListed) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AnAdultEventsPhotoServesOnlyWhileListed", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        RegisterAppServices(helper.GetWebApp());
+        const int64_t eventId = TableHelpers::Events(testDb.GetDatabaseHelper()).AddEvent(transaction, {
+            { std::string(DbSchema::kEventsTitle), "Sample Workshop" },
+            { std::string(DbSchema::kEventsStartsAtUs), "1800000000000000" },
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) },
+            { std::string(DbSchema::kEventsAdult), "true" },
+        });
+        AttachPhoto(transaction, testDb, DbSchema::kEventsTable, eventId);
+        EXPECT_EQ(GetScaledPhoto(helper, DbSchema::kEventsTable, eventId).code, 401);
+        Events::SaveAdultEventSettings(*helper.GetSecretsHelper(), transaction, { true });
+        EXPECT_EQ(GetScaledPhoto(helper, DbSchema::kEventsTable, eventId).code, 200);
     });
     Auth::ServerConfig::Shutdown();
 }

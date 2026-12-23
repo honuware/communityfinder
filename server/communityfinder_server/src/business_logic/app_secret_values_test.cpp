@@ -152,5 +152,10 @@ TEST(AppSecretValuesTest, OverridesStringVariantMatchesStringViewVariant) {
     EXPECT_EQ(CollectFrameworkOverrides(), s);
 }
 
+TEST(AppSecretValuesTest, AdultEventsStartUnlisted) {
+    auto d = CollectAppDefaults();
+    EXPECT_EQ(d[std::string(Secrets::kAdultEventsListed)], "false");
+}
+
 }  // namespace
 }  // namespace App

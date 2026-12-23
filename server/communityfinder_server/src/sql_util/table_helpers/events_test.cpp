@@ -772,5 +772,78 @@ TEST(EventsTest, GetNotEndedByListsWhatIsComingSoonestFirstInEveryStatus) {
     });
 }
 
+// --- EV7: 18+ events ---
+
+int64_t AddApproved(Transaction& transaction, DatabaseHelper databaseHelper, std::string_view title,
+                    int64_t startsAtUs, bool adult, std::optional<int64_t> seriesId = std::nullopt) {
+    KeyValueTable values = WithStatus(MakeEvent(title, startsAtUs), DbSchema::kEventsStatusApproved);
+    values[std::string(DbSchema::kEventsAdult)] = adult ? "true" : "false";
+    if (seriesId) values[std::string(DbSchema::kEventsSeriesId)] = StringFromInt(*seriesId);
+    return Events(databaseHelper).AddEvent(transaction, values);
+}
+
+TEST(EventsTest, AdultStartsFalseAndAnUpdateThatDoesNotSayLeavesIt) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultStartsFalse", [&](Transaction& transaction) {
+        Events events(testDb.GetDatabaseHelper());
+        const std::string adult(DbSchema::kEventsAdult);
+        int64_t id = events.AddEvent(transaction, MakeEvent("Book Swap", 1'800'000'000'000'000));
+        EXPECT_EQ(events.GetEvent(transaction, id).at(adult), "f");
+        events.UpdateEvent(transaction, id, { { adult, "true" } });
+        events.UpdateEvent(transaction, id, { { std::string(DbSchema::kEventsTitle), "Rope Class" } });
+        EXPECT_EQ(events.GetEvent(transaction, id).at(adult), "t");
+    });
+}
+
+// 18+ by its own flag, or by its series'. Only kInclude lists either; kGate
+// covers one page, so a list reads it as kHide.
+TEST(EventsTest, ListsLeaveOutAdultEventsUnlessIncluded) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("ListsLeaveOutAdultEvents", [&](Transaction& transaction) {
+        DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        Events events(databaseHelper);
+        auto addSeries = [&](std::string_view slug, bool adult) {
+            return Series(databaseHelper).AddSeries(transaction, {
+                { std::string(DbSchema::kSeriesTitle), std::string(slug) },
+                { std::string(DbSchema::kSeriesSlug), std::string(slug) },
+                { std::string(DbSchema::kSeriesAdult), adult ? "true" : "false" },
+            });
+        };
+        const int64_t adultSeries = addSeries("adult-series", true);
+        const int64_t plainSeries = addSeries("plain-series", false);
+        const int64_t start = 1'800'000'000'000'000;
+        const int64_t plain = AddApproved(transaction, databaseHelper, "Plain", start, false);
+        const int64_t own = AddApproved(transaction, databaseHelper, "Own flag", start + 1, true);
+        const int64_t bySeries =
+            AddApproved(transaction, databaseHelper, "In an 18+ series", start + 2, false, adultSeries);
+        const int64_t oneDate =
+            AddApproved(transaction, databaseHelper, "One 18+ date", start + 3, true, plainSeries);
+        const int64_t plainDate =
+            AddApproved(transaction, databaseHelper, "Plain date", start + 4, false, plainSeries);
+
+        auto ids = [](const KeyValueTableArray& rows) {
+            std::vector<int64_t> found;
+            for (const KeyValueTable& row : rows) found.push_back(std::stoll(IdOf(row)));
+            return found;
+        };
+        const std::vector<std::string_view> approved{ DbSchema::kEventsStatusApproved };
+        const std::vector<int64_t> hidden{ plain, plainDate };
+        const std::vector<int64_t> all{ plain, own, bySeries, oneDate, plainDate };
+        EXPECT_EQ(ids(events.GetEventsStartingBetween(transaction, start, start + 10, approved)), hidden);
+        EXPECT_EQ(ids(events.GetEventsStartingBetween(transaction, start, start + 10, approved,
+                                                      AdultVisibility::kGate)), hidden);
+        EXPECT_EQ(ids(events.GetEventsStartingBetween(transaction, start, start + 10, approved,
+                                                      AdultVisibility::kInclude)), all);
+
+        // The past list, newest first.
+        const std::vector<int64_t> hiddenPast(hidden.rbegin(), hidden.rend());
+        const std::vector<int64_t> allPast(all.rbegin(), all.rend());
+        EXPECT_EQ(ids(events.GetStartedBeforeEndingSince(transaction, start + 10, start, 60, approved)),
+                  hiddenPast);
+        EXPECT_EQ(ids(events.GetStartedBeforeEndingSince(transaction, start + 10, start, 60, approved,
+                                                         AdultVisibility::kInclude)), allPast);
+    });
+}
+
 }  // namespace
 }  // namespace TableHelpers

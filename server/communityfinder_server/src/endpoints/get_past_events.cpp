@@ -34,6 +34,7 @@ void HandleGet(WebApp* webApp, const crow::request& req, crow::response& resp) {
         Json::Value result = GetPastEvents(endpointAuthHelper, req, resp);
         if (resp.code == 200) {
             resp.set_header("Content-Type", "application/json");
+            resp.set_header("Cache-Control", kEventsCacheControl);
             resp.write(result.ToString());
         }
     }
@@ -81,9 +82,12 @@ Json::Value GetPastEvents(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        Events::PastEvents past = helper.GetPastPublic(transaction, query);
+        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
+            Events::EventPlace::kList, {}, helper.VisibilitySettings(transaction));
+        Events::PastEvents past = helper.GetPastPublic(transaction, query, visibility);
         result = Json::Value(Json::JsonObject{
             { "items", PublicEventsToJson(past.events) },
+            { "adult_hidden", Json::Value(past.adultHidden) },
             { "has_more", Json::Value(past.hasMore) },
             { "since_us", Json::Value(past.sinceUs) },
         });

@@ -92,6 +92,10 @@ std::set<int64_t> IdSet(const KeyValueTableArray& rows, std::string_view idColum
     return ids;
 }
 
+bool IsTrue(const KeyValueTable& row, std::string_view column) {
+    return Column(row, column) == "t";
+}
+
 bool Contains(const std::vector<std::string>& values, const std::string& value) {
     return std::find(values.begin(), values.end(), value) != values.end();
 }
@@ -195,6 +199,7 @@ StatedAssignments ResolveSlugs(const std::optional<std::vector<std::string>>& sl
 // Pass 1's output for one item: everything resolved, nothing written yet.
 struct PreparedItem {
     std::optional<int64_t> sourceVenueId;
+    bool sourceDefaultAdult = false;
     bool statesSeries = false;
     std::optional<int64_t> seriesId;  // meaningful only when statesSeries
     StatedAssignments categories;
@@ -280,9 +285,11 @@ std::string FormatVenueAddress(std::string_view street, std::string_view city,
     return line;
 }
 
-EventHelper::EventHelper(DatabaseHelper databaseHelper, int64_t pastEventVisibleDays)
+EventHelper::EventHelper(
+    DatabaseHelper databaseHelper, int64_t pastEventVisibleDays, bool adultEventsListed)
     : databaseHelper_(databaseHelper),
       pastEventVisibleDays_(pastEventVisibleDays),
+      adultEventsListed_(adultEventsListed),
       categories_(databaseHelper),
       sceneTags_(databaseHelper),
       neighborhoods_(databaseHelper),
@@ -300,7 +307,39 @@ EventHelper::EventHelper(DatabaseHelper databaseHelper, int64_t pastEventVisible
 EventHelper MakePublicEventHelper(
     DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets, Transaction& transaction) {
     return EventHelper(
-        databaseHelper, LoadPastEventSettings(secrets, transaction).archivedEventsVisibleDays);
+        databaseHelper, LoadPastEventSettings(secrets, transaction).archivedEventsVisibleDays,
+        LoadAdultEventSettings(secrets, transaction).listed);
+}
+
+EventVisibilitySettings EventHelper::VisibilitySettings(Transaction& transaction) const {
+    EventVisibilitySettings settings;
+    settings.adultEventsListed = adultEventsListed_;
+    settings.pastEventVisibleDays = pastEventVisibleDays_;
+    settings.nowUs = NowUs(transaction);
+    return settings;
+}
+
+AdultVisibility EventHelper::Allowed(AdultVisibility visibility) const {
+    return adultEventsListed_ ? visibility : AdultVisibility::kHide;
+}
+
+bool EventHelper::HidesAMatch(Transaction& transaction, const KeyValueTableArray& shown,
+                              const KeyValueTableArray& all, const EventFilters& filters) {
+    const std::set<int64_t> shownIds = IdSet(shown, DbSchema::kEventsId);
+    KeyValueTableArray hidden;
+    for (const KeyValueTable& row : all) {
+        if (shownIds.count(std::stoll(Column(row, DbSchema::kEventsId))) == 0
+            && MatchesRowFilters(row, filters)) {
+            hidden.push_back(row);
+        }
+    }
+    if (hidden.empty() || !HasEffectiveFilters(filters)) {
+        return !hidden.empty();
+    }
+    const std::vector<PublicEvent> events = AssemblePublicEvents(transaction, hidden);
+    return std::any_of(events.begin(), events.end(), [&](const PublicEvent& event) {
+        return MatchesEffectiveFilters(event, filters);
+    });
 }
 
 int64_t EventHelper::NowUs(Transaction& transaction) const {
@@ -341,6 +380,7 @@ IngestResult EventHelper::IngestEvents(
         }
 
         ready.sourceVenueId = OptionalIdColumn(source, DbSchema::kEventSourcesVenueId);
+        ready.sourceDefaultAdult = IsTrue(source, DbSchema::kEventSourcesDefaultAdult);
         if (item.seriesSlug) {
             if (item.seriesSlug->empty()) {
                 ready.statesSeries = true;  // stated: no series
@@ -391,6 +431,10 @@ IngestResult EventHelper::IngestEvents(
             }
             std::optional<int64_t> venueId = item.venueId ? item.venueId : ready.sourceVenueId;
             if (venueId) values[std::string(DbSchema::kEventsVenueId)] = StringFromInt(*venueId);
+            // EV7: only here, on creation. The updates below never touch it.
+            const bool adult = item.adult.value_or(
+                ready.sourceDefaultAdult || IsAdultVenue(databaseHelper_, transaction, venueId));
+            values[std::string(DbSchema::kEventsAdult)] = adult ? "true" : "false";
             if (ready.statesSeries && ready.seriesId) {
                 values[std::string(DbSchema::kEventsSeriesId)] = StringFromInt(*ready.seriesId);
             }
@@ -525,7 +569,12 @@ ReviewResult EventHelper::ReviewEvent(
 }
 
 UpcomingEvents EventHelper::GetUpcomingPublic(
-    Transaction& transaction, const UpcomingQuery& query) {
+    Transaction& transaction, const UpcomingQuery& query, AdultVisibility visibility) {
+    return ReadUpcoming(transaction, query, Allowed(visibility));
+}
+
+UpcomingEvents EventHelper::ReadUpcoming(
+    Transaction& transaction, const UpcomingQuery& query, AdultVisibility visibility) {
     UpcomingEvents result;
     const int64_t nowUs = NowUs(transaction);
     result.window = ClampUpcomingWindow(nowUs, query.fromUs, query.toUs, pastEventVisibleDays_);
@@ -538,13 +587,21 @@ UpcomingEvents EventHelper::GetUpcomingPublic(
     // window reaching into the past can start before the cutoff, and anything
     // that ended before it is hidden.
     const int64_t cutoffUs = PastEventCutoffUs(nowUs, pastEventVisibleDays_);
-    KeyValueTableArray candidates;
-    for (KeyValueTable& row : events_.GetEventsStartingBetween(
-             transaction, result.window.fromUs, result.window.toUs,
-             PublicEventStatuses())) {
-        if (RowEndUs(row) >= cutoffUs && MatchesRowFilters(row, query)) {
-            candidates.push_back(std::move(row));
+    auto read = [&](AdultVisibility rowVisibility) {
+        KeyValueTableArray rows;
+        for (KeyValueTable& row : events_.GetEventsStartingBetween(
+                 transaction, result.window.fromUs, result.window.toUs,
+                 PublicEventStatuses(), rowVisibility)) {
+            if (RowEndUs(row) >= cutoffUs && MatchesRowFilters(row, query)) {
+                rows.push_back(std::move(row));
+            }
         }
+        return rows;
+    };
+    const KeyValueTableArray candidates = read(visibility);
+    if (adultEventsListed_ && !TableHelpers::ListsAdult(visibility)) {
+        result.adultHidden =
+            HidesAMatch(transaction, candidates, read(AdultVisibility::kInclude), query);
     }
 
     for (PublicEvent& event : AssemblePublicEvents(transaction, candidates)) {
@@ -555,21 +612,31 @@ UpcomingEvents EventHelper::GetUpcomingPublic(
     return result;
 }
 
-PastEvents EventHelper::GetPastPublic(Transaction& transaction, const PastQuery& query) {
+PastEvents EventHelper::GetPastPublic(
+    Transaction& transaction, const PastQuery& query, AdultVisibility visibility) {
     PastEvents result;
+    visibility = Allowed(visibility);
     const int64_t nowUs = NowUs(transaction);
     result.sinceUs = PastEventCutoffUs(nowUs, pastEventVisibleDays_);
     const size_t limit = static_cast<size_t>(std::clamp<int64_t>(
         query.limit > 0 ? query.limit : kPastEventsDefaultPageSize, 1, kPastEventsMaxPageSize));
     const int64_t offset = std::max<int64_t>(query.offset, 0);
 
-    KeyValueTableArray candidates;
-    for (KeyValueTable& row : events_.GetStartedBeforeEndingSince(
-             transaction, nowUs, result.sinceUs, kICalDefaultDurationUs,
-             PublicEventStatuses())) {
-        if (MatchesRowFilters(row, query)) {
-            candidates.push_back(std::move(row));
+    auto read = [&](AdultVisibility rowVisibility) {
+        KeyValueTableArray rows;
+        for (KeyValueTable& row : events_.GetStartedBeforeEndingSince(
+                 transaction, nowUs, result.sinceUs, kICalDefaultDurationUs,
+                 PublicEventStatuses(), rowVisibility)) {
+            if (MatchesRowFilters(row, query)) {
+                rows.push_back(std::move(row));
+            }
         }
+        return rows;
+    };
+    const KeyValueTableArray candidates = read(visibility);
+    if (adultEventsListed_ && !TableHelpers::ListsAdult(visibility)) {
+        result.adultHidden =
+            HidesAMatch(transaction, candidates, read(AdultVisibility::kInclude), query);
     }
 
     // Without the effective filters every candidate matches, so the page can
@@ -611,7 +678,9 @@ UpcomingEvents EventHelper::GetFeedEvents(Transaction& transaction, UpcomingQuer
     const int64_t nowUs = NowUs(transaction);
     filters.fromUs = nowUs - kFeedLookBackDays * kUsPerDay;
     filters.toUs = nowUs + kFeedWindowDays * kUsPerDay;
-    return GetUpcomingPublic(transaction, filters);
+    return GetUpcomingPublic(
+        transaction, filters,
+        AdultVisibilityFor(EventPlace::kCalendarFeed, {}, VisibilitySettings(transaction)));
 }
 
 std::vector<std::string> EventHelper::GetFeedFilterNames(
@@ -634,13 +703,18 @@ std::vector<std::string> EventHelper::GetFeedFilterNames(
             DbSchema::kNeighborhoodsDisplayName);
     }
     if (filters.seriesId > 0) {
-        add(StringFromInt(filters.seriesId), series_.GetSeries(transaction, filters.seriesId),
+        const KeyValueTable series = series_.GetSeries(transaction, filters.seriesId);
+        const bool named = SeriesMayAppear(
+            { Column(series, DbSchema::kSeriesStatus), IsTrue(series, DbSchema::kSeriesAdult) },
+            EventPlace::kCalendarFeed, {}, VisibilitySettings(transaction));
+        add(StringFromInt(filters.seriesId), named ? series : KeyValueTable(),
             DbSchema::kSeriesTitle);
     }
     return names;
 }
 
-std::optional<EventDetail> EventHelper::GetEventDetail(Transaction& transaction, int64_t eventId) {
+std::optional<EventDetail> EventHelper::GetEventDetail(
+    Transaction& transaction, int64_t eventId, AdultVisibility visibility) {
     KeyValueTable row = events_.GetEvent(transaction, eventId);
     if (row.empty()) {
         return std::nullopt;
@@ -649,8 +723,11 @@ std::optional<EventDetail> EventHelper::GetEventDetail(Transaction& transaction,
     detail.status = Column(row, DbSchema::kEventsStatus);
     detail.reviewNotes = Column(row, DbSchema::kEventsReviewNotes);
     detail.event = std::move(AssemblePublicEvents(transaction, { row }).front());
-    detail.isPublic = IsPublicEvent(detail.status, detail.event.startsAtUs, detail.event.endsAtUs,
-                                    NowUs(transaction), pastEventVisibleDays_);
+    detail.isPublic = EventMayAppear(
+        { detail.status, detail.event.startsAtUs, detail.event.endsAtUs, detail.event.adult },
+        visibility, VisibilitySettings(transaction));
+    detail.gated =
+        detail.isPublic && detail.event.adult && visibility == AdultVisibility::kGate;
     detail.gallery = gallery_.GetEventGallery(transaction, eventId);
     if (detail.gallery.empty() && detail.event.seriesId) {
         detail.gallery = gallery_.GetSeriesGallery(transaction, *detail.event.seriesId);
@@ -658,12 +735,18 @@ std::optional<EventDetail> EventHelper::GetEventDetail(Transaction& transaction,
     return detail;
 }
 
-std::vector<PublicSeries> EventHelper::GetActiveSeries(Transaction& transaction) {
-    return AssemblePublicSeries(transaction, series_.GetActiveSeries(transaction));
+SeriesIndex EventHelper::GetActiveSeries(Transaction& transaction, AdultVisibility visibility) {
+    visibility = Allowed(visibility);
+    const KeyValueTableArray rows = series_.GetActiveSeries(transaction, visibility);
+    SeriesIndex index;
+    index.series = AssemblePublicSeries(transaction, rows);
+    index.adultHidden = adultEventsListed_ && !TableHelpers::ListsAdult(visibility)
+        && series_.GetActiveSeries(transaction, AdultVisibility::kInclude).size() > rows.size();
+    return index;
 }
 
 std::optional<SeriesDetail> EventHelper::GetSeriesDetail(
-    Transaction& transaction, std::string_view slug) {
+    Transaction& transaction, std::string_view slug, AdultVisibility visibility) {
     KeyValueTable row = series_.GetSeriesBySlug(transaction, slug);
     if (row.empty()) {
         return std::nullopt;
@@ -672,7 +755,13 @@ std::optional<SeriesDetail> EventHelper::GetSeriesDetail(
     detail.series = std::move(AssemblePublicSeries(transaction, { row }).front());
     UpcomingQuery instances;
     instances.seriesId = detail.series.id;
-    detail.upcoming = GetUpcomingPublic(transaction, instances);
+    detail.isPublic = SeriesMayAppear(
+        { detail.series.status, detail.series.adult }, visibility, VisibilitySettings(transaction));
+    detail.gated =
+        detail.isPublic && detail.series.adult && visibility == AdultVisibility::kGate;
+    detail.upcoming = detail.series.adult
+        ? ReadUpcoming(transaction, instances, AdultVisibility::kInclude)
+        : GetUpcomingPublic(transaction, instances, visibility);
     detail.gallery = gallery_.GetSeriesGallery(transaction, detail.series.id);
     return detail;
 }
@@ -753,6 +842,7 @@ std::vector<PublicSeries> EventHelper::AssemblePublicSeries(
         if (sceneTagIt != sceneTags.end()) series.sceneTagSlugs = sceneTagIt->second;
         series.photo = FindPhoto(photos, series.id);
         series.video = StoredVideoLink(Column(row, DbSchema::kSeriesVideoUrl));
+        series.adult = IsTrue(row, DbSchema::kSeriesAdult);
         result.push_back(std::move(series));
     }
     return result;
@@ -837,11 +927,13 @@ std::vector<PublicEvent> EventHelper::AssemblePublicEvents(
             }
         }
         event.video = StoredVideoLink(Column(row, DbSchema::kEventsVideoUrl));
+        event.adult = IsTrue(row, DbSchema::kEventsAdult);
         if (event.seriesId) {
             auto seriesIt = seriesById.find(*event.seriesId);
             if (seriesIt != seriesById.end()) {
                 event.seriesSlug = Column(seriesIt->second, DbSchema::kSeriesSlug);
                 event.seriesTitle = Column(seriesIt->second, DbSchema::kSeriesTitle);
+                event.adult = event.adult || IsTrue(seriesIt->second, DbSchema::kSeriesAdult);
                 if (!event.video) {
                     event.video = StoredVideoLink(Column(seriesIt->second, DbSchema::kSeriesVideoUrl));
                 }

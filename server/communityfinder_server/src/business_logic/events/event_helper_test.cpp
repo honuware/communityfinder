@@ -14,9 +14,11 @@
 #include "db_schema/neighborhoods.h"
 #include "db_schema/scene_tags.h"
 #include "db_schema/series.h"
+#include "db_schema/venue_profiles.h"
 #include "db_schema/venues.h"
 #include "sql_util/table_helpers/photo_test_support.h"
 #include "test/src/util/database_test_helper.h"
+#include "sql_util/table_helpers/venue_profiles.h"
 #include "util/types.h"
 
 namespace Events {
@@ -1173,7 +1175,7 @@ TEST(EventHelperTest, ActiveSeriesCarryTheirOwnSlugsAndPlaceInTitleOrder) {
             { std::string(DbSchema::kSeriesStatus), std::string(DbSchema::kFreshnessStatusClosed) },
         });
 
-        std::vector<PublicSeries> active = helper.GetActiveSeries(transaction);
+        std::vector<PublicSeries> active = helper.GetActiveSeries(transaction).series;
         ASSERT_EQ(active.size(), 2u);
         const PublicSeries& bears = active[0];  // "Bear…" sorts before "T4T"
         EXPECT_EQ(bears.id, bearHappyHour);
@@ -1323,7 +1325,7 @@ TEST(EventHelperTest, SeriesCarryTheirOwnPhotoElseTheirVenues) {
         TableHelpers::PhotoTest::AttachTestPhoto(transaction, databaseHelper, DbSchema::kSeriesTable, world.t4t);
         TableHelpers::PhotoTest::AttachTestPhoto(transaction, databaseHelper, DbSchema::kVenuesTable, world.theCuff);
 
-        std::vector<PublicSeries> active = helper.GetActiveSeries(transaction);
+        std::vector<PublicSeries> active = helper.GetActiveSeries(transaction).series;
         ASSERT_EQ(active.size(), 2u);
         const PublicSeries& leather = active[0];  // "Leather…" sorts before "T4T"
         ASSERT_EQ(leather.id, atTheCuff);
@@ -1509,6 +1511,261 @@ TEST(EventHelperTest, FindForCuratorsWithoutASearchListsWhatIsComingUp) {
         }
         EXPECT_EQ(FinderTitles(helper.FindForCurators(transaction, "", 1)),
                   std::vector<std::string>({ "Event tomorrow" }));
+    });
+}
+
+// --- EV7: 18+ events ---
+
+void MakeAdultVenue(Transaction& transaction, DatabaseHelper databaseHelper, int64_t venueId) {
+    TableHelpers::VenueProfiles(databaseHelper).AddProfile(transaction, {
+        { std::string(DbSchema::kVenueProfilesVenueId), StringFromInt(venueId) },
+        { std::string(DbSchema::kVenueProfilesSlug), "venue-" + StringFromInt(venueId) },
+        { std::string(DbSchema::kVenueProfilesAdult), "true" },
+    });
+}
+
+int64_t AddListed(Transaction& transaction, EventHelper& helper, IngestItem item, bool adult) {
+    item.adult = adult;
+    const int64_t id = IngestOne(transaction, helper, item).eventId;
+    Approve(transaction, helper, id);
+    return id;
+}
+
+// The item, then the source, then the venue.
+TEST(EventHelperTest, AdultOnCreationIsTheItemsThenTheSourcesThenTheVenues) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultOnCreation", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        MakeAdultVenue(transaction, db, world.theCuff);
+        const int64_t adultFeed = TableHelpers::EventSources(db).AddSource(transaction, {
+            { std::string(DbSchema::kEventSourcesName), "Example Studio" },
+            { std::string(DbSchema::kEventSourcesKind), std::string(DbSchema::kEventSourcesKindIcsFeed) },
+            { std::string(DbSchema::kEventSourcesDefaultAdult), "true" },
+        });
+        EventHelper helper(db);
+        const int64_t start = NowUs(transaction) + kUsPerDay;
+        auto adultOf = [&](int64_t source, std::string_view key, std::optional<int64_t> venue,
+                           std::optional<bool> stated) {
+            IngestItem item = Item(source, key, start);
+            item.venueId = venue;
+            item.adult = stated;
+            const int64_t id = IngestOne(transaction, helper, item).eventId;
+            return ColumnOf(TableHelpers::Events(db).GetEvent(transaction, id), DbSchema::kEventsAdult);
+        };
+        EXPECT_EQ(adultOf(world.feed, "plain", world.sunsetTavern, std::nullopt), "f");
+        EXPECT_EQ(adultOf(world.feed, "venue", world.theCuff, std::nullopt), "t");
+        // The source's own venue counts as the venue.
+        EXPECT_EQ(adultOf(world.cuffSite, "site", std::nullopt, std::nullopt), "t");
+        EXPECT_EQ(adultOf(adultFeed, "source", world.sunsetTavern, std::nullopt), "t");
+        EXPECT_EQ(adultOf(adultFeed, "said-no", world.theCuff, false), "f");
+        EXPECT_EQ(adultOf(world.feed, "said-yes", world.sunsetTavern, true), "t");
+    });
+}
+
+// The mark is the curator's once the event exists, both ways.
+TEST(EventHelperTest, AReimportNeverChangesTheAdultMark) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AReimportKeepsAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        EventHelper helper(db);
+        TableHelpers::Events events(db);
+        for (bool curatorSays : { false, true }) {
+            IngestItem item = Item(world.feed, curatorSays ? "marked" : "cleared", NowUs(transaction) + kUsPerDay);
+            item.adult = !curatorSays;
+            const int64_t id = IngestOne(transaction, helper, item).eventId;
+            events.UpdateEvent(transaction, id, {
+                { std::string(DbSchema::kEventsAdult), curatorSays ? "true" : "false" } });
+            EXPECT_EQ(IngestOne(transaction, helper, item).outcome, kIngestOutcomeUnchanged);
+            item.title = "Renamed";
+            EXPECT_EQ(IngestOne(transaction, helper, item).outcome, kIngestOutcomeUpdated);
+            EXPECT_EQ(ColumnOf(events.GetEvent(transaction, id), DbSchema::kEventsAdult),
+                      curatorSays ? "t" : "f");
+        }
+    });
+}
+
+// Pin-down 4's list rows: left out, with a flag that says so only while the
+// switch is on and only when the same filters would have matched.
+TEST(EventHelperTest, UpcomingLeavesOutAdultEventsAndSaysWhen) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("UpcomingAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        EventHelper off(db, 365, false);
+        EventHelper on(db, 365, true);
+        const int64_t start = NowUs(transaction) + kUsPerDay;
+        const int64_t plain = AddListed(transaction, off, Item(world.feed, "plain", start), false);
+        IngestItem rope = Item(world.feed, "rope", start + kUsPerHour);
+        rope.categorySlugs = std::vector<std::string>{ "bar" };
+        rope.venueId = world.theCuff;
+        const int64_t adult = AddListed(transaction, off, rope, true);
+
+        for (AdultVisibility visibility :
+             { AdultVisibility::kHide, AdultVisibility::kGate, AdultVisibility::kInclude }) {
+            UpcomingEvents upcoming = off.GetUpcomingPublic(transaction, {}, visibility);
+            EXPECT_EQ(IdsOf(upcoming), std::vector<int64_t>{ plain });
+            EXPECT_FALSE(upcoming.adultHidden) << "nothing hints at it with the switch off";
+        }
+        UpcomingEvents hidden = on.GetUpcomingPublic(transaction, {});
+        EXPECT_EQ(IdsOf(hidden), std::vector<int64_t>{ plain });
+        EXPECT_FALSE(hidden.events[0].adult);
+        EXPECT_TRUE(hidden.adultHidden);
+        UpcomingEvents shown = on.GetUpcomingPublic(transaction, {}, AdultVisibility::kInclude);
+        EXPECT_EQ(IdsOf(shown), (std::vector<int64_t>{ plain, adult }));
+        EXPECT_TRUE(shown.events[1].adult);
+        EXPECT_FALSE(shown.adultHidden);
+
+        UpcomingQuery query;
+        query.categorySlug = "bar";
+        EXPECT_TRUE(on.GetUpcomingPublic(transaction, query).adultHidden);
+        query.categorySlug = "drag";
+        EXPECT_FALSE(on.GetUpcomingPublic(transaction, query).adultHidden);
+        query = {};
+        query.venueId = world.theCuff;
+        EXPECT_TRUE(on.GetUpcomingPublic(transaction, query).adultHidden);
+        query.venueId = world.sunsetTavern;
+        EXPECT_FALSE(on.GetUpcomingPublic(transaction, query).adultHidden);
+
+        // The feed never has it, whoever asks.
+        EXPECT_EQ(IdsOf(on.GetFeedEvents(transaction, {})), std::vector<int64_t>{ plain });
+        // The curators' search always does, marked.
+        const std::vector<CuratorEventMatch> found = off.FindForCurators(transaction, "rope", 10);
+        ASSERT_EQ(found.size(), 1u);
+        EXPECT_TRUE(found[0].event.adult);
+    });
+}
+
+// The page is full although 18+ events fell inside it.
+TEST(EventHelperTest, APastPageCountsOnlyWhatItShows) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("PastAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        EventHelper off(db, 365, false);
+        EventHelper on(db, 365, true);
+        const int64_t nowUs = NowUs(transaction);
+        std::vector<int64_t> plain;
+        std::vector<int64_t> all;
+        for (int index = 1; index <= 6; ++index) {
+            const bool adult = index % 2 == 0;
+            const int64_t id = AddListed(transaction, off,
+                Item(world.feed, "past-" + StringFromInt(index), nowUs - index * kUsPerDay), adult);
+            all.push_back(id);
+            if (!adult) plain.push_back(id);
+        }
+        PastQuery query;
+        query.limit = 2;
+        PastEvents first = on.GetPastPublic(transaction, query);
+        EXPECT_EQ(IdsOf(first.events), (std::vector<int64_t>{ plain[0], plain[1] }));
+        EXPECT_TRUE(first.hasMore);
+        EXPECT_TRUE(first.adultHidden);
+        query.offset = 2;
+        PastEvents second = on.GetPastPublic(transaction, query);
+        EXPECT_EQ(IdsOf(second.events), std::vector<int64_t>{ plain[2] });
+        EXPECT_FALSE(second.hasMore);
+
+        query = {};
+        PastEvents included = on.GetPastPublic(transaction, query, AdultVisibility::kInclude);
+        EXPECT_EQ(IdsOf(included.events), all);
+        EXPECT_FALSE(included.adultHidden);
+        PastEvents switchedOff = off.GetPastPublic(transaction, query, AdultVisibility::kInclude);
+        EXPECT_EQ(IdsOf(switchedOff.events), plain);
+        EXPECT_FALSE(switchedOff.adultHidden);
+    });
+}
+
+TEST(EventHelperTest, AnAdultEventsDetailIsGatedOrOpenOrNotPublic) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultDetail", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        EventHelper off(db, 365, false);
+        EventHelper on(db, 365, true);
+        const int64_t start = NowUs(transaction) + kUsPerDay;
+        const int64_t adult = AddListed(transaction, off, Item(world.feed, "rope", start), true);
+        const int64_t plain = AddListed(transaction, off, Item(world.feed, "plain", start), false);
+        auto check = [&](EventHelper& helper, int64_t id, AdultVisibility visibility,
+                         bool isPublic, bool gated) {
+            const std::optional<EventDetail> detail = helper.GetEventDetail(transaction, id, visibility);
+            ASSERT_TRUE(detail.has_value());
+            EXPECT_EQ(detail->isPublic, isPublic);
+            EXPECT_EQ(detail->gated, gated);
+        };
+        check(off, adult, AdultVisibility::kGate, false, false);
+        check(off, adult, AdultVisibility::kInclude, false, false);
+        check(on, adult, AdultVisibility::kHide, false, false);
+        check(on, adult, AdultVisibility::kGate, true, true);
+        check(on, adult, AdultVisibility::kInclude, true, false);
+        check(on, plain, AdultVisibility::kGate, true, false);
+        check(off, plain, AdultVisibility::kHide, true, false);
+    });
+}
+
+TEST(EventHelperTest, SeriesPagesAndTheIndexFollowTheAdultRule) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultSeries", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        EventHelper off(db, 365, false);
+        EventHelper on(db, 365, true);
+        const int64_t ropeSeries = TableHelpers::Series(db).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        const int64_t start = NowUs(transaction) + kUsPerDay;
+        auto dateOf = [&](std::string_view slug, std::string_view key, bool adult) {
+            IngestItem item = Item(world.feed, key, start);
+            item.seriesSlug = std::string(slug);
+            return AddListed(transaction, off, item, adult);
+        };
+        const int64_t ropeDate = dateOf("rope-nights", "rope", false);
+        const int64_t plainDate = dateOf("t4t", "plain", false);
+        const int64_t oneAdultDate = dateOf("t4t", "adult", true);
+
+        // The index.
+        SeriesIndex index = on.GetActiveSeries(transaction);
+        ASSERT_EQ(index.series.size(), 1u);
+        EXPECT_EQ(index.series[0].slug, "t4t");
+        EXPECT_TRUE(index.adultHidden);
+        index = on.GetActiveSeries(transaction, AdultVisibility::kInclude);
+        EXPECT_EQ(index.series.size(), 2u);
+        EXPECT_FALSE(index.adultHidden);
+        index = off.GetActiveSeries(transaction, AdultVisibility::kInclude);
+        EXPECT_EQ(index.series.size(), 1u);
+        EXPECT_FALSE(index.adultHidden);
+
+        // An 18+ series' page: gated as a whole, with all its dates.
+        std::optional<SeriesDetail> rope =
+            on.GetSeriesDetail(transaction, "rope-nights", AdultVisibility::kGate);
+        EXPECT_TRUE(rope->isPublic);
+        EXPECT_TRUE(rope->gated);
+        EXPECT_EQ(IdsOf(rope->upcoming), std::vector<int64_t>{ ropeDate });
+        EXPECT_TRUE(rope->upcoming.events[0].adult) << "an event is 18+ when its series is";
+        EXPECT_FALSE(rope->upcoming.adultHidden);
+        EXPECT_FALSE(on.GetSeriesDetail(transaction, "rope-nights", AdultVisibility::kInclude)->gated);
+        EXPECT_FALSE(off.GetSeriesDetail(transaction, "rope-nights", AdultVisibility::kGate)->isPublic);
+
+        // A plain series' page: open, without its 18+ date.
+        std::optional<SeriesDetail> t4t =
+            on.GetSeriesDetail(transaction, "t4t", AdultVisibility::kGate);
+        EXPECT_TRUE(t4t->isPublic);
+        EXPECT_FALSE(t4t->gated);
+        EXPECT_EQ(IdsOf(t4t->upcoming), std::vector<int64_t>{ plainDate });
+        EXPECT_TRUE(t4t->upcoming.adultHidden);
+        t4t = on.GetSeriesDetail(transaction, "t4t", AdultVisibility::kInclude);
+        EXPECT_EQ(t4t->upcoming.events.size(), 2u);
+        EXPECT_NE(FindEvent(t4t->upcoming.events, oneAdultDate), nullptr);
+        t4t = off.GetSeriesDetail(transaction, "t4t", AdultVisibility::kInclude);
+        EXPECT_EQ(IdsOf(t4t->upcoming), std::vector<int64_t>{ plainDate });
+        EXPECT_FALSE(t4t->upcoming.adultHidden);
+
+        // The feed's calendar name never says an 18+ series' title.
+        UpcomingQuery feed;
+        feed.seriesId = ropeSeries;
+        EXPECT_EQ(on.GetFeedFilterNames(transaction, feed),
+                  std::vector<std::string>{ StringFromInt(ropeSeries) });
     });
 }
 

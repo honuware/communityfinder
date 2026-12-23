@@ -49,6 +49,11 @@ namespace DbSchema {
 			kDatabaseInfoDefaultTrue);
 		databaseInfo.AddColumnNotNullableWithDefault(
 			kEventSourcesTable,
+			kEventSourcesDefaultAdult,
+			DB_TYPE_BOOL,
+			kDatabaseInfoDefaultFalse);
+		databaseInfo.AddColumnNotNullableWithDefault(
+			kEventSourcesTable,
 			kEventSourcesScanHints,
 			DB_TYPE_STRING,
 			"''");

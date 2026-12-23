@@ -192,5 +192,34 @@ TEST(SeriesTest, NonCanonicalVideoUrlThrows) {
     });
 }
 
+// EV7: the index leaves 18+ series out unless they're included.
+TEST(SeriesTest, GetActiveSeriesLeavesOutAdultSeriesUnlessIncluded) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("GetActiveSeriesAdult", [&](Transaction& transaction) {
+        Series series(testDb.GetDatabaseHelper());
+        const std::string adult(DbSchema::kSeriesAdult);
+        const int64_t plain = series.AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Board Games" },
+            { std::string(DbSchema::kSeriesSlug), "board-games" } });
+        const int64_t rope = series.AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" }, { adult, "true" } });
+        EXPECT_EQ(series.GetSeries(transaction, plain).at(adult), "f");
+        // An update that doesn't mention it leaves it alone.
+        series.UpdateSeries(transaction, rope, { { std::string(DbSchema::kSeriesTitle), "Rope Night" } });
+        EXPECT_EQ(series.GetSeries(transaction, rope).at(adult), "t");
+
+        auto titles = [&](const KeyValueTableArray& rows) {
+            std::string joined;
+            for (const KeyValueTable& row : rows) joined += row.at(std::string(DbSchema::kSeriesTitle)) + ";";
+            return joined;
+        };
+        EXPECT_EQ(titles(series.GetActiveSeries(transaction)), "Board Games;");
+        EXPECT_EQ(titles(series.GetActiveSeries(transaction, AdultVisibility::kGate)), "Board Games;");
+        EXPECT_EQ(titles(series.GetActiveSeries(transaction, AdultVisibility::kInclude)),
+                  "Board Games;Rope Night;");
+    });
+}
+
 }  // namespace
 }  // namespace TableHelpers

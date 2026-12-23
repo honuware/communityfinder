@@ -33,9 +33,9 @@ constexpr int64_t kWindowUs = 29 * Events::kUsPerDay;
 
 // Venues, organizations, places, services, guide pages and series.
 constexpr int kSampleListingCount = 6 + 9 + 2 + 6 + 11 + 5;
-// Fourteen one-offs (one left pending), four dates each for three weekly
+// Fifteen one-offs (one left pending, one 18+), four dates each for three weekly
 // series, and two hikes.
-constexpr int kSampleEventCount = 14 + 3 * 4 + 2;
+constexpr int kSampleEventCount = 15 + 3 * 4 + 2;
 
 void Seed(Transaction& transaction, TestDatabaseUtil& testDb) {
     PopulateFrameworkTables(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
@@ -99,7 +99,8 @@ TEST(PopulateSampleDataTest, BuildsAGuideAndFourWeeksOfApprovedEvents) {
         query.toUs = nowUs + kWindowUs;
         Events::UpcomingEvents upcoming =
             Events::EventHelper(testDb.GetDatabaseHelper()).GetUpcomingPublic(transaction, query);
-        ASSERT_EQ(upcoming.events.size(), static_cast<size_t>(kSampleEventCount - 1));
+        // EV7: all but the 18+ one, which waits for the switch.
+        ASSERT_EQ(upcoming.events.size(), static_cast<size_t>(kSampleEventCount - 2));
         for (const Events::PublicEvent& event : upcoming.events) {
             EXPECT_GT(event.startsAtUs, nowUs) << event.title;
             EXPECT_LT(event.startsAtUs, nowUs + kWindowUs) << event.title;
@@ -215,7 +216,7 @@ TEST(PopulateSampleDataTest, AddsPhotosAGalleryAndTheVideoThatThePagesShow) {
         for (const Events::GalleryPhoto& photo : fair->gallery) {
             EXPECT_FALSE(photo.altText.empty());
             EXPECT_EQ(photo.credit, "Sample art");
-            EXPECT_TRUE(Events::IsPhotoRowPublic(databaseHelper, transaction,
+            EXPECT_TRUE(Events::IsPhotoRowPublic(databaseHelper, *Secrets::MakeSecretsHelper(databaseHelper), transaction,
                                                  DbSchema::kEventGalleryPhotosTable, photo.id));
         }
         EXPECT_EQ(CountRows(transaction,
@@ -324,4 +325,28 @@ TEST(PopulateSampleDataTest, TheReportSaysWhatWasAddedAndWhatWasLeftOut) {
     EXPECT_NE(partial.str().find("the sample gallery was left out"), std::string::npos);
     EXPECT_NE(partial.str().find("Not in this database, so left off: scene tag bear;"),
               std::string::npos);
+}
+
+// EV7: one 18+ event, two weeks out at the 18+ venue, whose regular bar night
+// says it isn't.
+TEST(PopulateSampleDataTest, OnlyRopeBasicsIsAdult) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("OnlyRopeBasicsIsAdult", [&](Transaction& transaction) {
+        Seed(transaction, testDb);
+        PopulateSampleData(transaction, testDb.GetDatabaseHelper(), kReviewerPersonId);
+        EXPECT_EQ(CountRows(transaction, "SELECT COUNT(*) FROM events WHERE adult"), 1);
+        EXPECT_EQ(CountRows(transaction, "SELECT COUNT(*) FROM series WHERE adult"), 0);
+
+        const int64_t nowUs = NowUs(transaction);
+        const std::optional<Events::EventDetail> rope =
+            Events::EventHelper(testDb.GetDatabaseHelper(), 365, true)
+                .GetEventDetail(transaction, SampleEventId(transaction, "rope-basics-workshop"),
+                                Events::AdultVisibility::kGate);
+        ASSERT_TRUE(rope.has_value());
+        EXPECT_EQ(rope->event.title, "Rope Basics Workshop");
+        EXPECT_EQ(rope->event.venueName, "Iron & Oak");
+        EXPECT_TRUE(rope->gated);
+        EXPECT_GT(rope->event.startsAtUs, nowUs + 13 * Events::kUsPerDay);
+        EXPECT_LT(rope->event.startsAtUs, nowUs + 15 * Events::kUsPerDay);
+    });
 }

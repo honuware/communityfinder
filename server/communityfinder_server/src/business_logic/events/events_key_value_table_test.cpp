@@ -50,7 +50,7 @@ TEST(EventsKeyValueTableTest, PublicEventConvertsEveryField) {
     EXPECT_EQ(table["series_slug"], "t4t");
     EXPECT_EQ(table["series_title"], "T4T");
     EXPECT_EQ(table["origin"], "scanned");
-    EXPECT_EQ(table.size(), 18u);
+    EXPECT_EQ(table.size(), 19u);
 }
 
 // The public shape has no review fields to leak — pinned so a later "just add
@@ -113,7 +113,7 @@ TEST(EventsKeyValueTableTest, PublicSeriesConvertsEveryField) {
     EXPECT_EQ(table["last_verified_at_us"], "1793000000000000");
     EXPECT_EQ(table["category_slugs"], "dance");
     EXPECT_EQ(table["scene_tag_slugs"], "trans,qtpoc");
-    EXPECT_EQ(table.size(), 13u);
+    EXPECT_EQ(table.size(), 14u);
     // The verifier's bookkeeping stays in.
     EXPECT_EQ(table.count("volatility_tier"), 0u);
 }
@@ -141,6 +141,16 @@ TEST(EventsKeyValueTableTest, ArrayKeepsOrder) {
     EXPECT_EQ(array[0]["id"], "42");
     EXPECT_EQ(array[1]["id"], "43");
     EXPECT_TRUE(PublicEventsToKeyValueTableArray({}).empty());
+}
+
+TEST(EventsKeyValueTableTest, AdultIsSpelledOut) {
+    PublicEvent event = MakeEvent();
+    EXPECT_EQ(PublicEventToKeyValueTable(event).at("adult"), "false");
+    event.adult = true;
+    EXPECT_EQ(PublicEventToKeyValueTable(event).at("adult"), "true");
+    PublicSeries series;
+    series.adult = true;
+    EXPECT_EQ(PublicSeriesToKeyValueTable(series).at("adult"), "true");
 }
 
 }  // namespace

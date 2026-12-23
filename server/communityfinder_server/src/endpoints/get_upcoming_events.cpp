@@ -34,6 +34,7 @@ void HandleGet(WebApp* webApp, const crow::request& req, crow::response& resp) {
         Json::Value result = GetUpcomingEvents(endpointAuthHelper, req, resp);
         if (resp.code == 200) {
             resp.set_header("Content-Type", "application/json");
+            resp.set_header("Cache-Control", kEventsCacheControl);
             resp.write(result.ToString());
         }
     }
@@ -81,9 +82,12 @@ Json::Value GetUpcomingEvents(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        Events::UpcomingEvents upcoming = helper.GetUpcomingPublic(transaction, query);
+        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
+            Events::EventPlace::kList, {}, helper.VisibilitySettings(transaction));
+        Events::UpcomingEvents upcoming = helper.GetUpcomingPublic(transaction, query, visibility);
         result = Json::Value(Json::JsonObject{
             { "items", PublicEventsToJson(upcoming.events) },
+            { "adult_hidden", Json::Value(upcoming.adultHidden) },
             { "from_us", Json::Value(upcoming.window.fromUs) },
             { "to_us", Json::Value(upcoming.window.toUs) },
         });

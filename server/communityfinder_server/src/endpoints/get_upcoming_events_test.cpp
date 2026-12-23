@@ -190,5 +190,33 @@ TEST(GetUpcomingEventsTest, ItemsCarryThePublicShapeOnly) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetUpcomingEventsTest, AdultEventsAreLeftOutAndTheListSaysSo) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventsAreLeftOutAndTheListSaysSo", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        const int64_t plain = AddEvent(transaction, db, world, { "plain", nowUs + Events::kUsPerDay });
+        const int64_t adult = AddEvent(transaction, db, world, { "rope", nowUs + 2 * Events::kUsPerDay });
+        MarkAdult(transaction, db, adult);
+        for (bool listed : { false, true }) {
+            ListAdultEvents(transaction, helper, listed);
+            crow::response resp = Request(helper, crow::HTTPMethod::Get, "/api/events/upcoming");
+            ASSERT_EQ(resp.code, 200) << resp.body;
+            EXPECT_EQ(resp.get_header_value("Cache-Control"), "private, no-cache");
+            EXPECT_EQ(resp.body.find("Event rope"), std::string::npos);
+            const Json::Value body = Json::Value::FromText(resp.body);
+            EXPECT_EQ(IdsOf(body["items"].GetArray()), std::vector<int64_t>{ plain });
+            EXPECT_FALSE(body["items"].GetArray()[0]["adult"].Get<bool>());
+            EXPECT_EQ(body["adult_hidden"].Get<bool>(), listed);
+        }
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

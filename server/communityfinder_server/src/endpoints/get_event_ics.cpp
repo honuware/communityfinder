@@ -57,7 +57,10 @@ void GetEventICal(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        std::optional<Events::EventDetail> detail = helper.GetEventDetail(transaction, eventId);
+        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
+            Events::EventPlace::kOwnPage, {}, helper.VisibilitySettings(transaction));
+        std::optional<Events::EventDetail> detail =
+            helper.GetEventDetail(transaction, eventId, visibility);
         if (!detail || !detail->isPublic) {
             resp = ErrorResponse::NotFound("Event not found");
             return;

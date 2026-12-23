@@ -43,6 +43,7 @@ public:
         ReadString("relationship", request.relationship);
         ReadString("submitter_note", request.submitterNote);
         ReadBool("agreed", request.agreed);
+        ReadBool("adult", request.adult);
         ReadString("website", request.website);
         return problem_;
     }
@@ -361,6 +362,7 @@ Json::Value GetMyEventSubmissions(
                     { "state", Json::Value(date.state) },
                     { "has_photo", Json::Value(date.hasPhoto) },
                     { "video", VideoToJson(date.video) },
+                    { "adult", Json::Value(date.adult) },
                 }));
             }
             items.push_back(Json::Value(Json::JsonObject{

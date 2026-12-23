@@ -15,9 +15,11 @@ namespace {
 constexpr std::string_view kSqlGetByIds =
     "SELECT * FROM series WHERE id = ANY($1::bigint[]) ORDER BY id ASC";
 
-// $1, $2 = the two retired statuses (closed, moved).
+// $1, $2 = the two retired statuses (closed, moved). $3: whether 18+ series are
+// listed.
 constexpr std::string_view kSqlGetActive =
     "SELECT * FROM series WHERE status <> $1 AND status <> $2 "
+    "AND ($3::boolean OR NOT adult) "
     "ORDER BY title ASC, id ASC";
 
 // Events::GetPhotoOwners' query with two candidates: $2 the series, $3 its venue.
@@ -76,11 +78,13 @@ KeyValueTableArray Series::GetSeriesByIds(
         std::string(kSqlGetByIds), BigintArrayLiteral(ids));
 }
 
-KeyValueTableArray Series::GetActiveSeries(Transaction& transaction) const {
+KeyValueTableArray Series::GetActiveSeries(
+    Transaction& transaction, AdultVisibility visibility) const {
     return transaction.RunSqlStatementReturningKeyValueTableArray(
         std::string(kSqlGetActive),
         DbSchema::kFreshnessStatusClosed,
-        DbSchema::kFreshnessStatusMoved);
+        DbSchema::kFreshnessStatusMoved,
+        ListsAdult(visibility) ? "true" : "false");
 }
 
 KeyValueTableArray Series::GetPhotoOwners(

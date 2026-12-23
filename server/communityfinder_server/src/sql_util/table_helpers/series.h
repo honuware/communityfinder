@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "adult_visibility.h"
 #include "sql_util/database_access/database_helper.h"
 #include "sql_util/database_common.h"
 
@@ -36,7 +37,9 @@ public:
     // then id. Active = any status but `closed` and `moved` — so `seasonal`
     // (dormant off-season) and `unverified` (listed, not yet checked; GD1 §5)
     // stay listed. A closed series keeps its page; it just leaves the index.
-    KeyValueTableArray GetActiveSeries(Transaction& transaction) const;
+    // 18+ series only when `visibility` lists them (EV7).
+    KeyValueTableArray GetActiveSeries(
+        Transaction& transaction, AdultVisibility visibility = AdultVisibility::kHide) const;
 
     // READ — CM3's photo picker for series pages and the index: whose photo
     // each series shows (its own, else its venue's), in one query. Each row has

@@ -54,5 +54,18 @@ TEST(GetEventSettingsTest, ServesWhatIsStored) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetEventSettingsTest, SaysWhetherAdultEventsAreListed) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("SaysWhetherAdultEventsAreListed", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        EXPECT_FALSE(GetSettings(helper)["adult_events_listed"].Get<bool>());
+        ListAdultEvents(transaction, helper, true);
+        EXPECT_TRUE(GetSettings(helper)["adult_events_listed"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints
