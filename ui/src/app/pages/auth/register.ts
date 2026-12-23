@@ -34,9 +34,6 @@ export class RegisterPage {
     const missing = FIELDS.filter(([name]) => form.get(name)?.hasError('required')).map(
       ([, label]) => label,
     );
-    if (missing.length > 0) {
-      return `To register, fill in your ${missing.join(', ')}.`;
-    }
-    return form.get('email')?.hasError('email') ? 'That email address isn’t complete.' : '';
+    return missing.length > 0 ? `To register, fill in your ${missing.join(', ')}.` : '';
   }
 }

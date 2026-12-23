@@ -160,8 +160,6 @@ describe('the account pages', () => {
     type('password', 'Walk-Through-2026!');
     type('password2', 'Walk-Through-2026!');
     expect(problem()).toBe('To register, fill in your email.');
-    type('email', 'robin');
-    expect(problem()).toBe('That email address isn’t complete.');
     type('email', 'robin@example.com');
     expect(problem()).toBe('');
   });
