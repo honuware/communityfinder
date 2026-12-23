@@ -22,6 +22,8 @@ add_executable(communityfinder_test_helper
     commands/jobs_commands.cpp
     commands/media_commands.h
     commands/media_commands.cpp
+    commands/sample_data_commands.h
+    commands/sample_data_commands.cpp
     commands/submission_commands.h
     commands/submission_commands.cpp
     commands/utility_commands.h
@@ -37,9 +39,8 @@ add_executable(communityfinder_test_helper
 # test_helper-relative path.
 target_include_directories(communityfinder_test_helper PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
-# The registry (its command-line parser) and the events, media, guide,
-# submission, jobs and feedback commands also build into the app test bag, so
-# their tests run each command against the test database.
+# The registry (its command-line parser) and the command files also build into
+# the app test bag, so their tests run each command against the test database.
 # Nothing else executes the helper's code. The REPL, dashboard, runner and main
 # stay exe-only: the tests build a TestHelperContext themselves.
 target_sources(communityfinder_test_cases PUBLIC
@@ -61,9 +62,15 @@ target_sources(communityfinder_test_cases PUBLIC
     commands/media_commands.h
     commands/media_commands.cpp
     commands/media_commands_test.cpp
+    commands/sample_data_commands.h
+    commands/sample_data_commands.cpp
+    commands/sample_data_commands_test.cpp
     commands/submission_commands.h
     commands/submission_commands.cpp
     commands/submission_commands_test.cpp
+    commands/utility_commands.h
+    commands/utility_commands.cpp
+    commands/utility_commands_test.cpp
 )
 target_include_directories(communityfinder_test_cases PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 

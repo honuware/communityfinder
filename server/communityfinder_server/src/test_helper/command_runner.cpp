@@ -7,6 +7,7 @@
 #include "commands/guide_commands.h"
 #include "commands/jobs_commands.h"
 #include "commands/media_commands.h"
+#include "commands/sample_data_commands.h"
 #include "commands/submission_commands.h"
 #include "commands/utility_commands.h"
 #include "console_colors.h"
@@ -106,6 +107,7 @@ void RegisterAllCommands(CommandRegistry& registry) {
     });
 
     RegisterUtilityCommands(registry);
+    RegisterSampleDataCommands(registry);
     RegisterEventsCommands(registry);
     RegisterMediaCommands(registry);
     RegisterGuideCommands(registry);

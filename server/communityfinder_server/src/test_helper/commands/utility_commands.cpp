@@ -75,6 +75,29 @@ void RegisterUtilityCommands(CommandRegistry& registry) {
         }
     });
 
+    // set_secret — a config_secrets value. A slot's walkthrough points its mail
+    // at the local mail catcher with this (workstation_tools' slot-server), so
+    // the name is the one Knotty Yoga's test helper has.
+    registry.Register({
+        "set_secret", "", "Utility",
+        "Set a configuration secret's value",
+        {{ "--key", "Secret name", true },
+         { "--value", "The value to store", true }},
+        [](TestHelperContext& ctx, Transaction& transaction, const Args& args) -> int {
+            auto keyIt = args.find("key");
+            auto valueIt = args.find("value");
+            if (keyIt == args.end() || keyIt->second.empty() || valueIt == args.end()) {
+                Color::PrintError("Specify --key and --value");
+                return 1;
+            }
+            // Through the SecretsHelper, not raw SQL: it encrypts the value as
+            // the server expects to read it.
+            ctx.secretsHelper->AddSecret(transaction, keyIt->second, valueIt->second);
+            Color::PrintSuccess("Secret '" + keyIt->second + "' set.");
+            return 0;
+        }
+    });
+
     // peek / list-table — dump the first N rows of any framework table.
     registry.Register({
         "peek", "list-table", "Utility",
