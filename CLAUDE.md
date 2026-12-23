@@ -65,6 +65,10 @@ one. Later phases may add keys, never change one: the parser's one table of keys
 in `business_logic/registry/registry_files.cpp`, and a test holds the README to it. A bad file fails
 the gate (`RegistryDataTest`). A load only adds, and pages arrive as drafts.
 
+What a page must contain, and the excerpt behind each fact on it, are files too (`content_rules` and
+`content_evidence` in the same folder), so a new page needs no C++. `check_registry` and
+`ContentPagesTest` hold every page to them; neither folder is ever loaded.
+
 ## Architecture — layering is law
 
 App runtime layering, high→low: **endpoints → business_logic → table_helpers →

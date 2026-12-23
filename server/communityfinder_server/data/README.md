@@ -13,6 +13,8 @@ This repo is public. A file holds only what could be published, and no email add
 |---|---|---|
 | `registry/*.json` | Listings, event sources, series, scene links, what was left out, blocked domains | yes |
 | `content/{section}/{slug}.md` | Guide pages | yes, as drafts |
+| `content_rules/*.json` | What a page or a venue's profile must contain | no, only checked |
+| `content_evidence/*.json` | The source and excerpt behind each fact | no, only checked |
 
 Every `.json` in `registry` is read, in name order. Split them however suits the work: a row may name a venue in another file.
 
@@ -143,6 +145,82 @@ sources:
 Pick one thing and show up three times.
 ```
 
+## What a page must contain: `content_rules/{item}.json`
+
+One file for each piece of work, so two never edit the same one. It holds `pages`, `profiles` or both, each a list of rows. A page or profile with a row must keep every rule below, and needs an evidence file. A page with no row isn't held to them; `check_registry` lists it.
+
+| Key | On | The rule |
+|---|---|---|
+| `slug` | both | Required. The page's slug, or the venue's (it must have a `profile`). One row each, across all files |
+| `words` | both | Required: `{ "min": 300, "max": 700 }`. Headings, link addresses and front matter aren't counted. A profile's words are its `crowd_vibe` and `closure_note` together |
+| `section`, `adult`, `volatility_tier`, `scene_tags` | pages | The page's own must be the same, in any order for the tags. `[]` means no tags |
+| `headings` | pages | Each is a heading on the page, word for word, in this order. Others may come between |
+| `must_say`, `must_not_say` | both | Whole words in the text. Upper and lower case count as the same |
+| `must_link` | pages | Each is linked. An address with no path (`https://app.leg.wa.gov`) means any page of that site |
+| `must_not_link` | pages | None is linked, nor anything under it: `/guide/` means every guide page |
+| `wants_links` | pages | Addresses on this site to link once they exist, such as `/guide/pages/new-to-sober`. `check_registry` says when one does |
+| `allow_words` | pages | Banned words (below) this page has a reason to use |
+| `not_a_bar` | pages | For the page that lists every bar: venues it leaves out, as `{ "slug": "…", "reason": "…" }` |
+| `refresh_first` | pages | Text: what to check first when the page is re-verified |
+| `short_because` | profiles | Text: why the sources don't support `words.min`. Only `max` then holds |
+
+Every page and profile with a row also keeps these. A problem's message starts with the name in the first column:
+
+| Name | The rule |
+|---|---|
+| `allow_words` | It doesn't say newest, recently, currently, best, notorious, vibrant, "hidden gem", "must-visit" or iconic, unless the row's `allow_words` lists the word. A page's title counts |
+| `date` | A paragraph, list item or table row with a dollar amount, a percentage or a clock time has a date: `January 2027`, `1/2027` or `1/15/2027`. The date can instead be in the paragraph or heading right above its list, in the item it's nested in, or in its table's heading row |
+| `images`, `html` | It has neither |
+| `links` | Each is written `[text](address)`, and an outside address starts with `https://` or `http://` |
+| `adult` | If it isn't 18+, it links to no 18+ page or listing. It may link `/guide/sections/adult`, in a paragraph with no other link |
+
+## The facts behind it: `content_evidence/{slug}.json`
+
+One file for each page with a rules row, and `venue-{slug}.json` for a profile with one. The checker never opens a web address: it goes by the excerpt.
+
+| Key | Rule |
+|---|---|
+| `claims` | Required, at least one. Each has all four keys below |
+| `text` | The words as they stand in the page's body, or in `crowd_vibe` or `closure_note`. They must be within one paragraph, list item or table row |
+| `source` | Where you read it. One of the page's or the venue's own `sources` |
+| `read_on` | The day you read it, `YYYY-MM-DD` |
+| `excerpt` | What the source says, 1 to 40 words. This repo is public, and the text is someone else's |
+| `needs_a_person` | What only a person can confirm. Each has `what`, `who` and `how` |
+
+- Every paragraph, list item or table row with a dollar amount, a percentage, a clock time, a phone number or a year holds the `text` of at least one claim. A four-digit number that looks like a year (`2014 E Pike St`) counts as one.
+- `verified_on` is the latest `read_on`, and no `read_on` is more than 14 days before it.
+
+An unknown key in either folder is an error.
+
+**An example** (`content_rules/example.json`, then `content_evidence/beat-the-freeze.json`):
+
+```json
+{
+  "pages": [
+    {
+      "slug": "beat-the-freeze", "section": "freeze", "adult": false,
+      "volatility_tier": "annual", "scene_tags": [], "words": { "min": 5, "max": 900 },
+      "must_say": ["three times"], "must_not_link": ["/guide/sections/adult"],
+      "wants_links": ["/guide/pages/first-90-days"], "refresh_first": "The study's address"
+    }
+  ]
+}
+```
+
+```json
+{
+  "claims": [
+    {
+      "text": "show up three times", "source": "https://example.org/study",
+      "read_on": "2026-12-22", "excerpt": "Regulars came at least three times."
+    }
+  ],
+  "needs_a_person": [
+    { "what": "Is the group still meeting?", "who": "A curator", "how": "Go to one" }
+  ]
+}
+```
+
 ## Links
 
 In a page's body, a `description` or a `crowd_vibe`, a link to the site itself must go somewhere:
@@ -151,7 +229,7 @@ In a page's body, a `description` or a `crowd_vibe`, a link to the site itself m
 - `/guide/scenes/{slug}`, `/guide/neighborhoods/{slug}` and `/guide/sections/{section}` must name a real one.
 - These are fine as they are: `/`, `/events`, `/events/calendar`, `/events/series`, `/events/submit`, `/guide`, `/guide/venues`, `/guide/orgs`, `/guide/services`, `/guide/neighborhoods`, `/guide/graveyard`, `/guide/onramp`, `/tips`.
 
-A `?query` or `#heading` after any of them is allowed. If the page you want to link isn't written yet, leave the link out; whoever writes that page adds it.
+A `?query` or `#heading` after any of them is allowed. If the page you want to link isn't written yet, leave the link out and list its address in the page's `wants_links`; whoever writes that page adds the link.
 
 Nothing may link to a domain in `blocked_domains`, or one under it. A `note` or a `reason` may name one, without `https://`.
 
@@ -168,6 +246,8 @@ communityfinder_database_helper --load_registry=             # check, then load
 `--load_registry` can follow the flags that make or migrate a database in the same run, but not `--populate_sample_data`: the sample shares slugs with real pages, so a database that holds it is refused. In a slot, use the test helper: `--command=check_registry` and `--command=load_registry`, each with an optional `--folder=`.
 
 Both exit 0 when all is well (a load that finds every row already there included), and 1 for any problem. A load is all or nothing.
+
+After any problems, `check_registry` prints four lists for a person, none of which changes its exit code: **Needs a person**, **Re-check first**, **Links waiting for a page that now exists**, and **Pages with no rules**.
 
 A problem's line says where it is: `registry/venues.json venues[3] example-tavern: …` is the fourth row of `venues` in that file (the first is `[0]`), and `content/freeze/x.md:7: …` is line 7.
 

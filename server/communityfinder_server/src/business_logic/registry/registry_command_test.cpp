@@ -20,7 +20,12 @@ TEST(RegistryCommandTest, CheckSaysWhatTheGoodFilesHold) {
     EXPECT_EQ(CheckRegistryCommand(Good(), output), 0);
     EXPECT_EQ(output.str(),
               "Registry files are good: 3 venues, 1 organizations, 1 places, 2 services, "
-              "1 event sources, 1 series, 2 scene links, 1 pages. Left out: 1.\n");
+              "1 event sources, 1 series, 2 scene links, 1 pages. Left out: 1.\n"
+              "Needs a person: none\n"
+              "Re-check first: none\n"
+              "Links waiting for a page that now exists: none\n"
+              "Pages with no rules: 1\n"
+              "  example-page (content/freeze/example-page.md)\n");
 }
 
 TEST(RegistryCommandTest, CheckListsEveryProblemAndReturnsOne) {
@@ -32,7 +37,13 @@ TEST(RegistryCommandTest, CheckListsEveryProblemAndReturnsOne) {
     const RegistryTest::ScratchFolder one({ { "registry/a.json", "{\"x\": []}" } });
     std::ostringstream single;
     EXPECT_EQ(CheckRegistryCommand(one.Path().string(), single), 1);
-    EXPECT_EQ(single.str(), "Registry files have 1 problem:\nregistry/a.json: unknown key \"x\"\n");
+    // The lists for a person follow the problems, and change nothing.
+    EXPECT_EQ(single.str(),
+              "Registry files have 1 problem:\nregistry/a.json: unknown key \"x\"\n"
+              "Needs a person: none\n"
+              "Re-check first: none\n"
+              "Links waiting for a page that now exists: none\n"
+              "Pages with no rules: none\n");
 }
 
 TEST(RegistryCommandTest, AFolderThatIsNotThereIsSaidSo) {

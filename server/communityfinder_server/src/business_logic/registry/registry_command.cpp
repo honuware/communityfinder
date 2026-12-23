@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "business_logic/app_database_config.h"
+#include "business_logic/registry/content_rules.h"
 #include "db_schema/make_database_info.h"
 
 namespace Registry {
@@ -67,7 +68,16 @@ std::filesystem::path FindRegistryFolder(std::string_view text) {
     return given;
 }
 
-std::optional<RegistryFiles> ReadGoodFiles(std::string_view folder, std::ostream& output) {
+namespace {
+
+struct CheckedFiles {
+    RegistryFiles files;
+    bool good = false;
+};
+
+// Reads and checks the folder, and prints the problems. Nothing when there is no
+// folder to read.
+std::optional<CheckedFiles> ReadAndCheck(std::string_view folder, std::ostream& output) {
     const std::filesystem::path path = FindRegistryFolder(folder);
     std::error_code error;
     // A folder without `registry` in it is some other folder, not an empty one.
@@ -77,22 +87,32 @@ std::optional<RegistryFiles> ReadGoodFiles(std::string_view folder, std::ostream
             return std::nullopt;
         }
     }
-    RegistryFiles files = ReadRegistryFiles(path);
+    CheckedFiles checked{ ReadRegistryFiles(path) };
     const std::vector<RegistryProblem> problems = CheckRegistry(
-        files, VocabularyFromSeed(), DbSchema::MakeDatabaseInfo(App::kDatabaseName),
+        checked.files, VocabularyFromSeed(), DbSchema::MakeDatabaseInfo(App::kDatabaseName),
         TodayInSeattle());
-    if (problems.empty()) return files;
+    checked.good = problems.empty();
+    if (checked.good) return checked;
     output << "Registry files have " << problems.size()
            << (problems.size() == 1 ? " problem:\n" : " problems:\n");
     for (const RegistryProblem& problem : problems) output << ToString(problem) << "\n";
-    return std::nullopt;
+    return checked;
+}
+
+}  // namespace
+
+std::optional<RegistryFiles> ReadGoodFiles(std::string_view folder, std::ostream& output) {
+    std::optional<CheckedFiles> checked = ReadAndCheck(folder, output);
+    if (!checked || !checked->good) return std::nullopt;
+    return std::move(checked->files);
 }
 
 int CheckRegistryCommand(std::string_view folder, std::ostream& output) {
-    const std::optional<RegistryFiles> files = ReadGoodFiles(folder, output);
-    if (!files) return 1;
-    PrintGoodFiles(*files, output);
-    return 0;
+    const std::optional<CheckedFiles> checked = ReadAndCheck(folder, output);
+    if (!checked) return 1;
+    if (checked->good) PrintGoodFiles(checked->files, output);
+    PrintContentReport(ContentReportOf(checked->files), output);
+    return checked->good ? 0 : 1;
 }
 
 int LoadRegistryCommand(Transaction& transaction, DatabaseHelper databaseHelper,

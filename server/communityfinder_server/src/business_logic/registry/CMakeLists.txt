@@ -1,6 +1,10 @@
 # GD4: the guide's content as files (server/communityfinder_server/data): reading
 # them, checking them, and adding them to a database. Only the loader needs one.
 target_sources(communityfinder_core PRIVATE
+    content_blocks.h
+    content_blocks.cpp
+    content_rules.h
+    content_rules.cpp
     content_text.h
     content_text.cpp
     front_matter.h
@@ -16,6 +20,9 @@ target_sources(communityfinder_core PRIVATE
 )
 
 target_sources(communityfinder_test_cases PUBLIC
+    content_blocks_test.cpp
+    content_pages_test.cpp
+    content_rules_test.cpp
     content_text_test.cpp
     front_matter_test.cpp
     registry_checker_test.cpp

@@ -21,7 +21,8 @@ struct Vocabulary {
 // What every new database is seeded with.
 Vocabulary VocabularyFromSeed();
 
-// Everything wrong with the files: every problem, not the first, in file order.
+// Everything wrong with the files: every problem, not the first, in file order,
+// then what the content rules say (content_rules.h).
 // Empty means `load_registry` can load them. Needs no database: a column's fixed
 // list comes from `databaseInfo`'s own checks, so the two can't disagree.
 // `today` is Seattle's date, YYYY-MM-DD; no date in a file may be after it.

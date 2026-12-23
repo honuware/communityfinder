@@ -10,6 +10,7 @@
 
 #include "business_logic/events/event_ical.h"
 #include "business_logic/events/video_link.h"
+#include "business_logic/registry/content_rules.h"
 #include "business_logic/registry/content_text.h"
 #include "business_logic/seeded_vocabulary.h"
 #include "db_schema/fixed_lists.h"
@@ -628,7 +629,9 @@ Vocabulary VocabularyFromSeed() {
 std::vector<RegistryProblem> CheckRegistry(
     const RegistryFiles& files, const Vocabulary& vocabulary,
     const DbSchema::DatabaseInfo& databaseInfo, std::string_view today) {
-    return Checker(files, vocabulary, databaseInfo, today).Run();
+    std::vector<RegistryProblem> problems = Checker(files, vocabulary, databaseInfo, today).Run();
+    for (RegistryProblem& problem : CheckContentRules(files)) problems.push_back(std::move(problem));
+    return problems;
 }
 
 std::vector<RegistryProblem> CheckVocabulary(

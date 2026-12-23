@@ -7,6 +7,7 @@
 #include <gtest/gtest-spi.h>
 #include <gtest/gtest.h>
 
+#include "business_logic/registry/content_rules.h"
 #include "business_logic/registry/registry_checker.h"
 #include "business_logic/registry/registry_data_test_support.h"
 #include "business_logic/registry/registry_files.h"
@@ -57,23 +58,32 @@ TEST(RegistryDataTest, TheReadmeNamesEveryKeyTheParserTakes) {
     for (const auto& keys : { ProfileKeys(), LinkKeys(), PageKeys() }) {
         for (const KeyRule& key : keys) expectNamed(key.key);
     }
+    // `min` and `max` are only in the README's example of `words`.
+    for (const std::string& key : ContentCheckKeys()) {
+        if (key != "min" && key != "max") expectNamed(key);
+    }
 }
 
 // The README's own example files are good ones.
 TEST(RegistryDataTest, TheReadmesExamplesAreGood) {
     const std::string readme = Readme();
+    std::size_t from = 0;
     auto block = [&](const std::string& open) {
-        const std::size_t start = readme.find(open);
+        const std::size_t start = readme.find(open, from);
         if (start == std::string::npos) return std::string();
         const std::size_t text = start + open.size();
-        return readme.substr(text, readme.find("\n```", text) + 1 - text);
+        from = readme.find("\n```", text) + 1;
+        return readme.substr(text, from - text);
     };
     const std::string json = block("```json\n");
     const std::string page = block("```markdown\n");
-    ASSERT_FALSE(json.empty());
-    ASSERT_FALSE(page.empty());
+    const std::string rules = block("```json\n");
+    const std::string evidence = block("```json\n");
+    for (const std::string& example : { json, page, rules, evidence }) ASSERT_FALSE(example.empty());
     EXPECT_EQ(RegistryTest::ProblemsOf({ { "registry/example.json", json },
-                                         { "content/freeze/beat-the-freeze.md", page } }),
+                                         { "content/freeze/beat-the-freeze.md", page },
+                                         { "content_rules/example.json", rules },
+                                         { "content_evidence/beat-the-freeze.json", evidence } }),
               std::vector<std::string>{});
 }
 
