@@ -125,7 +125,8 @@ void PopulateVocabularies(
 // admin_column_friendly_names carry a foreign key onto it, so column metadata
 // for an unregistered table fails the seed outright (knottyyoga's #1 trap).
 void PopulateAdminMetadata(
-    Transaction& transaction, DatabaseHelper databaseHelper) {
+    Transaction& transaction, DatabaseHelper databaseHelper,
+    DbSchema::DatabaseInfo databaseInfo) {
     for (std::string_view table : AppTableCreationOrder()) {
         MakeAddRowLambda(
             transaction, databaseHelper, DbSchema::kAdminTopLevelTablesTable)(
@@ -187,7 +188,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsSlug, "Slug", kSlugHint, "text", "true");
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsDisplayName, "Display Name", "Name shown to visitors", "text", "true");
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsDescription, "Description", "Optional longer description", "text", "false");
-        AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsCoverage, "Coverage", "full = we curate this scene ourselves; link_out = we list its shared anchors and link out, with credit, to the scene's own curators", "text", "true");
+        AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsCoverage, "Coverage", "Whether we curate this scene ourselves, or list its shared anchors and link out, with credit, to the scene's own curators", "text", "true");
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsSortOrder, "Sort Order", kSortOrderHint, "number", "true");
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsEnabled, "Enabled", "Whether this scene tag is offered in pickers and filters", "bool", "true", "", kCheckedByDefault);
         AddRow(DbSchema::kSceneTagsTable, DbSchema::kSceneTagsCreatedUs, "Created", "When this scene tag was created", "date", "false", "true");
@@ -244,12 +245,23 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesCreatedUs, "Created", "When this series was created", "date", "false", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesUpdatedUs, "Updated", "When this series was last updated", "date", "false", "true");
 
+        // A nullable fixed list keeps its text box (EnsureAdminEnums), so its hint
+        // says what to type, read from the same check.
+        std::string rejectReasons;
+        for (const DbSchema::FixedList& list :
+             DbSchema::FixedLists(databaseInfo, { DbSchema::kEventSubmissionsTable })) {
+            if (list.column != DbSchema::kEventSubmissionsRejectReason) continue;
+            for (const std::string& value : list.values) {
+                rejectReasons += (rejectReasons.empty() ? "" : " | ") + value;
+            }
+        }
+
         // EV3. Who submitted, and when it was emailed, are facts, not choices.
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsSubmittedByPersonId, "Submitted By", "The person who sent it in (people.id). Never shown on the public site.", "number", "false", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsSubmitterNote, "Note to Curators", "What the submitter told us about it", "long-text", "false");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRelationship, "Relationship", "How the submitter knows about it", "text", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRegularThing, "Regular Thing", "The submitter says it happens regularly; consider making a series", "bool", "true");
-        AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRejectReason, "Reject Reason", "Why its dates were not listed: duplicate | not-a-fit | missing-details | past | spam | other, or withdrawn (by the submitter) or expired (the dates passed before review). Empty while nothing is rejected.", "text", "false");
+        AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRejectReason, "Reject Reason", "Why its dates were not listed: " + rejectReasons + ". Empty while nothing is rejected.", "text", "false");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsMessageToSubmitter, "Message to Submitter", "Included in the decision email and shown on their My submissions page", "long-text", "false");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsDecisionNotifiedUs, "Decision Emailed", "When the decision email was sent; empty until every date is decided", "date", "false", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsCreatedUs, "Created", "When this submission was sent in", "date", "false", "true");
@@ -1181,7 +1193,7 @@ void PopulateAppTables(
     Transaction& transaction, DatabaseHelper databaseHelper,
     DbSchema::DatabaseInfo databaseInfo) {
     PopulateVocabularies(transaction, databaseHelper);
-    PopulateAdminMetadata(transaction, databaseHelper);
+    PopulateAdminMetadata(transaction, databaseHelper, databaseInfo);
     EnsureAdminEnums(transaction, databaseHelper, databaseInfo);
     PopulateAppPermissions(transaction, databaseHelper);
     PopulatePhotoSupportTables(transaction, databaseHelper);

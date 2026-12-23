@@ -618,6 +618,32 @@ TEST(CreateAppTablesTest, EveryFixedListHasItsDropdown) {
     });
 }
 
+// A text box's hint is the only place its values are offered, and it's read from
+// the check too. A dropdown's hint has no need to repeat them.
+TEST(CreateAppTablesTest, OnlyATextBoxsHintListsItsValues) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("FixedListHints", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        for (const DbSchema::FixedList& list :
+             DbSchema::FixedLists(testDb.GetDatabaseInfo(), AppTableCreationOrder())) {
+            const std::string hint = Query(transaction,
+                "SELECT hint FROM admin_column_data_info WHERE table_name = '" + list.table
+                    + "' AND column_name = '" + list.column + "'").at(0).at(0);
+            std::string values;
+            std::size_t named = 0;
+            for (const std::string& value : list.values) {
+                values += (values.empty() ? "" : " | ") + value;
+                named += hint.find(value) != std::string::npos ? 1 : 0;
+            }
+            if (list.nullable) {
+                EXPECT_NE(hint.find(values), std::string::npos) << list.table << ": " << hint;
+            } else {
+                EXPECT_LT(named, list.values.size()) << list.table << "." << list.column << ": " << hint;
+            }
+        }
+    });
+}
+
 // Someone who adds a fixed-list column and forgets its admin_column_data_info row
 // is told which column. A migration, which can run on a database that doesn't
 // have the column yet, goes on without it.

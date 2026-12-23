@@ -56,7 +56,7 @@ Leave an optional key out rather than giving it an empty value: the database's d
 | `blocked_domains` | `domain` (bare, lower case), `reason` | none |
 
 - **A `profile` gives a venue its guide page**, at `/guide/venues/{slug}`. A venue without one is only somewhere events happen; its slug is used only in these files. An empty `profile` (`{}`) still makes a page.
-- **`venue`** is a venue's slug. **`neighborhood`**, **`scene`**, **`scene_tags`** and **`categories`** are slugs from the site's own lists (`src/business_logic/seeded_vocabulary.cpp`).
+- **`venue`** is a venue's slug. **`neighborhood`**, **`scene`**, **`scene_tags`** and **`categories`** are slugs from the site's own lists, below.
 - **`links`** is a list of objects, each with `label`, `platform` and `url`, shown in the file's order.
 - **`adult`, `is_health` and `enabled`** are `true` or `false`, without quotes. `latitude` and `longitude` are numbers. Everything else is text or a list of text.
 - **`is_health`** must be `false` for `everyday-service`, and `true` (or left out) for every other kind.
@@ -77,6 +77,14 @@ Leave an optional key out rather than giving it an empty value: the database's d
 | an event source's `kind` | `ics_feed`, `venue_site`, `ticketing_org`, `aggregator`, `editorial_monitor`, `submission`, `social` |
 | `platform` | `discord`, `bluesky`, `instagram`, `facebook-group`, `meetup`, `website`, `other` |
 | a page's `section` | `scenes`, `health`, `services`, `new-to-seattle`, `freeze`, `new-to`, `adult` |
+
+**The site's own lists.** The slugs a new database starts with. `load_registry` checks them again against the database's own:
+
+| List | Slugs |
+|---|---|
+| neighborhood | `capitol-hill`, `first-hill`, `central-district`, `downtown`, `sodo`, `queen-anne`, `u-district`, `wallingford`, `ballard`, `fremont`, `beacon-hill`, `columbia-city`, `georgetown`, `west-seattle`, `white-center`, `shoreline`, `bellevue`, `kirkland`, `redmond`, `bothell`, `issaquah`, `sammamish`, `burien`, `renton`, `tukwila` |
+| scene | `bear`, `leather`, `jock`, `sober`, `elders`, `geek`, `furry`, `bipoc`, `sapphic`, `trans`, `qtpoc` |
+| category | `bar`, `drag`, `nightlife`, `music`, `theatre`, `arts`, `pride`, `sports`, `outdoors`, `volunteer`, `protest`, `community` |
 
 **An example:**
 

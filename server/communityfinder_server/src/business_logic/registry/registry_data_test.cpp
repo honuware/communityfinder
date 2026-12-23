@@ -1,7 +1,10 @@
+#include <algorithm>
+#include <cstddef>
 #include <fstream>
 #include <iterator>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest-spi.h>
@@ -61,6 +64,25 @@ TEST(RegistryDataTest, TheReadmeNamesEveryKeyTheParserTakes) {
     // `min` and `max` are only in the README's example of `words`.
     for (const std::string& key : ContentCheckKeys()) {
         if (key != "min" && key != "max") expectNamed(key);
+    }
+}
+
+// ... and every slug they may choose from, so nobody has to read the seed.
+TEST(RegistryDataTest, TheReadmeNamesEverySlugOfTheVocabulary) {
+    const std::string readme = Readme();
+    const Vocabulary vocabulary = VocabularyFromSeed();
+    for (const auto& [name, slugs] : { std::pair("neighborhood", vocabulary.neighborhoods),
+                                       std::pair("scene", vocabulary.scenes),
+                                       std::pair("category", vocabulary.categories) }) {
+        const std::size_t row = readme.find("\n| " + std::string(name) + " |");
+        ASSERT_NE(row, std::string::npos) << name;
+        const std::string line = readme.substr(row + 1, readme.find('\n', row + 1) - row - 1);
+        for (const std::string& slug : slugs) {
+            EXPECT_NE(line.find("`" + slug + "`"), std::string::npos) << name << " " << slug;
+        }
+        // And no other: each slug is between two backticks.
+        EXPECT_EQ(std::count(line.begin(), line.end(), '`'), static_cast<std::ptrdiff_t>(2 * slugs.size()))
+            << name;
     }
 }
 
