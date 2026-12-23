@@ -35,6 +35,7 @@ import {
   ListFilters,
   listFiltersFromParams,
   listFiltersToQueryParams,
+  presetRangeUs,
   WhenPreset,
 } from './events-view';
 import { SubscribeLink } from './subscribe-link';
@@ -43,7 +44,8 @@ import { SubscribeLink } from './subscribe-link';
 // Tonight / This Weekend presets. Every filter lives in the URL
 // (/events?when=tonight&scene=bear), so a view can be shared, bookmarked and
 // gone back to. The page fetches the API's default 42-day window once and
-// filters it in the browser; `rawItemCount` tells "nothing on" apart from
+// filters it in the browser (asking again only whether the filters match 18+
+// events it wasn't sent); `rawItemCount` tells "nothing on" apart from
 // "your filters hid everything".
 //
 // /events?view=past — the past list (EV4 §10): what already happened, newest
@@ -75,6 +77,7 @@ export class EventsListPage implements OnInit {
   private destroyRef = inject(DestroyRef);
   private upcomingRequested = false;
   private pastFetch?: Subscription;
+  private hiddenFetch?: Subscription;
 
   readonly presets: ReadonlyArray<{ when: WhenPreset; label: string }> = [
     { when: 'tonight', label: 'Tonight' },
@@ -89,6 +92,9 @@ export class EventsListPage implements OnInit {
   private readonly upcomingLoading = signal(true);
   private readonly upcomingFailed = signal(false);
   readonly events = signal<PublicEvent[]>([]);
+  // Whether the whole window leaves out 18+ events, and whether any of those
+  // match the filters on screen.
+  private windowHidesAdult = false;
   private readonly upcomingAdultHidden = signal(false);
 
   // The past list: the pages fetched so far for the current filters.
@@ -182,6 +188,7 @@ export class EventsListPage implements OnInit {
 
   // Once per visit: the filters apply in the browser.
   private loadUpcoming(): void {
+    this.checkUpcomingAdultHidden();
     if (this.upcomingRequested) {
       return;
     }
@@ -192,13 +199,42 @@ export class EventsListPage implements OnInit {
       .subscribe({
         next: (upcoming) => {
           this.events.set(upcoming.items);
-          this.upcomingAdultHidden.set(upcoming.adult_hidden);
+          this.windowHidesAdult = upcoming.adult_hidden;
+          this.checkUpcomingAdultHidden();
           this.upcomingLoading.set(false);
         },
         error: () => {
           this.upcomingFailed.set(true);
           this.upcomingLoading.set(false);
         },
+      });
+  }
+
+  // The browser can't filter events it was never sent, so when the window
+  // leaves some out and there are filters, the server says whether any of them
+  // match. Until it answers, or if it can't, the list says nothing.
+  private checkUpcomingAdultHidden(): void {
+    this.hiddenFetch?.unsubscribe();
+    const filters = this.filters();
+    if (!this.windowHidesAdult || !hasListFilters(filters)) {
+      this.upcomingAdultHidden.set(this.windowHidesAdult);
+      return;
+    }
+    this.upcomingAdultHidden.set(false);
+    const { when, category, scene, neighborhood } = filters;
+    const range = when ? presetRangeUs(when, nowUs()) : null;
+    this.hiddenFetch = this.access
+      .getUpcomingEvents({
+        from_us: range?.fromUs,
+        to_us: range?.toUs,
+        category,
+        scene,
+        neighborhood,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (matching) => this.upcomingAdultHidden.set(matching.adult_hidden),
+        error: () => this.upcomingAdultHidden.set(false),
       });
   }
 

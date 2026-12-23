@@ -276,11 +276,11 @@ describe('EventsListPage', () => {
     TestBed.resetTestingModule();
     configure();
     TestBed.inject(AdultEventsMockStore).listed = true;
-    const { element } = await open('/events?category=bar');
+    const { element } = await open('/events?category=community');
     expect(element.textContent).toContain('18+ events are hidden.');
     expect(element.textContent).toContain('Members can turn them on.');
     expect(element.querySelector('.adult-hidden-note a')?.getAttribute('href')).toBe(
-      '/login?returnUrl=%2Fevents%3Fcategory%3Dbar',
+      '/login?returnUrl=%2Fevents%3Fcategory%3Dcommunity',
     );
     expect(titles(element)).not.toContain('Rope Basics Workshop');
     TestBed.resetTestingModule();
@@ -292,6 +292,29 @@ describe('EventsListPage', () => {
     const shown = await open('/events');
     expect(shown.element.querySelector('.event-row .adult-badge')?.textContent).toBe('18+');
     expect(shown.element.textContent).not.toContain('18+ events are hidden.');
+  });
+  it('says 18+ events are hidden only when one matches the filters', async () => {
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents');
+    const { harness, element } = await open('/events');
+    const says = async (url: string) => {
+      await harness.navigateByUrl(url);
+      harness.detectChanges();
+      return element.textContent?.includes('18+ events are hidden.');
+    };
+    expect(await says('/events')).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // Rope Basics Workshop is a community event, and not tonight.
+    expect(await says('/events?category=drag')).toBe(false);
+    expect(await says('/events?when=tonight')).toBe(false);
+    expect(await says('/events?category=community')).toBe(true);
+    expect(await says('/events')).toBe(true);
+    // Opened with the filter already on.
+    TestBed.resetTestingModule();
+    configure();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const opened = await open('/events?category=drag');
+    expect(opened.element.textContent).not.toContain('18+ events are hidden.');
   });
   it('says nothing about hidden events while a list loads, or after it fails', async () => {
     configure();
