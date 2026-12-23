@@ -24,7 +24,7 @@
 #
 # Overridable:
 #   SRC_DIR / BUILD_DIR / HONUWARE_SRC_DIR   see build_common.sh
-#   MIN_EXPECTED_TESTS                       floor for the count assertion (2947)
+#   MIN_EXPECTED_TESTS                       floor for the count assertion (3808)
 #
 # THE FLOOR TRACKS THE COUNT AND MUST BE RAISED AS THE SUITE GROWS (honuware
 # Phase 12.1). It exists to catch a suite that silently stops running -- the
@@ -72,6 +72,10 @@
 # Actual count 2026-12-23: 2957 with PL5 Phase 1 (the slot tooling: installing the
 # schema, the test helper's sample data and set_secret), pinned to honuware
 # 6a252e5 (Linux); floor raised to 2947.
+# Actual count 2026-12-23: 3818 with PL5 Phase 3 (the current honuware, whose own
+# suite grew by about 850: payments, provider sign-in, person merge, the Claude
+# client; and this app's merge rules), built on honuware c574c72 (Linux); floor
+# raised to 3808.
 
 set -euo pipefail
 
@@ -91,7 +95,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # accumulate; never lower it to make a broken endpoint anchor pass -- a silent drop
 # in the count (routes/tests vanishing at -O2 while the exit code stays 0) is
 # exactly what it guards.
-MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-2947}
+MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-3808}
 
 cf_build communityfinder_tests
 
