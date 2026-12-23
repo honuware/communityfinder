@@ -1,5 +1,6 @@
 <mat-toolbar class="app-header">
-  <a routerLink="/" class="app-header__brand">
+  <!-- Phones hide the site's name, so the link carries it for screen readers. -->
+  <a routerLink="/" class="app-header__brand" [attr.aria-label]="siteName">
     <span class="app-header__mark" aria-hidden="true"></span>
     <span class="app-header__site-name">{{ siteName }}</span>
   </a>

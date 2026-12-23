@@ -37,6 +37,15 @@ describe('Header', () => {
     expect(text).toContain('Register');
   });
 
+  it('names the home link even where the site name is hidden', () => {
+    configure({ authData$: of({ isAuth: false }) } as unknown as AuthService);
+    const fixture = TestBed.createComponent(Header);
+    fixture.detectChanges();
+    const brand = (fixture.nativeElement as HTMLElement).querySelector('.app-header__brand')!;
+    const siteName = brand.querySelector('.app-header__site-name')!.textContent!.trim();
+    expect(brand.getAttribute('aria-label')).toBe(siteName);
+  });
+
   it('links to the events and guide pages whether or not anyone is signed in', () => {
     configure({ authData$: of({ isAuth: false }) } as unknown as AuthService);
     const fixture = TestBed.createComponent(Header);
