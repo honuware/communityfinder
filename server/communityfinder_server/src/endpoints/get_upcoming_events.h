@@ -16,6 +16,8 @@ namespace Endpoints {
 // longer than that window never shows. Category and scene filters match the inherited
 // (effective) slugs. Responds {"items": […], "from_us", "to_us"} — the window
 // actually served, so a calendar can ask for the next one.
+// EV7: 18+ ones are listed only for a signed-in member who turned them on;
+// `adult_hidden` says that some matching ones were left out.
 Json::Value GetUpcomingEvents(
     EndpointAuthHelper& endpointAuthHelper,
     const crow::request& req,
