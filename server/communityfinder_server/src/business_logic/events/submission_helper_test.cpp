@@ -760,6 +760,7 @@ TEST(SubmissionHelperTest, SubmissionsFollowAMergedAccount) {
     testDb.RunInTransaction("SubmissionsFollowAMergedAccount", [&](Transaction& transaction) {
         DatabaseHelper db = testDb.GetDatabaseHelper();
         MakeWorld(transaction, db);
+        TableHelpers::PhotoTest::EnsurePhotoSupport(transaction, db, DbSchema::kEventsTable);
         Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
         const int64_t firstId = AddVerifiedPerson(transaction, db, "first@example.com");
         const int64_t secondId = AddVerifiedPerson(transaction, db, "second@example.com");
@@ -787,6 +788,12 @@ TEST(SubmissionHelperTest, SubmissionsFollowAMergedAccount) {
         // Theirs to change, and nobody else's.
         EXPECT_EQ(helper.Withdraw(transaction, toWithdraw.submissionId, otherId).errorCode,
                   kSubmissionErrorNotYours);
+        EXPECT_EQ(helper.AttachFlyer(transaction, secrets, toWithdraw.submissionId, otherId,
+                                     "jpeg", TableHelpers::PhotoTest::MakeTestJpeg(64, 48)).errorCode,
+                  kSubmissionErrorNotYours);
+        EXPECT_EQ(helper.AttachFlyer(transaction, secrets, toWithdraw.submissionId, thirdId,
+                                     "jpeg", TableHelpers::PhotoTest::MakeTestJpeg(64, 48)).eventIds,
+                  toWithdraw.eventIds);
         EXPECT_EQ(helper.RemoveFlyer(transaction, toWithdraw.submissionId, otherId).errorCode,
                   kSubmissionErrorNotYours);
         EXPECT_TRUE(helper.RemoveFlyer(transaction, toWithdraw.submissionId, thirdId).ok);
