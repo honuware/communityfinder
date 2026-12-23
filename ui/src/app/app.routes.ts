@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import {
   AuthGuard,
+  CheckEmailComponent,
   NoAuthGuard,
   LoginComponent,
   RegisterComponent,
@@ -19,6 +20,8 @@ export const routes: Routes = [
   // back to home. /verify carries no guard (the email link lands here regardless).
   { path: 'login', component: LoginComponent, canActivate: [NoAuthGuard] },
   { path: 'register', component: RegisterComponent, canActivate: [NoAuthGuard] },
+  // Where registering leads: open the email we sent.
+  { path: 'check-email', component: CheckEmailComponent, canActivate: [NoAuthGuard] },
   { path: 'verify', component: VerifyComponent },
 
   // The signed-in user portal. AuthGuard forwards anonymous visitors to /login;
