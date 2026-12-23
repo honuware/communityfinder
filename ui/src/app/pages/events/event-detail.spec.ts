@@ -11,6 +11,7 @@ import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { pacificWallClockToUs } from '../../core/utils/events-date.utils';
+import { atScreenSize, px } from '../../core/testing/screen-size';
 import { EventDetailPage } from './event-detail';
 import routes from './events.routes';
 
@@ -70,6 +71,51 @@ describe('EventDetailPage', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  // DR24: a finger needs 44px, on a phone held either way.
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+  ]) {
+    it(`gives the venue, the chips and the report link 44px to tap at ${width}x${height}`, async () => {
+      configure();
+      const { element } = await open('/events/103');
+      atScreenSize(width, height);
+      // The venue's text is at least 20px tall.
+      const venue = element.querySelector('.event-detail__venue a');
+      expect(getComputedStyle(venue!).display).toBe('inline-block');
+      expect(20 + px(venue, 'padding-top') + px(venue, 'padding-bottom')).toBeGreaterThanOrEqual(
+        44,
+      );
+      const chips = Array.from(element.querySelectorAll('.event-chip'));
+      expect(chips.length).toBeGreaterThan(1);
+      for (const chip of [...chips, element.querySelector('.report-listing__link')]) {
+        expect(px(chip, 'min-height')).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
+  // DR25: above the text, the photo fills the first screen by itself.
+  it('puts the photo beside the text on a phone on its side', async () => {
+    configure();
+    const { element } = await open('/events/103');
+    const photo = element.querySelector('.event-detail__photo')!;
+    expect(getComputedStyle(photo).width).toBe('100%');
+    atScreenSize(844, 390);
+    expect(getComputedStyle(photo).float).toBe('right');
+    expect(getComputedStyle(photo).width).toBe('40%');
+    expect(px(photo, 'max-height')).toBeLessThanOrEqual(220);
+  });
+
+  // DR26: narrower than the page's column, so it sits in the middle of it.
+  it('centers the event in the page', async () => {
+    configure();
+    const { element } = await open('/events/103');
+    const page = element.querySelector('.event-detail')!;
+    expect(getComputedStyle(page).maxWidth).toBe('720px');
+    expect(getComputedStyle(page).marginLeft).toBe('auto');
+    expect(getComputedStyle(page).marginRight).toBe('auto');
+  });
+
   it('shows the event in full, with its calendar links and metadata', async () => {
     configure();
     const { element } = await open('/events/103');
@@ -108,7 +154,9 @@ describe('EventDetailPage', () => {
     expect(link(element, 'edit Edit this event')).toBeUndefined();
     // CM1 §5.2: no freshness footer here, so the page offers the report link
     // itself. An event isn't claimable (its series is).
-    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe('event:103');
+    expect(element.querySelector('app-report-listing')?.getAttribute('data-target')).toBe(
+      'event:103',
+    );
     expect(element.querySelector('app-claim-listing')).toBeNull();
   });
 

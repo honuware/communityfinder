@@ -42,6 +42,13 @@ import { ReportListingForm } from '../report-listing-form/report-listing-form';
       text-decoration: underline;
       cursor: pointer;
     }
+
+    /* Phones, upright or on their side: 44px tall for a finger. */
+    @media (max-width: 600px), (max-height: 500px) {
+      .report-listing__link {
+        min-height: 44px;
+      }
+    }
   `,
 })
 export class ReportListing {
