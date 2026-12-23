@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DatabaseSchema } from '@honuware/ui/access';
 import { DatabaseSchemaService, DeveloperToolBannerComponent } from '@honuware/ui/crud';
+import { createProblem, ManageDataCreates } from './manage-data-create';
 
 // "Manage Data" — the table-picker shell (mounted at /admin/tables): a root-table
 // picker over the live get_db_schema, with the selected table's CRUD editor
@@ -40,6 +41,7 @@ export class AdminPage implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
+  private creates = inject(ManageDataCreates);
 
   readonly schema = signal<DatabaseSchema>({
     root_tables: [],
@@ -61,7 +63,14 @@ export class AdminPage implements OnInit {
     return schema.root_tables.filter((table) => !nested.has(table));
   });
 
+  // Why the last Create added nothing; '' when there's nothing to say.
+  readonly createProblem = computed(() => {
+    const failed = this.creates.failed();
+    return failed ? createProblem(failed, this.schema()) : '';
+  });
+
   ngOnInit(): void {
+    this.creates.clear();
     this.loadSchema();
     this.syncSelectionFromRoute();
     // Keep the picker in sync when navigation lands on a table (deep link / back).
@@ -70,7 +79,10 @@ export class AdminPage implements OnInit {
         filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => this.syncSelectionFromRoute());
+      .subscribe(() => {
+        this.creates.clear();
+        this.syncSelectionFromRoute();
+      });
     // Picking a table opens its CRUD view page.
     this.tableControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))

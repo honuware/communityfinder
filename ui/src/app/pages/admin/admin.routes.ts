@@ -12,6 +12,7 @@ import { AdminPage } from './admin';
 import { CurationEditPage } from './curation/curation-edit';
 import { CurationGuard } from './curation/curation.guard';
 import { CurationListPage } from './curation/curation-list';
+import { MANAGE_DATA_CRUD_ACCESS } from './manage-data-create';
 import { ManageEventsPage } from './manage-events';
 import { ManageRolesPage } from './manage-roles';
 import { ManageUsersPage } from './manage-users';
@@ -66,6 +67,8 @@ const routes: Routes = [
     path: 'tables',
     component: AdminPage,
     canActivate: [ManageDataGuard],
+    // Its adds are watched, so the page can say why a Create added nothing.
+    providers: [MANAGE_DATA_CRUD_ACCESS],
     children: [
       { path: ':tableName/view/:pageSize/:pageOffset', component: TableViewPageComponent },
       { path: ':tableName/edit/:id', component: TableEditPageComponent },
