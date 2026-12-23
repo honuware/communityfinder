@@ -6,6 +6,7 @@ import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { of } from 'rxjs';
+import { atScreenSize, px } from '../../../core/testing/screen-size';
 import { Header } from './header';
 
 // The header reads AuthService.authData$ and swaps between Login/Register links
@@ -45,6 +46,26 @@ describe('Header', () => {
     const siteName = brand.querySelector('.app-header__site-name')!.textContent!.trim();
     expect(brand.getAttribute('aria-label')).toBe(siteName);
   });
+
+  // DR24: a finger needs 44px, on a phone held either way.
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+  ]) {
+    it(`gives the logo and every link 44px to tap at ${width}x${height}`, () => {
+      configure({ authData$: of({ isAuth: false }) } as unknown as AuthService);
+      const fixture = TestBed.createComponent(Header);
+      fixture.detectChanges();
+      atScreenSize(width, height);
+      const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+      expect(links.length).toBe(5);
+      for (const link of links) {
+        expect(px(link, 'min-height')).toBeGreaterThanOrEqual(44);
+      }
+      expect(px(links[0], 'min-width')).toBeGreaterThanOrEqual(44);
+    });
+  }
 
   it('links to the events and guide pages whether or not anyone is signed in', () => {
     configure({ authData$: of({ isAuth: false }) } as unknown as AuthService);

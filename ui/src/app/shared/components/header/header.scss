@@ -86,14 +86,36 @@
 // Phones: the sun stands in for the name so the links fit.
 @media (max-width: 520px) {
   .app-header {
-    padding: 0 8px;
+    @include mat.button-overrides((
+      text-horizontal-padding: 8px,
+    ));
+    gap: 2px;
+    padding: 0 8px 0 4px;
+  }
+
+  .app-header .mat-mdc-button {
+    min-width: 44px;
   }
 
   .app-header__brand {
-    margin-right: 4px;
+    margin-right: 0;
   }
 
   .app-header__site-name {
     display: none;
+  }
+}
+
+// Phones, upright or on their side: everything a finger taps is 44px. The
+// links give up some side padding (above) so they still fit across 320px.
+@media (max-width: 600px), (max-height: 500px) {
+  .app-header a,
+  .app-header button {
+    min-height: 44px;
+  }
+
+  .app-header__brand {
+    justify-content: center;
+    min-width: 44px;
   }
 }
