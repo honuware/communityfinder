@@ -34,7 +34,9 @@
     }
   </div>
 
-  <router-outlet />
+  <div [appRequiredDropdowns]="requiredDropdowns()">
+    <router-outlet />
+  </div>
 
   <!-- Under the form, beside the Create button that was just pressed. -->
   @if (createProblem()) {

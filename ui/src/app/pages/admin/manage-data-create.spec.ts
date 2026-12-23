@@ -164,6 +164,17 @@ describe('Create on Manage Data', () => {
     expect(page.sent.length).toBe(1);
     expect(page.alert()).toBe('');
   });
+
+  // Break-it B3: no asterisk, and aria-required read false.
+  it('marks the Kind dropdown as required, and not an optional one', async () => {
+    const page = await openNewOrganization(() => of(undefined));
+    const kind = page.dropdown('Kind');
+    expect(kind.querySelector('mat-select')!.getAttribute('aria-required')).toBe('true');
+    expect(kind.querySelectorAll('.mat-mdc-form-field-required-marker').length).toBe(1);
+    const mood = page.dropdown('Mood');
+    expect(mood.querySelector('mat-select')!.getAttribute('aria-required')).toBe('false');
+    expect(mood.querySelector('.mat-mdc-form-field-required-marker')).toBeNull();
+  });
 });
 
 describe('createProblem', () => {

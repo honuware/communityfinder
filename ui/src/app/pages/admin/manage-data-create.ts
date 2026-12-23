@@ -74,6 +74,14 @@ function isCheckbox(column: ColumnDataInfo): boolean {
   );
 }
 
+/** The labels of a table's dropdowns that must be chosen. */
+export function requiredDropdownLabels(schema: DatabaseSchema, tableName: string): string[] {
+  const table = schema.tables.find((each) => each.table_name === tableName);
+  return (table?.columns ?? [])
+    .filter((column) => column.html_input_type === 'enum' && column.required)
+    .map(labelOf);
+}
+
 /** The labels of the required fields a Create left empty. */
 function emptyRequiredLabels(failed: FailedCreate, schema: DatabaseSchema): string[] {
   const table = schema.tables.find((each) => each.table_name === failed.tableName);

@@ -10,7 +10,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DatabaseSchema } from '@honuware/ui/access';
 import { DatabaseSchemaService, DeveloperToolBannerComponent } from '@honuware/ui/crud';
-import { createProblem, ManageDataCreates } from './manage-data-create';
+import { RequiredDropdownsDirective } from '../../shared/directives/required-dropdowns.directive';
+import { createProblem, ManageDataCreates, requiredDropdownLabels } from './manage-data-create';
 
 // "Manage Data" — the table-picker shell (mounted at /admin/tables): a root-table
 // picker over the live get_db_schema, with the selected table's CRUD editor
@@ -32,6 +33,7 @@ import { createProblem, ManageDataCreates } from './manage-data-create';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    RequiredDropdownsDirective,
   ],
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
@@ -62,6 +64,11 @@ export class AdminPage implements OnInit {
     const nested = new Set(schema.nested_tables);
     return schema.root_tables.filter((table) => !nested.has(table));
   });
+
+  private readonly currentTable = signal('');
+  readonly requiredDropdowns = computed(() =>
+    requiredDropdownLabels(this.schema(), this.currentTable()),
+  );
 
   // Why the last Create added nothing; '' when there's nothing to say.
   readonly createProblem = computed(() => {
@@ -139,6 +146,7 @@ export class AdminPage implements OnInit {
 
   private syncSelectionFromRoute(): void {
     const tableName = this.route.firstChild?.snapshot.paramMap.get('tableName') ?? '';
+    this.currentTable.set(tableName);
     this.tableControl.setValue(tableName, { emitEvent: false });
   }
 }
