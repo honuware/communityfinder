@@ -843,8 +843,14 @@ bool SubmissionHelper::SendDecisionNotice(
             throw std::runtime_error("no mail helper");
         }
         const ::Mail::TenantBranding branding = ::Mail::LoadTenantBranding(secrets, transaction);
+        // EV7: an approved 18+ date isn't on the site while 18+ events are off.
+        DecisionNotice shown = notice;
+        for (DecisionDate& date : shown.dates) {
+            date.hiddenAdult = IsHiddenAdultListing(
+                databaseHelper_, secrets, transaction, DbSchema::kEventsTable, date.eventId);
+        }
         const DecisionEmail email =
-            RenderDecisionEmail(notice, branding.studioName, branding.websiteUrl);
+            RenderDecisionEmail(shown, branding.studioName, branding.websiteUrl);
         std::string recipientName = notice.recipientFirstName;
         if (!notice.recipientLastName.empty()) {
             recipientName += " " + notice.recipientLastName;

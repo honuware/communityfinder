@@ -1319,6 +1319,40 @@ TEST(SubmissionHelperTest, AnApprovedAdultDateIsNotShownWhileAdultEventsAreOff) 
     });
 }
 
+// Break-it B2: the decision email follows the setting, as it stands when it's sent.
+TEST(SubmissionHelperTest, TheDecisionEmailLinksAnAdultDateOnlyWhileTheyAreListed) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("DecisionEmailAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionHelper helper(db);
+        SubmissionRequest request = MakeRequest(NowUs(transaction));
+        request.adult = true;
+        const SubmitResult sent = helper.Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(sent.ok) << sent.errorCode;
+        const SubmissionReviewResult result = helper.ReviewSubmission(
+            transaction, sent.submissionId, ReviewAction::Approve, kCuratorId, "", {});
+        ASSERT_TRUE(result.notice.has_value());
+
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+        const std::string link = "events/" + StringFromInt(sent.eventIds[0]) + "\"";
+        SaveAdultEventSettings(*secrets, transaction, { false });
+        EXPECT_TRUE(helper.SendDecisionNotice(transaction, *secrets, mail, *result.notice));
+        SaveAdultEventSettings(*secrets, transaction, { true });
+        EXPECT_TRUE(helper.SendDecisionNotice(transaction, *secrets, mail, *result.notice));
+        ASSERT_EQ(mail->GetMessages().size(), 2u);
+        const ::Mail::MailMessage& off = mail->GetMessages()[0];
+        EXPECT_EQ(off.GetSubject(), "Your event was approved: Sample Dance Night");
+        EXPECT_EQ(off.GetBodyHtml().find(link), std::string::npos);
+        EXPECT_EQ(off.GetBodyHtml().find("on the calendar now"), std::string::npos);
+        const ::Mail::MailMessage& on = mail->GetMessages()[1];
+        EXPECT_EQ(on.GetSubject(), "Your event is listed: Sample Dance Night");
+        EXPECT_NE(on.GetBodyHtml().find(link), std::string::npos);
+    });
+}
+
 TEST(SubmissionHelperTest, PossibleDuplicatesLeaveOutAdultEvents) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("DuplicatesLeaveOutAdult", [&](Transaction& transaction) {
