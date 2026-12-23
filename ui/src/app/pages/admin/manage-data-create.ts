@@ -62,6 +62,11 @@ export const MANAGE_DATA_CRUD_ACCESS: FactoryProvider = {
   },
 };
 
+// The server writes a yes or no as 't' or 'f', whatever the type says.
+function isYes(value: unknown): boolean {
+  return value === true || value === 't';
+}
+
 function labelOf(column: ColumnDataInfo): string {
   return column.label || column.column_friendly_name || column.column_name;
 }
@@ -78,7 +83,7 @@ function isCheckbox(column: ColumnDataInfo): boolean {
 export function requiredDropdownLabels(schema: DatabaseSchema, tableName: string): string[] {
   const table = schema.tables.find((each) => each.table_name === tableName);
   return (table?.columns ?? [])
-    .filter((column) => column.html_input_type === 'enum' && column.required)
+    .filter((column) => column.html_input_type === 'enum' && isYes(column.required))
     .map(labelOf);
 }
 
@@ -87,8 +92,8 @@ function emptyRequiredLabels(failed: FailedCreate, schema: DatabaseSchema): stri
   const table = schema.tables.find((each) => each.table_name === failed.tableName);
   return (
     (table?.columns ?? [])
-      .filter((column) => column.required && !column.primary_key)
-      .filter((column) => !column.hidden && !column.readonly)
+      .filter((column) => isYes(column.required) && !isYes(column.primary_key))
+      .filter((column) => !isYes(column.hidden) && !isYes(column.readonly))
       // An untouched box is an answer, and a default fills its own field.
       .filter((column) => !isCheckbox(column) && !column.default_value)
       .filter((column) => (failed.value[column.column_name] ?? '') === '')

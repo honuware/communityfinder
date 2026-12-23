@@ -22,15 +22,20 @@ const DEVELOPER = {
   permissions: ['admin_portal', 'manage_data'],
 };
 
+// As the server sends one: its yes and no are 't' and 'f', not the booleans the
+// library's type names.
 function column(name: string, extra: Partial<ColumnDataInfo> = {}): ColumnDataInfo {
-  return {
-    column_name: name,
-    type: 'VARCHAR',
+  const flags = {
     primary_key: false,
     unique: false,
     nullable: false,
-    ...extra,
+    required: false,
+    hidden: false,
+    readonly: false,
   };
+  const all: Record<string, unknown> = { column_name: name, type: 'VARCHAR', ...flags, ...extra };
+  for (const flag of Object.keys(flags)) all[flag] = all[flag] ? 't' : 'f';
+  return all as unknown as ColumnDataInfo;
 }
 
 // An organization as the server describes one: Kind must be chosen, and so says
@@ -58,7 +63,6 @@ const SCHEMA: DatabaseSchema = {
         }),
         column('mood', {
           label: 'Mood',
-          required: false,
           html_input_type: 'enum',
           enum_values: ['calm', 'loud'],
         }),
