@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
+import { NEVER } from 'rxjs';
+import { EventSettingsService } from '../../core/services/event-settings.service';
 import { RegisterPage } from './register';
 
 function render(listed: boolean): HTMLElement {
@@ -30,5 +32,20 @@ describe('RegisterPage', () => {
     expect(listed.textContent).toContain(note);
     TestBed.resetTestingModule();
     expect(render(false).textContent).not.toContain('18 or older?');
+  });
+  it('says nothing before the site settings have arrived', () => {
+    TestBed.configureTestingModule({
+      imports: [RegisterPage],
+      providers: [
+        provideNoopAnimations(),
+        provideRouter([]),
+        provideHonuwareAccessMock(),
+        provideCommunityAccess(true),
+        { provide: EventSettingsService, useValue: { settings$: NEVER } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RegisterPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('18 or older?');
   });
 });

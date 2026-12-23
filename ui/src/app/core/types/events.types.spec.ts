@@ -6,6 +6,7 @@ import {
   buildPastEventsQueryString,
   normalizeEvent,
   normalizeEventDetail,
+  normalizeEventPreferences,
   normalizeEventSeriesDetail,
   normalizeEventSeriesList,
   normalizeEventSettings,
@@ -358,5 +359,25 @@ describe('events.types', () => {
     expect(normalizeEventDetail(WIRE_EVENT).gated).toBe(false);
     expect(normalizeUpcomingEvents({ items: [], adult_hidden: true }).adult_hidden).toBe(true);
     expect(normalizeUpcomingEvents({ items: [] }).adult_hidden).toBe(false);
+  });
+  // EV7.
+  it('reads whether a series page is gated, from the reply or from the series', () => {
+    const reply = (adult: boolean, gated?: boolean) =>
+      normalizeEventSeriesDetail({ series: { id: 1, adult }, gated }).gated;
+    expect(reply(true, false)).toBe(false);
+    expect(reply(true, true)).toBe(true);
+    expect(reply(false, true)).toBe(true);
+    expect(reply(true)).toBe(true);
+    expect(reply(false)).toBe(false);
+  });
+
+  it('reads what the server says about hidden, listed and chosen 18+ events', () => {
+    expect(normalizePastEvents({ items: [], adult_hidden: true }).adult_hidden).toBe(true);
+    expect(normalizeEventSettings({ adult_events_listed: true }).adult_events_listed).toBe(true);
+    expect(normalizeEventPreferences({ show_adult_events: true, available: true })).toEqual({
+      show_adult_events: true,
+      available: true,
+    });
+    expect(normalizeEventPreferences({})).toEqual({ show_adult_events: false, available: false });
   });
 });

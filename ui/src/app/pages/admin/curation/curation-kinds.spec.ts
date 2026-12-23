@@ -442,6 +442,7 @@ describe('slugs', () => {
       );
     expect(field('series', 'adult')).toMatchObject({
       label: 'This is an 18+ series',
+      hint: expect.stringMatching(/^Every event in it is 18\+ too\. Nudity, sex, kink/),
       type: 'bool',
       initial: 'false',
     });

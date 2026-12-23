@@ -489,6 +489,7 @@ describe('manage-events-form', () => {
   it('reads and writes the 18+ mark, sending it only when it changed', () => {
     const times = { startsAtUs: 1, endsAtUs: null };
     expect(eventFormFromRow({ adult: 't' }).adult).toBe(true);
+    expect(eventFormFromRow({ adult: 'true' }).adult).toBe(true);
     expect(eventFormFromRow({}).adult).toBe(false);
     const row = eventRowValue({ ...EMPTY_EVENT_FORM, adult: true }, times);
     expect(row['adult']).toBe('true');

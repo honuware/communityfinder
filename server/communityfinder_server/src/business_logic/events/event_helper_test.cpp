@@ -1666,6 +1666,11 @@ TEST(EventHelperTest, APastPageCountsOnlyWhatItShows) {
         EXPECT_EQ(IdsOf(second.events), std::vector<int64_t>{ plain[2] });
         EXPECT_FALSE(second.hasMore);
 
+        // Nothing hidden matches a filter none of them fit.
+        query = {};
+        query.categorySlug = "drag";
+        EXPECT_FALSE(on.GetPastPublic(transaction, query).adultHidden);
+
         query = {};
         PastEvents included = on.GetPastPublic(transaction, query, AdultVisibility::kInclude);
         EXPECT_EQ(IdsOf(included.events), all);

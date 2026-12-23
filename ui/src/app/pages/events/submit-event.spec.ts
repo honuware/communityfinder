@@ -1,10 +1,11 @@
+import { EventSettingsService } from '../../core/services/event-settings.service';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
@@ -831,6 +832,14 @@ describe('SubmitEventPage', () => {
   it("doesn't say so while the site lists them", async () => {
     configure();
     TestBed.inject(AdultEventsMockStore).listed = true;
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/events/submit', SubmitEventPage);
+    const element = harness.routeNativeElement as HTMLElement;
+    expect(text(element.querySelector('[data-field="adult"]'))).not.toContain('it may wait');
+  });
+  it("doesn't say one may wait before the site settings have arrived", async () => {
+    configure();
+    TestBed.overrideProvider(EventSettingsService, { useValue: { settings$: NEVER } });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/events/submit', SubmitEventPage);
     const element = harness.routeNativeElement as HTMLElement;

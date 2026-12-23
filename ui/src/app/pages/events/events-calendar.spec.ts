@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { PastEventSettingsMockStore } from '../../core/mock/past-event-settings-mock-store';
@@ -220,6 +220,14 @@ describe('EventsCalendarPage', () => {
     await harness.navigateByUrl('/events/calendar?month=2026-09');
     await harness.navigateByUrl('/events/calendar');
     expect(element.querySelector('.calendar__event .adult-badge')?.textContent).toBe('18+');
+    expect(element.textContent).not.toContain('18+ events are hidden.');
+
+    // A month that fails to load says nothing about the last one's.
+    fetch.mockReturnValue(of({ items: [], from_us: 0, to_us: 0, adult_hidden: true }));
+    await harness.navigateByUrl('/events/calendar?month=2026-10');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    fetch.mockReturnValue(throwError(() => new Error('offline')));
+    await harness.navigateByUrl('/events/calendar?month=2026-11');
     expect(element.textContent).not.toContain('18+ events are hidden.');
   });
 });

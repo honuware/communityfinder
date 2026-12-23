@@ -123,4 +123,18 @@ describe('/guide/venues/by-id/:venueId', () => {
     expect(items[1].querySelector('.adult-badge')).toBeNull();
     expect(element.querySelector('.guide-upcoming')?.textContent).not.toContain('are hidden');
   });
+  it('says so under the events it does show, too', async () => {
+    vi.spyOn(GuideMockAccess.prototype, 'getVenueEvents').mockReturnValue(
+      of({
+        items: [normalizeGuideEvent({ id: 1, title: 'Quiz', starts_at_us: 1_786_600_000_000_000 })],
+        adult_hidden: true,
+      }),
+    );
+    configureGuide([{ provide: AuthService, useValue: { authData$: of({ isAuth: false }) } }]);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/guide/venues/the-lantern-room');
+    const strip = (harness.routeNativeElement as HTMLElement).querySelector('.guide-upcoming')!;
+    expect(strip.querySelectorAll('.guide-upcoming__item').length).toBe(1);
+    expect(strip.textContent).toContain('18+ events are hidden.');
+  });
 });

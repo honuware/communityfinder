@@ -87,5 +87,13 @@ describe('App', () => {
     expect(await signOutAt('/')).toBe(1);
     expect(await signOutAt('/events/submit')).toBe(0);
     expect(await signOutAt('/account')).toBe(0);
+
+    // Signing in leaves the page as it is.
+    await router.navigateByUrl('/events');
+    fixture.detectChanges();
+    built = 0;
+    authData$.next({ isAuth: true });
+    fixture.detectChanges();
+    expect(built).toBe(0);
   });
 });

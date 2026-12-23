@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ToastService } from '@honuware/ui/foundation';
-import { EVENTS_ADMIN_ACCESS } from '../../core/events-admin-access/events-admin-access';
+import {
+  AdultEventSettings,
+  EVENTS_ADMIN_ACCESS,
+} from '../../core/events-admin-access/events-admin-access';
 import { provideEventsAdminAccess } from '../../core/events-admin-access/events-admin-access.providers';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { AdultEventSettingsCard } from './adult-event-settings-card';
@@ -81,5 +84,25 @@ describe('AdultEventSettingsCard', () => {
     expect(element.textContent).toContain("The setting couldn't be loaded. Please try again.");
     expect(element.querySelector('form')).toBeNull();
     expect(element.querySelector('mat-progress-spinner')).toBeNull();
+  });
+  it('waits while saving, clears the last error, and says when they stop being listed', () => {
+    const card = render();
+    const real = card.access.saveAdultEventSettings.bind(card.access);
+    const save = vi
+      .spyOn(card.access, 'saveAdultEventSettings')
+      .mockReturnValue(throwError(() => new Error('offline')));
+    card.tick();
+    card.press();
+    const reply = new Subject<AdultEventSettings>();
+    save.mockReturnValue(reply);
+    card.press();
+    expect(card.save().disabled).toBe(true);
+    expect(card.element.querySelector('.adult-event-settings__error')).toBeNull();
+    reply.next({ adult_events_listed: true });
+    reply.complete();
+    save.mockImplementation(real);
+    card.tick();
+    card.press();
+    expect(card.success).toHaveBeenLastCalledWith("Saved. 18+ events aren't public now.");
   });
 });

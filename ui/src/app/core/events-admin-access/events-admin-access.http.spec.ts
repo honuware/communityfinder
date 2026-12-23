@@ -209,4 +209,18 @@ describe('EventsAdminHttpAccess', () => {
     put.flush({ adult_events_listed: true });
     expect((await saved).adult_events_listed).toBe(true);
   });
+  it('passes on why the 18+ setting was not read or saved', async () => {
+    const { access, http } = setUp();
+    for (const call of [
+      () => access.getAdultEventSettings(),
+      () => access.saveAdultEventSettings({ adult_events_listed: true }),
+    ]) {
+      const result = firstValueFrom(call());
+      http
+        .expectOne('/api/admin/adult_event_settings')
+        .flush({ detail: 'Not allowed here.' }, { status: 403, statusText: 'Forbidden' });
+      await expect(result).rejects.toMatchObject({ status: 403, detail: 'Not allowed here.' });
+      await expect(result).rejects.not.toHaveProperty('error');
+    }
+  });
 });

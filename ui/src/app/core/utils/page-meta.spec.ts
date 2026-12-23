@@ -189,6 +189,11 @@ describe('PageMeta', () => {
 
     pageMeta.setEventPage(event());
     expect(robots()).toBeUndefined();
+
     expect(head(document).description).toContain('Dress code');
+
+    pageMeta.setAdultPage('event');
+    pageMeta.reset();
+    expect(robots()).toBeUndefined();
   });
 });

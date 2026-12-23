@@ -77,6 +77,18 @@ describe('EventSubmissionsMockAccess', () => {
         const sent = mine.find((submission) => submission.id === submission_id)!;
         expect(sent.dates.map((date) => date.adult)).toEqual([adult]);
       }
+      // A curator's editor writes the word, not Postgres' letter.
+      const last = (await rows(crud, 'events', [])).at(-1)!;
+      await firstValueFrom(
+        crud.updateItem({
+          table_name: 'events',
+          column_name: 'id',
+          column_value: last['id'],
+          value: { adult: 'true' },
+        }),
+      );
+      const [newest] = await firstValueFrom(access.getMine());
+      expect(newest.dates.map((date) => date.adult)).toEqual([true]);
     });
 
     it('writes the submission and its pending dates into the store the queue reads', async () => {

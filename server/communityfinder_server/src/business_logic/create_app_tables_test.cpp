@@ -1010,9 +1010,20 @@ TEST(CreateAppTablesTest, LabelsTheAdultFlags) {
         EXPECT_EQ(label(DbSchema::kSeriesTable, DbSchema::kSeriesAdult), "18+");
         EXPECT_EQ(label(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult),
                   "18+ by default");
-        EXPECT_EQ(ColumnDataInfo(transaction, "html_input_type", DbSchema::kEventsTable,
-                                 DbSchema::kEventsAdult),
-                  "bool");
+        // The admin grids draw each as a checkbox, and say what it means.
+        const std::string what =
+            "Nudity, sex, kink, or an adult venue's own event. A 21+ bar night or a "
+            "drag show isn't 18+ by itself.";
+        auto expectCheckbox = [&](std::string_view table, std::string_view column,
+                                  const std::string& hint) {
+            EXPECT_EQ(ColumnDataInfo(transaction, "html_input_type", table, column), "bool")
+                << table;
+            EXPECT_EQ(ColumnDataInfo(transaction, "hint", table, column), hint) << table;
+        };
+        expectCheckbox(DbSchema::kEventsTable, DbSchema::kEventsAdult, what);
+        expectCheckbox(DbSchema::kSeriesTable, DbSchema::kSeriesAdult, what);
+        expectCheckbox(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult,
+                       "New events from here start as 18+.");
     });
 }
 

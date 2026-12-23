@@ -262,6 +262,16 @@ TEST(FeedbackQueueHelperTest, TheEmailDoesNotNameAHiddenAdultEvent) {
         ASSERT_EQ(mail->GetMessages().size(), 1u);
         EXPECT_EQ(mail->GetMessages()[0].GetSubject(), "About your note on a listing");
         EXPECT_EQ(mail->GetMessages()[0].GetBodyHtml().find("Board Game Night"), std::string::npos);
+
+        // The listing's approved owner is told which one it was.
+        const int64_t ownerId = FeedbackTest::AddConfirmedPerson(transaction, db, "owner@example.com");
+        FeedbackTest::AddClaim(transaction, db, ownerId, { ListingTargetType::kSeries, listings.seriesId });
+        const int64_t owners = AddReport(transaction, db, "out_of_date", kListingReportsEventId, listings.eventId,
+            { { std::string(DbSchema::kListingReportsPersonId), StringFromInt(ownerId) },
+              { std::string(DbSchema::kListingReportsFromMember), "true" } });
+        ASSERT_TRUE(queue.Resolve(transaction, *secrets, mail, owners, resolve, curator, 5).emailed);
+        ASSERT_EQ(mail->GetMessages().size(), 2u);
+        EXPECT_NE(mail->GetMessages()[1].GetBodyHtml().find("Board Game Night"), std::string::npos);
     });
 }
 

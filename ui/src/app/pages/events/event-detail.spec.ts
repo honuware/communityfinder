@@ -1,7 +1,7 @@
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { firstValueFrom, of } from 'rxjs';
@@ -358,6 +358,16 @@ describe('EventDetailPage', () => {
       expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
       expect(document.title).toContain('Leather Night');
       expect(element.querySelector('.adult-badge')).toBeNull();
+    });
+
+    it('names the event gate, and goes back to the events', async () => {
+      configure();
+      list();
+      const { element } = await open('/events/122');
+      expect(element.querySelector('.adult-gate__title')?.textContent).toBe('18+ event');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      element.querySelector<HTMLButtonElement>('.adult-gate__decline')!.click();
+      expect(navigate).toHaveBeenCalledWith('/events');
     });
 
     it("isn't found while the site lists none", async () => {

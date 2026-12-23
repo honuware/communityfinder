@@ -441,6 +441,17 @@ describe('CommunityMockAccess (photo-removal requests)', () => {
       expect(await past()).toEqual({ shown: true, hidden: false });
     });
 
+    it('can be turned off while the site lists none', async () => {
+      const store = new AdultEventsMockStore();
+      store.optedIn = true;
+      const mock = new CommunityMockAccess(undefined, store);
+      expect(await firstValueFrom(mock.saveShowAdultEvents(false))).toEqual({
+        show_adult_events: false,
+        available: false,
+      });
+      expect(store.optedIn).toBe(false);
+    });
+
     it("aren't public at all while the site lists none", async () => {
       const mock = new CommunityMockAccess();
       const upcoming = await firstValueFrom(mock.getUpcomingEvents());

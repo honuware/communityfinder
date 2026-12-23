@@ -174,9 +174,17 @@ TEST(GetEventSeriesTest, AnAdultSeriesLeavesTheIndexAndItsPageIsGated) {
 
         const int64_t date = AddEvent(transaction, db, world, {
             .externalKey = "date", .startsAtUs = nowUs + Events::kUsPerDay, .seriesSlug = "t4t" });
+        auto get = [&](const std::string& url) { return Request(helper, crow::HTTPMethod::Get, url); };
+
+        // One 18+ date in a series that isn't: its page leaves it out and says so.
+        MarkAdult(transaction, db, date);
+        ListAdultEvents(transaction, helper, true);
+        const Json::Value plainSeries = Json::Value::FromText(get("/api/event_series/t4t").body);
+        EXPECT_TRUE(plainSeries["upcoming"].GetArray().empty());
+        EXPECT_TRUE(plainSeries["adult_hidden"].Get<bool>());
+
         TableHelpers::Series(db).UpdateSeries(transaction, world.t4t, {
             { std::string(DbSchema::kSeriesAdult), "true" } });
-        auto get = [&](const std::string& url) { return Request(helper, crow::HTTPMethod::Get, url); };
         for (bool listed : { false, true }) {
             ListAdultEvents(transaction, helper, listed);
             crow::response index = get("/api/event_series");
@@ -196,7 +204,10 @@ TEST(GetEventSeriesTest, AnAdultSeriesLeavesTheIndexAndItsPageIsGated) {
         EXPECT_EQ(IdsOf(body["upcoming"].GetArray()), std::vector<int64_t>{ date });
 
         ListAdultEvents(transaction, helper, false);
-        EXPECT_EQ(get("/api/event_series/t4t").code, 404);
+        crow::response gone = get("/api/event_series/t4t");
+        EXPECT_EQ(gone.code, 404);
+        // The same address can answer a curator, or a later visit.
+        EXPECT_EQ(gone.get_header_value("Cache-Control"), "private, no-cache");
         SignIn(transaction, testDb, helper, "curator@example.com", true);
         crow::response preview = get("/api/event_series/t4t");
         ASSERT_EQ(preview.code, 200) << preview.body;

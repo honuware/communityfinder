@@ -247,7 +247,7 @@ describe('EventsAdminMockAccess', () => {
           table_name: 'series',
           column_name: 'id',
           column_value: '11',
-          value: { adult: 't' },
+          value: { adult: 'true' },
         }),
       );
       expect((await marks('Bear Happy Hour')).every(Boolean)).toBe(true);

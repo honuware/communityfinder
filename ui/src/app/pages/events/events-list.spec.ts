@@ -1,12 +1,12 @@
 import { AuthService } from '@honuware/ui/auth';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
-import { normalizeEvent } from '../../core/types/events.types';
+import { normalizeEvent, PastEvents } from '../../core/types/events.types';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
@@ -292,5 +292,21 @@ describe('EventsListPage', () => {
     const shown = await open('/events');
     expect(shown.element.querySelector('.event-row .adult-badge')?.textContent).toBe('18+');
     expect(shown.element.textContent).not.toContain('18+ events are hidden.');
+  });
+  it('says nothing about hidden events while a list loads, or after it fails', async () => {
+    configure();
+    // The past list is read again for each filter; the upcoming one only once.
+    const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents');
+    fetch.mockReturnValue(of({ items: [], has_more: false, since_us: 0, adult_hidden: true }));
+    const { harness, element } = await open('/events?view=past');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    const reply = new Subject<PastEvents>();
+    fetch.mockReturnValue(reply);
+    await harness.navigateByUrl('/events?view=past&category=bar');
+    harness.detectChanges();
+    expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('are hidden');
+    reply.error(new Error('offline'));
+    harness.detectChanges();
+    expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('are hidden');
   });
 });

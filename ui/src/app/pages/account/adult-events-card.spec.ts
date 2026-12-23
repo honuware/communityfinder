@@ -2,11 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
+import { EventPreferences } from '../../core/types/events.types';
 import { AdultEventsCard } from './adult-events-card';
 
 function render(listed: boolean, optedIn: boolean) {
@@ -26,6 +27,7 @@ function render(listed: boolean, optedIn: boolean) {
     store,
     box,
     access: TestBed.inject(COMMUNITY_ACCESS),
+    detect: () => fixture.detectChanges(),
     tick: () => {
       box()!.click();
       fixture.detectChanges();
@@ -114,5 +116,27 @@ describe('AdultEventsCard', () => {
       }
       expect(scrolled.map((element) => element.id)).toEqual(fragment ? ['adult-events'] : []);
     }
+  });
+  it('waits while a choice is saving, and clears what the last one said', () => {
+    const card = render(true, false);
+    const save = vi
+      .spyOn(card.access, 'saveShowAdultEvents')
+      .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    card.tick();
+    // A refusal that doesn't say why.
+    expect(card.status()).toBe("That didn't save. Please try again.");
+    const reply = new Subject<EventPreferences>();
+    save.mockReturnValue(reply);
+    card.tick();
+    expect(card.box()!.disabled).toBe(true);
+    expect(card.status()).toBe('');
+    reply.next({ show_adult_events: true, available: true });
+    reply.complete();
+    card.detect();
+    expect(card.box()!.disabled).toBe(false);
+    expect(card.status()).toBe('Saved');
+    save.mockReturnValue(new Subject<EventPreferences>());
+    card.tick();
+    expect(card.status()).toBe('');
   });
 });

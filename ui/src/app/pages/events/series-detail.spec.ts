@@ -1,7 +1,7 @@
 import { AuthService } from '@honuware/ui/auth';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { firstValueFrom, of } from 'rxjs';
@@ -178,5 +178,38 @@ describe('SeriesDetailPage', () => {
     element.querySelector<HTMLButtonElement>('.adult-gate__accept')!.click();
     TestBed.tick();
     expect(text(element.querySelector('.series-detail__title'))).toBe('Bear Happy Hour 18+');
+  });
+  // EV7: what the series page hands the 18+ gate.
+  async function adultSeries(isAuth: boolean, gated: boolean) {
+    configure();
+    sessionStorage.clear();
+    TestBed.overrideProvider(AuthService, { useValue: { authData$: of({ isAuth }) } });
+    const access = TestBed.inject(COMMUNITY_ACCESS);
+    const detail = await firstValueFrom(access.getEventSeries('bear-happy-hour'));
+    vi.spyOn(access, 'getEventSeries').mockReturnValue(
+      of({ ...detail, series: { ...detail.series, adult: true }, gated }),
+    );
+    return open('/events/series/bear-happy-hour', true);
+  }
+
+  it('names the series gate, offers a member My Account, and goes back to the events', async () => {
+    const element = await adultSeries(true, true);
+    expect(text(element.querySelector('.adult-gate__title'))).toBe('18+ series');
+    expect(text(element.querySelector('.adult-gate-hint'))).toBe(
+      'Turn on 18+ events in My Account to skip this.',
+    );
+    expect(element.querySelector('.adult-gate-hint a')?.getAttribute('href')).toBe(
+      '/account#adult-events',
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    element.querySelector<HTMLButtonElement>('.adult-gate__decline')!.click();
+    expect(navigate).toHaveBeenCalledWith('/events');
+  });
+
+  it('asks nothing when the server says so, and still says only 18+ in the head', async () => {
+    const element = await adultSeries(true, false);
+    expect(element.querySelector('.adult-gate')).toBeNull();
+    expect(text(element.querySelector('.series-detail__title'))).toBe('Bear Happy Hour 18+');
+    expect(document.title).toContain('18+ series | ');
   });
 });

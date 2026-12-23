@@ -491,7 +491,7 @@ describe('MySubmissionsPage', () => {
 
   // EV7.
   it('marks an 18+ submission', async () => {
-    const adult = submission(9, [date(91, 'waiting', 0, { adult: true })]);
+    const adult = submission(9, [date(90, 'waiting'), date(91, 'waiting', 0, { adult: true })]);
     const { element } = await render([adult, submission(8, [date(81, 'waiting')])]);
     expect(element.querySelector('[data-id="9"] .adult-badge')?.textContent).toBe('18+');
     expect(element.querySelector('[data-id="8"] .adult-badge')).toBeNull();

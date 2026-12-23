@@ -126,4 +126,9 @@ describe('AdultGate', () => {
     element.querySelector<HTMLButtonElement>('.adult-gate__decline')!.click();
     expect(navigate).toHaveBeenCalledWith('/events');
   });
+  it("offers no account setting on the guide's own gate", () => {
+    const { element } = render();
+    expect(element.querySelector('.adult-gate')).not.toBeNull();
+    expect(element.querySelector('app-adult-gate-hint')).toBeNull();
+  });
 });

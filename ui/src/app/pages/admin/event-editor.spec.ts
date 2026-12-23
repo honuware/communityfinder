@@ -544,6 +544,9 @@ describe('EventEditor', () => {
     expect(element.querySelector('[data-field="adult"]')?.textContent).toContain(
       'This is an 18+ event',
     );
+    expect(element.querySelector('[data-field="adult"]')?.textContent).toContain(
+      "A 21+ bar night or a drag show isn't 18+ by itself.",
+    );
     expect(editor.form.controls.adult.value).toBe(false);
     editor.form.controls.adult.setValue(true);
     editor.save();
