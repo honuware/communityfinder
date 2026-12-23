@@ -25,6 +25,7 @@ target_sources(communityfinder_test_cases PUBLIC
     app_seed_test_support.cpp
     app_secret_values_test.cpp
     create_app_tables_test.cpp
+    destructive_env_test_support.h
     populate_sample_data_test.cpp
     record_references_test.cpp
 )

@@ -1,7 +1,7 @@
-# The database_helper executable: --recreate_database / --migrate.
+# The database_helper executable: --recreate_database / --install_schema / --migrate.
 #
 # create_database (the framework+app schema DDL + seed composition) compiles
-# directly into the exe rather than a separate library — it is used only here.
+# directly into the exe rather than a separate library.
 # (knottyyoga split it into a knotty_yoga_database_helper lib because two spellings
 # — knotty_yoga_* vs knottyyoga_* — gave it distinct lib/exe names; CommunityFinder
 # has one spelling, so folding create_database into the exe avoids a name clash and
@@ -10,6 +10,23 @@ add_executable(communityfinder_database_helper
     "main.cpp"
     "create_database.h"
     "create_database.cpp"
+    "helper_flags.h"
+    "helper_flags.cpp"
+    "install_schema.h"
+    "install_schema.cpp"
+)
+
+# Everything but main also builds into the app test bag, so its tests run
+# --install_schema against the test database and check which flags go together.
+target_sources(communityfinder_test_cases PUBLIC
+    create_database.h
+    create_database.cpp
+    helper_flags.h
+    helper_flags.cpp
+    helper_flags_test.cpp
+    install_schema.h
+    install_schema.cpp
+    install_schema_test.cpp
 )
 
 # communityfinder_core PUBLIC-links every honuware component the seed needs

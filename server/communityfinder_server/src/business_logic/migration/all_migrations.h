@@ -19,9 +19,10 @@ namespace Migration {
 // evolved independently and applied to every tenant DB in a loop without
 // colliding.
 //
-// The fresh-install schema is established by the `--recreate_database` path of
-// the database helper. Migrations evolve a database that already exists:
-// `--migrate` applies whichever of them it hasn't recorded yet.
+// The fresh-install schema is established by the database helper's
+// `--recreate_database` or `--install_schema`. Migrations evolve a database
+// that already exists: `--migrate` applies whichever of them it hasn't
+// recorded yet, so each must be safe to run straight after either.
 //
 // When you add a migration, add it to the correct stream (framework_migrations
 // or app_migrations), NOT here:

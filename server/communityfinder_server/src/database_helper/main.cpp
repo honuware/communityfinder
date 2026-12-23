@@ -12,8 +12,9 @@
 #include "business_logic/migration/migrate_command.h"
 #include "business_logic/populate_sample_data.h"
 #include "create_database.h"
-#include "db_schema/role_assignments.h"
-#include "db_schema/roles.h"
+#include "database_helper/helper_flags.h"
+#include "database_helper/install_schema.h"
+#include "db_schema/make_database_info.h"
 #include "sql_util/database_access/database_helper.h"
 #include "sql_util/database_access/production_transaction_provider.h"
 #include "sql_util/database_access/transaction_provider.h"
@@ -25,9 +26,20 @@ ABSL_FLAG(bool, recreate_database, false,
     "Drop and recreate the entire database from scratch (destructive). "
     "Requires HONUWARE_ALLOW_DESTRUCTIVE=1 in the environment.");
 
+ABSL_FLAG(bool, install_schema, false,
+    "Install the full schema and seed into the existing, empty database this "
+    "process connects to (HONUWARE_DB_NAME). Never drops or creates a database. "
+    "Refuses a database that has any table, unless --force.");
+
+ABSL_FLAG(bool, force, false,
+    "With --install_schema: install over a database that has tables, dropping "
+    "each one the schema defines. Destructive: requires "
+    "HONUWARE_ALLOW_DESTRUCTIVE=1.");
+
 ABSL_FLAG(bool, migrate, false,
     "Apply pending schema migrations to the existing database. Non-destructive. "
-    "Suitable for production deploys.");
+    "Suitable for production deploys. For a database that already has the "
+    "schema: an empty one needs --install_schema first.");
 
 ABSL_FLAG(bool, populate_sample_data, false,
     "Add made-up sample data for trying the site out: a small guide and four "
@@ -59,6 +71,28 @@ int RunRecreate() {
     return 0;
 }
 
+int RunInstallSchema(bool force) {
+    LogInfo() << "[database_helper] event=install_schema_starting\n";
+    int exitCode = 1;
+    try {
+        DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
+        databaseHelper.RunInTransaction("InstallSchema", [&](Transaction& transaction) {
+            exitCode = InstallSchema(
+                transaction, databaseHelper, DbSchema::MakeDatabaseInfo(App::kDatabaseName), force,
+                std::cerr);
+            });
+    } catch (const pqxx::sql_error& e) {
+        std::cerr << "install_schema SQL error: " << e.what()
+                  << "\n  QUERY: " << e.query() << "\n";
+        return 1;
+    } catch (const std::exception& e) {
+        std::cerr << "install_schema failed: " << e.what() << "\n";
+        return 1;
+    }
+    LogInfo() << "[database_helper] event=install_schema_done exit_code=" << exitCode << "\n";
+    return exitCode;
+}
+
 int RunMigrate() {
     LogInfo() << "[database_helper] event=migrate_starting\n";
     DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
@@ -69,20 +103,6 @@ int RunMigrate() {
         Migration::BuildAllMigrations());
     LogInfo() << "[database_helper] event=migrate_done exit_code=" << rc << "\n";
     return rc;
-}
-
-// Who the sample events say approved them: the first administrator (Mason, on
-// a freshly recreated database), or 0 when there's none. A plain id, as
-// EventHelper::ReviewEvent stores it.
-int64_t FirstAdministratorPersonId(Transaction& transaction) {
-    std::string personId = transaction.RunSqlStatementReturningOneValue(
-        std::string("SELECT COALESCE(MIN(ra.") + std::string(DbSchema::kRoleAssignmentsPersonId)
-            + "), 0) FROM " + std::string(DbSchema::kRoleAssignmentsTable) + " ra JOIN "
-            + std::string(DbSchema::kRolesTable) + " r ON r." + std::string(DbSchema::kRolesId)
-            + " = ra." + std::string(DbSchema::kRoleAssignmentsRoleId) + " WHERE r."
-            + std::string(DbSchema::kRolesName) + " = $1",
-        std::string(DbSchema::kRoleNameAdmin));
-    return std::stoll(personId);
 }
 
 int RunPopulateSampleData() {
@@ -109,23 +129,7 @@ int RunPopulateSampleData() {
         return 1;
     }
 
-    std::cout << "Sample data: " << report.listingsCreated << " listings created, "
-              << report.listingsAlreadyThere << " already there.\n"
-              << "Sample events: " << report.eventsCreated << " created, "
-              << report.eventsUpdated << " moved or updated, " << report.eventsUnchanged
-              << " unchanged; " << report.eventsApproved << " approved.\n"
-              << "Sample media: " << report.photosAdded << " photos, " << report.galleryPhotosAdded
-              << " gallery photos and " << report.videosAdded << " videos added; "
-              << report.mediaAlreadyThere << " already there.\n";
-    if (report.gallerySkippedNoReviewer) {
-        std::cout << "No administrator to record the gallery's consent against, so the sample "
-                     "gallery was left out. Run again once an administrator exists.\n";
-    }
-    if (!report.missingVocabulary.empty()) {
-        std::cout << "Not in this database, so left off:";
-        for (const std::string& item : report.missingVocabulary) std::cout << " " << item << ";";
-        std::cout << "\n";
-    }
+    PrintSampleDataReport(report, std::cout);
     LogInfo() << "[database_helper] event=populate_sample_data_done\n";
     return 0;
 }
@@ -137,20 +141,14 @@ int main(int argc, char** argv)
     InitializeLogging();
     absl::ParseCommandLine(argc, argv);
 
-    bool recreate = absl::GetFlag(FLAGS_recreate_database);
-    bool migrate = absl::GetFlag(FLAGS_migrate);
-    bool populateSampleData = absl::GetFlag(FLAGS_populate_sample_data);
-
-    if ((recreate && migrate) || (!recreate && !migrate && !populateSampleData)) {
-        std::cerr <<
-            "Specify one of --recreate_database or --migrate, and/or --populate_sample_data.\n"
-            "  --recreate_database     Drop + recreate the primary database from scratch.\n"
-            "                          Requires HONUWARE_ALLOW_DESTRUCTIVE=1.\n"
-            "  --migrate               Apply pending schema migrations (non-destructive).\n"
-            "  --populate_sample_data  Add made-up sample data: a small guide and four weeks\n"
-            "                          of events from today. Safe to re-run. After the other\n"
-            "                          when combined. Requires HONUWARE_ALLOW_DESTRUCTIVE=1.\n"
-            "  (--create_tenant is wired in Phase 14 — multi-community control plane.)\n";
+    HelperFlags flags;
+    flags.recreateDatabase = absl::GetFlag(FLAGS_recreate_database);
+    flags.installSchema = absl::GetFlag(FLAGS_install_schema);
+    flags.migrate = absl::GetFlag(FLAGS_migrate);
+    flags.populateSampleData = absl::GetFlag(FLAGS_populate_sample_data);
+    flags.force = absl::GetFlag(FLAGS_force);
+    if (const std::string error = HelperFlagsError(flags); !error.empty()) {
+        std::cerr << error;
         return 1;
     }
     // HONUWARE_TEST_CLOCK (6b.2): a walkthrough's scratch database is seeded
@@ -164,12 +162,14 @@ int main(int argc, char** argv)
     }
 
     int rc = 0;
-    if (recreate) {
+    if (flags.recreateDatabase) {
         rc = RunRecreate();
-    } else if (migrate) {
+    } else if (flags.installSchema) {
+        rc = RunInstallSchema(flags.force);
+    } else if (flags.migrate) {
         rc = RunMigrate();
     }
-    if (rc == 0 && populateSampleData) {
+    if (rc == 0 && flags.populateSampleData) {
         rc = RunPopulateSampleData();
     }
     return rc;

@@ -242,15 +242,20 @@ When adding an app table, please be sure to modify all three:
 	create_app_tables.cpp  - PopulateAppTables (admin metadata + seed)
 */
 void CreateSchemaAndPopulate(
+	Transaction& transaction, DatabaseHelper databaseHelper, DbSchema::DatabaseInfo databaseInfo) {
+	// Extensions must load before any table that references one of their
+	// types (e.g. people.email is CITEXT).
+	Extensions::CreateExtensions(transaction);
+	StoredProcedures::CreateStoredProceduresBeforeTables(transaction);
+	CreateTables(transaction, databaseInfo);
+	StoredProcedures::CreateStoredProceduresAfterTables(transaction);
+	PopulateTables(transaction, databaseHelper, databaseInfo);
+}
+
+void CreateSchemaAndPopulate(
 	DatabaseHelper databaseHelper, DbSchema::DatabaseInfo databaseInfo) {
 	databaseHelper.RunInTransaction("CreateSchemaAndPopulate", [&](Transaction& transaction) {
-		// Extensions must load before any table that references one of their
-		// types (e.g. people.email is CITEXT).
-		Extensions::CreateExtensions(transaction);
-		StoredProcedures::CreateStoredProceduresBeforeTables(transaction);
-		CreateTables(transaction, databaseInfo);
-		StoredProcedures::CreateStoredProceduresAfterTables(transaction);
-		PopulateTables(transaction, databaseHelper, databaseInfo);
+		CreateSchemaAndPopulate(transaction, databaseHelper, databaseInfo);
 		});
 }
 

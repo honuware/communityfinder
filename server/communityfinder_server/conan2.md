@@ -36,7 +36,7 @@ which lives in **`CMakeSettings.json`**.
    output window; it ends with "Configuring done / Generating done".
 4. Pick a target in the toolbar and build/debug like any VS project:
    - `communityfinder_tests.exe` — the unit + component test suite.
-   - `communityfinder_database_helper.exe` — `--recreate_database` / `--migrate`.
+   - `communityfinder_database_helper.exe` — `--recreate_database` / `--install_schema` / `--migrate`.
    - `communityfinder_server.exe` — the web server (port 18081).
    - `communityfinder_test_helper.exe` — the dev REPL/dashboard.
 

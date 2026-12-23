@@ -25,6 +25,8 @@
 #include "db_schema/neighborhoods.h"
 #include "db_schema/organizations.h"
 #include "db_schema/places.h"
+#include "db_schema/role_assignments.h"
+#include "db_schema/roles.h"
 #include "db_schema/scene_tags.h"
 #include "db_schema/series.h"
 #include "db_schema/service_listings.h"
@@ -1485,4 +1487,35 @@ SampleDataReport PopulateSampleData(
     writer.AddEvents(writer.SampleEvents(), reviewerPersonId);
     writer.AddMedia(reviewerPersonId);
     return report;
+}
+
+int64_t FirstAdministratorPersonId(Transaction& transaction) {
+    const std::string personId = transaction.RunSqlStatementReturningOneValue(
+        std::string("SELECT COALESCE(MIN(ra.") + std::string(DbSchema::kRoleAssignmentsPersonId)
+            + "), 0) FROM " + std::string(DbSchema::kRoleAssignmentsTable) + " ra JOIN "
+            + std::string(DbSchema::kRolesTable) + " r ON r." + std::string(DbSchema::kRolesId)
+            + " = ra." + std::string(DbSchema::kRoleAssignmentsRoleId) + " WHERE r."
+            + std::string(DbSchema::kRolesName) + " = $1",
+        std::string(DbSchema::kRoleNameAdmin));
+    return std::stoll(personId);
+}
+
+void PrintSampleDataReport(const SampleDataReport& report, std::ostream& output) {
+    output << "Sample data: " << report.listingsCreated << " listings created, "
+           << report.listingsAlreadyThere << " already there.\n"
+           << "Sample events: " << report.eventsCreated << " created, "
+           << report.eventsUpdated << " moved or updated, " << report.eventsUnchanged
+           << " unchanged; " << report.eventsApproved << " approved.\n"
+           << "Sample media: " << report.photosAdded << " photos, " << report.galleryPhotosAdded
+           << " gallery photos and " << report.videosAdded << " videos added; "
+           << report.mediaAlreadyThere << " already there.\n";
+    if (report.gallerySkippedNoReviewer) {
+        output << "No administrator to record the gallery's consent against, so the sample "
+                  "gallery was left out. Run again once an administrator exists.\n";
+    }
+    if (!report.missingVocabulary.empty()) {
+        output << "Not in this database, so left off:";
+        for (const std::string& item : report.missingVocabulary) output << " " << item << ";";
+        output << "\n";
+    }
 }
