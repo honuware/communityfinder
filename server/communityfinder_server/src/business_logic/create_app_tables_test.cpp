@@ -29,6 +29,7 @@
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
 #include "db_schema/feedback_email_paces.h"
+#include "db_schema/fixed_lists.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/listing_claims.h"
 #include "db_schema/listing_reports.h"
@@ -568,6 +569,79 @@ TEST(CreateAppTablesTest, CheckboxesStartAsTheirColumnDefaults) {
         }
         // EV1's four Enabled boxes, a guide page's Draft, a listing's Health Care.
         EXPECT_EQ(checkedByDefault, 6u);
+    });
+}
+
+// The values Manage Data's dropdown for `table`.`column` offers, in order; empty
+// when the column has no dropdown.
+std::vector<std::string> DropdownValues(
+    Transaction& transaction, const std::string& table, const std::string& column) {
+    std::vector<std::string> values;
+    for (const auto& row : transaction.RunSqlStatementReturningStringTable(
+             "SELECT v.name FROM admin_column_data_info i "
+             "JOIN admin_column_enums c ON c.admin_column_data_info_id = i.column_data_info_id "
+             "JOIN admin_enums e ON e.id = c.admin_enum_id "
+             "JOIN admin_enum_values v ON v.admin_enum_id = e.id "
+             "WHERE i.table_name = $1 AND i.column_name = $2 AND e.name = $1 || '.' || $2 "
+             "ORDER BY v.value",
+             table, column)) {
+        values.push_back(row.at(0));
+    }
+    return values;
+}
+
+// GD4: every not-null column that takes a fixed list is a dropdown of exactly the
+// values its check allows. Generic, so a table added later is covered.
+TEST(CreateAppTablesTest, EveryFixedListHasItsDropdown) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("FixedListDropdowns", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+
+        std::size_t dropdowns = 0;
+        for (const DbSchema::FixedList& list :
+             DbSchema::FixedLists(testDb.GetDatabaseInfo(), AppTableCreationOrder())) {
+            const std::vector<std::string> offered =
+                DropdownValues(transaction, list.table, list.column);
+            if (list.nullable) {
+                // A dropdown has no blank choice, so it couldn't be cleared.
+                EXPECT_TRUE(offered.empty()) << list.table << "." << list.column;
+                continue;
+            }
+            ++dropdowns;
+            EXPECT_EQ(offered, list.values) << list.table << "." << list.column;
+        }
+        EXPECT_GE(dropdowns, 30u);
+        EXPECT_EQ(Query(transaction, "SELECT count(*) FROM admin_enums").at(0).at(0),
+                  std::to_string(dropdowns));
+        EXPECT_EQ(Query(transaction, "SELECT count(*) FROM admin_column_enums").at(0).at(0),
+                  std::to_string(dropdowns));
+    });
+}
+
+// Someone who adds a fixed-list column and forgets its admin_column_data_info row
+// is told which column. A migration, which can run on a database that doesn't
+// have the column yet, goes on without it.
+TEST(CreateAppTablesTest, AFixedListWithoutItsColumnInfoFailsTheSeedByName) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("FixedListNoInfo", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        transaction.RunSqlStatement(
+            "DELETE FROM admin_column_enums WHERE admin_column_data_info_id IN "
+            "(SELECT column_data_info_id FROM admin_column_data_info "
+            "WHERE table_name = 'organizations' AND column_name = 'org_kind')");
+        transaction.RunSqlStatement(
+            "DELETE FROM admin_column_data_info "
+            "WHERE table_name = 'organizations' AND column_name = 'org_kind'");
+
+        EXPECT_NO_THROW(EnsureAdminEnums(transaction, testDb.GetDatabaseHelper(),
+                                         testDb.GetDatabaseInfo(), MissingColumnInfo::kSkip));
+        try {
+            EnsureAdminEnums(transaction, testDb.GetDatabaseHelper(), testDb.GetDatabaseInfo());
+            FAIL() << "a fixed list with no column info was accepted";
+        } catch (const std::runtime_error& error) {
+            EXPECT_NE(std::string(error.what()).find("organizations.org_kind"), std::string::npos)
+                << error.what();
+        }
     });
 }
 

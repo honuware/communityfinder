@@ -1,6 +1,8 @@
 #include "business_logic/create_app_tables.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -10,8 +12,12 @@
 #include "business_logic/app_secret_values.h"
 #include "business_logic/app_service_account_config.h"
 #include "business_logic/auth/service_account.h"
+#include "business_logic/seeded_vocabulary.h"
 #include "db_schema/admin_column_data_info.h"
+#include "db_schema/admin_column_enums.h"
 #include "db_schema/admin_column_friendly_names.h"
+#include "db_schema/admin_enum_values.h"
+#include "db_schema/admin_enums.h"
 #include "db_schema/admin_nested_tables.h"
 #include "db_schema/admin_table_display_template.h"
 #include "db_schema/admin_table_friendly_names.h"
@@ -27,6 +33,7 @@
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
 #include "db_schema/feedback_email_paces.h"
+#include "db_schema/fixed_lists.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
 #include "db_schema/guide_pages.h"
@@ -52,6 +59,10 @@
 #include "sql_util/database_access/database_crud_helpers.h"
 #include "sql_util/database_access/db_and_table_operations.h"
 #include "sql_util/database_common.h"
+#include "sql_util/table_helpers/admin_column_data_info.h"
+#include "sql_util/table_helpers/admin_column_enums.h"
+#include "sql_util/table_helpers/admin_enum_values.h"
+#include "sql_util/table_helpers/admin_enums.h"
 #include "sql_util/table_helpers/permissions.h"
 #include "sql_util/table_helpers/role_permissions.h"
 #include "sql_util/table_helpers/roles.h"
@@ -77,92 +88,10 @@ auto MakeAddRowLambda(
 // seeded ones without renumbering.
 constexpr int64_t kSortOrderStep = 10;
 
-// --- The shared vocabularies: GD1 §1–§3, verbatim ----------------------------
-// Slugs are load-bearing (URLs + cross-stream references); renaming one needs a
-// cross-stream ping. Display names are free to edit. Listed in display order.
-
-struct CategorySeed {
-    std::string_view slug;
-    std::string_view displayName;
-};
-
-// GD1 §1 — the twelve locked by SUTP Q4a.
-constexpr CategorySeed kCategorySeeds[] = {
-    { "bar", "Bar & club nights" },
-    { "drag", "Drag" },
-    { "nightlife", "Nightlife" },
-    { "music", "Music & concerts" },
-    { "theatre", "Theatre & film" },
-    { "arts", "Arts & culture" },
-    { "pride", "Pride & festivals" },
-    { "sports", "Sports & recreation" },
-    { "outdoors", "Outdoors" },
-    { "volunteer", "Volunteering" },
-    { "protest", "Protest & civic" },
-    { "community", "Community & social" },
-};
-
-struct SceneTagSeed {
-    std::string_view slug;
-    std::string_view displayName;
-    std::string_view coverage;
-};
-
-// GD1 §2 — eleven tags; sapphic / trans / qtpoc are link-out scenes.
-constexpr SceneTagSeed kSceneTagSeeds[] = {
-    { "bear", "Bears", DbSchema::kSceneTagsCoverageFull },
-    { "leather", "Leather & kink", DbSchema::kSceneTagsCoverageFull },
-    { "jock", "Jocks & sports", DbSchema::kSceneTagsCoverageFull },
-    { "sober", "Sober", DbSchema::kSceneTagsCoverageFull },
-    { "elders", "Elders", DbSchema::kSceneTagsCoverageFull },
-    { "geek", "Geeks & gaymers", DbSchema::kSceneTagsCoverageFull },
-    { "furry", "Furries", DbSchema::kSceneTagsCoverageFull },
-    { "bipoc", "BIPOC", DbSchema::kSceneTagsCoverageFull },
-    { "sapphic", "Sapphic", DbSchema::kSceneTagsCoverageLinkOut },
-    { "trans", "Trans", DbSchema::kSceneTagsCoverageLinkOut },
-    { "qtpoc", "QTPOC", DbSchema::kSceneTagsCoverageLinkOut },
-};
-
-struct NeighborhoodSeed {
-    std::string_view slug;
-    std::string_view displayName;
-    std::string_view region;
-};
-
-// GD1 §3 — slugs and regions verbatim, in GD1's order. GD1 lists slugs only, so
-// the display names are the neighborhoods' common names.
-constexpr NeighborhoodSeed kNeighborhoodSeeds[] = {
-    { "capitol-hill", "Capitol Hill", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "first-hill", "First Hill", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "central-district", "Central District", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "downtown", "Downtown", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "sodo", "SODO", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "queen-anne", "Queen Anne", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "u-district", "U District", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "wallingford", "Wallingford", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "ballard", "Ballard", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "fremont", "Fremont", DbSchema::kNeighborhoodsRegionSeattleCore },
-    { "beacon-hill", "Beacon Hill", DbSchema::kNeighborhoodsRegionSeattleSouth },
-    { "columbia-city", "Columbia City", DbSchema::kNeighborhoodsRegionSeattleSouth },
-    { "georgetown", "Georgetown", DbSchema::kNeighborhoodsRegionSeattleSouth },
-    { "west-seattle", "West Seattle", DbSchema::kNeighborhoodsRegionSeattleSouth },
-    { "white-center", "White Center", DbSchema::kNeighborhoodsRegionSeattleSouth },
-    { "shoreline", "Shoreline", DbSchema::kNeighborhoodsRegionSeattleNorth },
-    { "bellevue", "Bellevue", DbSchema::kNeighborhoodsRegionEastside },
-    { "kirkland", "Kirkland", DbSchema::kNeighborhoodsRegionEastside },
-    { "redmond", "Redmond", DbSchema::kNeighborhoodsRegionEastside },
-    { "bothell", "Bothell", DbSchema::kNeighborhoodsRegionEastside },
-    { "issaquah", "Issaquah", DbSchema::kNeighborhoodsRegionEastside },
-    { "sammamish", "Sammamish", DbSchema::kNeighborhoodsRegionEastside },
-    { "burien", "Burien", DbSchema::kNeighborhoodsRegionSouthKing },
-    { "renton", "Renton", DbSchema::kNeighborhoodsRegionSouthKing },
-    { "tukwila", "Tukwila", DbSchema::kNeighborhoodsRegionSouthKing },
-};
-
 void PopulateVocabularies(
     Transaction& transaction, DatabaseHelper databaseHelper) {
     int64_t sortOrder = 0;
-    for (const CategorySeed& seed : kCategorySeeds) {
+    for (const CategorySeed& seed : SeededVocabulary().categories) {
         sortOrder += kSortOrderStep;
         MakeAddRowLambda(transaction, databaseHelper, DbSchema::kCategoriesTable)(
             { DbPair(DbSchema::kCategoriesSlug, seed.slug),
@@ -171,7 +100,7 @@ void PopulateVocabularies(
     }
 
     sortOrder = 0;
-    for (const SceneTagSeed& seed : kSceneTagSeeds) {
+    for (const SceneTagSeed& seed : SeededVocabulary().sceneTags) {
         sortOrder += kSortOrderStep;
         MakeAddRowLambda(transaction, databaseHelper, DbSchema::kSceneTagsTable)(
             { DbPair(DbSchema::kSceneTagsSlug, seed.slug),
@@ -181,7 +110,7 @@ void PopulateVocabularies(
     }
 
     sortOrder = 0;
-    for (const NeighborhoodSeed& seed : kNeighborhoodSeeds) {
+    for (const NeighborhoodSeed& seed : SeededVocabulary().neighborhoods) {
         sortOrder += kSortOrderStep;
         MakeAddRowLambda(transaction, databaseHelper, DbSchema::kNeighborhoodsTable)(
             { DbPair(DbSchema::kNeighborhoodsSlug, seed.slug),
@@ -266,7 +195,7 @@ void PopulateAdminMetadata(
 
         AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsSlug, "Slug", kSlugHint, "text", "true");
         AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsDisplayName, "Display Name", "Name shown to visitors", "text", "true");
-        AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsRegion, "Region", "seattle-core | seattle-north | seattle-south | eastside | south-king", "text", "true");
+        AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsRegion, "Region", "The part of the county it is in", "text", "true");
         AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsSortOrder, "Sort Order", kSortOrderHint, "number", "true");
         AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsEnabled, "Enabled", "Whether this neighborhood is offered in pickers and filters", "bool", "true", "", kCheckedByDefault);
         AddRow(DbSchema::kNeighborhoodsTable, DbSchema::kNeighborhoodsCreatedUs, "Created", "When this neighborhood was created", "date", "false", "true");
@@ -284,19 +213,19 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesLatitude, "Latitude", "Decimal degrees, e.g. 47.6145", "text", "false");
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesLongitude, "Longitude", "Decimal degrees, e.g. -122.3205", "text", "false");
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesNeighborhoodId, "Neighborhood", "Neighborhood the venue is in (neighborhoods.id); leave empty if it varies", "number", "false");
-        AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesStatus, "Status", "open | closed | moved | seasonal | unverified. Close a venue rather than deleting it — deleting also deletes its events.", "text", "true");
+        AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesStatus, "Status", "Close a venue rather than deleting it — deleting also deletes its events.", "text", "true");
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesLastVerifiedAtUs, "Verified", "When a person last confirmed this venue's facts. Set it only when you have checked them; routine edits leave it alone.", "date", "false");
-        AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesVolatilityTier, "Re-check Cadence", "weekly | monthly | quarterly | semiannual | annual: how often the facts need re-verifying", "text", "true");
+        AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesVolatilityTier, "Re-check Cadence", "How often the facts need re-verifying", "text", "true");
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesCreatedUs, "Created", "When this venue was created", "date", "false", "true");
         AddRow(DbSchema::kVenuesTable, DbSchema::kVenuesUpdatedUs, "Updated", "When this venue was last updated", "date", "false", "true");
 
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesName, "Name", "Name of the source, e.g. the venue or feed it reads", "text", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesUrl, "URL", "Where the source is read: the feed, calendar page, or profile", "text", "false");
-        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesKind, "Kind", "ics_feed | venue_site | ticketing_org | aggregator | editorial_monitor | submission | social", "text", "true");
+        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesKind, "Kind", "What sort of place its events are read from", "text", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVenueId, "Venue", "The venue this source covers, when it covers exactly one (venues.id)", "number", "false");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesEnabled, "Enabled", "Whether the scanner reads this source", "bool", "true", "", kCheckedByDefault);
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesScanHints, "Scan Hints", "Notes for the scanner: what to read and what to skip", "text", "false");
-        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVolatilityTier, "Scan Cadence", "weekly | monthly | quarterly | semiannual | annual: how often to re-scan", "text", "true");
+        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVolatilityTier, "Scan Cadence", "How often to re-scan", "text", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesLastScannedAtUs, "Last Scanned", "When the scanner last read this source", "date", "false", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesNotes, "Notes", "Internal notes about this source", "text", "false");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesCreatedUs, "Created", "When this source was created", "date", "false", "true");
@@ -309,16 +238,16 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesUrl, "Website", "The series' own page", "text", "false");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVideoUrl, "Video", kVideoUrlHint, "text", "false");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVenueId, "Venue", "Where it usually happens (venues.id); leave empty if it moves around", "number", "false");
-        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesStatus, "Status", "open | closed | moved | seasonal | unverified. Close a series rather than deleting it — deleting also deletes all its events.", "text", "true");
+        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesStatus, "Status", "Close a series rather than deleting it — deleting also deletes all its events.", "text", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesLastVerifiedAtUs, "Verified", "When a person last confirmed the series is still running as described. Set it only when you have checked; routine edits leave it alone.", "date", "false");
-        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVolatilityTier, "Re-check Cadence", "weekly | monthly | quarterly | semiannual | annual: how often the series needs re-verifying", "text", "true");
+        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVolatilityTier, "Re-check Cadence", "How often the series needs re-verifying", "text", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesCreatedUs, "Created", "When this series was created", "date", "false", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesUpdatedUs, "Updated", "When this series was last updated", "date", "false", "true");
 
         // EV3. Who submitted, and when it was emailed, are facts, not choices.
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsSubmittedByPersonId, "Submitted By", "The person who sent it in (people.id). Never shown on the public site.", "number", "false", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsSubmitterNote, "Note to Curators", "What the submitter told us about it", "long-text", "false");
-        AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRelationship, "Relationship", "How the submitter knows about it: organizer | venue | performer | attendee | other", "text", "true");
+        AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRelationship, "Relationship", "How the submitter knows about it", "text", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRegularThing, "Regular Thing", "The submitter says it happens regularly; consider making a series", "bool", "true");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsRejectReason, "Reject Reason", "Why its dates were not listed: duplicate | not-a-fit | missing-details | past | spam | other, or withdrawn (by the submitter) or expired (the dates passed before review). Empty while nothing is rejected.", "text", "false");
         AddRow(DbSchema::kEventSubmissionsTable, DbSchema::kEventSubmissionsMessageToSubmitter, "Message to Submitter", "Included in the decision email and shown on their My submissions page", "long-text", "false");
@@ -339,8 +268,8 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSeriesId, "Series", "The series this is an instance of (series.id); empty for a one-off", "number", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsExternalKey, "External Key", "The source's own id for this item, set by the ingest. Leave empty for hand-entered events.", "text", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSubmissionId, "Submission", "The public submission this date came in on (event_submissions.id); empty for everything else", "number", "false", "true");
-        AddRow(DbSchema::kEventsTable, DbSchema::kEventsOrigin, "Origin", "scanned | manual | user_submitted", "text", "true");
-        AddRow(DbSchema::kEventsTable, DbSchema::kEventsStatus, "Status", "pending | approved | rejected | archived. Only approved events are public.", "text", "true");
+        AddRow(DbSchema::kEventsTable, DbSchema::kEventsOrigin, "Origin", "How the event got here", "text", "true");
+        AddRow(DbSchema::kEventsTable, DbSchema::kEventsStatus, "Status", "Only approved events are public.", "text", "true");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsCreatedByPersonId, "Created By", "The person who entered it (people.id)", "number", "false", "true");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsReviewedByPersonId, "Reviewed By", "The person who last approved or rejected it (people.id)", "number", "false", "true");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsReviewedUs, "Reviewed", "When it was last approved or rejected", "date", "false", "true");
@@ -382,15 +311,14 @@ void PopulateAdminMetadata(
 
         // --- Stream B (the guide, GD2) ---------------------------------------
         constexpr std::string_view kStatusHint =
-            "open | closed | moved | seasonal | unverified. Close it rather than "
+            "Close it rather than "
             "deleting it: closed listings stay visible, and deleting also deletes "
             "its scene tags and links.";
         constexpr std::string_view kVerifiedHint =
             "When a person last confirmed these facts. Set it only when you have "
             "checked them; routine edits leave it alone.";
         constexpr std::string_view kCadenceHint =
-            "weekly | monthly | quarterly | semiannual | annual: how often the facts "
-            "need re-verifying";
+            "How often the facts need re-verifying";
         constexpr std::string_view kNeighborhoodHint =
             "Neighborhood it is in (neighborhoods.id); leave empty if countywide or "
             "it moves around";
@@ -411,7 +339,7 @@ void PopulateAdminMetadata(
 
         AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsName, "Name", "Name of the organization", "text", "true");
         AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsSlug, "Slug", kSlugHint, "text", "true");
-        AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsOrgKind, "Kind", "sports-league | chorus-performance | club-hobby | recovery | faith | professional | community-support | social-meetup", "text", "true");
+        AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsOrgKind, "Kind", "What sort of group it is", "text", "true");
         AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsDescription, "Description", "What the organization is and does", "long-text", "false");
         AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsUrl, "Website", "The organization's own site", "text", "false");
         AddRow(DbSchema::kOrganizationsTable, DbSchema::kOrganizationsMeetingCadenceText, "Meets", "When and where it meets, in words, e.g. Mondays 6:30 PM, Cal Anderson. Display only.", "text", "false");
@@ -426,20 +354,20 @@ void PopulateAdminMetadata(
 
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesName, "Name", "Name of the place", "text", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesSlug, "Slug", kSlugHint, "text", "true");
-        AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesPlaceKind, "Kind", "park-beach | landmark | historical", "text", "true");
+        AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesPlaceKind, "Kind", "What sort of place it is", "text", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesDescription, "Description", "A short factual description (the full story goes on a guide page)", "long-text", "false");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesAddressText, "Location", "Where it is, in words: an address, or directions within a park", "text", "false");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesNeighborhoodId, "Neighborhood", kNeighborhoodHint, "number", "false");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesAdult, "18+", "Puts this place's guide page behind the 18+ gate", "bool", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesStatus, "Status", kStatusHint, "text", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesLastVerifiedAtUs, "Verified", kVerifiedHint, "date", "false");
-        AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesVolatilityTier, "Re-check Cadence", "weekly | monthly | quarterly | semiannual | annual: how often the facts need re-verifying. A place in the news (litigation, a rule change) is monthly until it settles.", "text", "true");
+        AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesVolatilityTier, "Re-check Cadence", "How often the facts need re-verifying. A place in the news (litigation, a rule change) is monthly until it settles.", "text", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesCreatedUs, "Created", "When this place was created", "date", "false", "true");
         AddRow(DbSchema::kPlacesTable, DbSchema::kPlacesUpdatedUs, "Updated", "When this place was last updated", "date", "false", "true");
 
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsName, "Name", "Name of the clinic, program, or business", "text", "true");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsSlug, "Slug", kSlugHint, "text", "true");
-        AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsServiceKind, "Kind", "sti-testing | prep | hiv-care | primary-care | mental-health | gender-affirming | dental | everyday-service", "text", "true");
+        AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsServiceKind, "Kind", "What it offers", "text", "true");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsDescription, "Description", "What it offers and who it serves", "long-text", "false");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsUrl, "Website", "Its own site or booking page", "text", "false");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsPhone, "Phone", "Phone number as people should dial it", "text", "false");
@@ -448,20 +376,20 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsIsHealth, "Health Care", "Checked for any health service: no person is ever shown recommending a health listing. Uncheck only for everyday services.", "bool", "true", "", kCheckedByDefault);
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsStatus, "Status", kStatusHint, "text", "true");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsLastVerifiedAtUs, "Verified", kVerifiedHint, "date", "false");
-        AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsVolatilityTier, "Re-check Cadence", "weekly | monthly | quarterly | semiannual | annual: how often the facts need re-verifying. Health listings are semiannual; set an everyday service to annual.", "text", "true");
+        AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsVolatilityTier, "Re-check Cadence", "How often the facts need re-verifying. Health listings are semiannual; set an everyday service to annual.", "text", "true");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsCreatedUs, "Created", "When this listing was created", "date", "false", "true");
         AddRow(DbSchema::kServiceListingsTable, DbSchema::kServiceListingsUpdatedUs, "Updated", "When this listing was last updated", "date", "false", "true");
 
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesTitle, "Title", "The page's headline", "text", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesSlug, "Slug", "Stable kebab-case identifier used in the page's URL. A scene's intro uses the scene tag's slug (section scenes); a neighborhood's rundown uses the neighborhood's slug (section new-to-seattle). Renaming it breaks links.", "text", "true");
-        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesSection, "Section", "scenes | health | services | new-to-seattle | freeze | new-to | adult", "text", "true");
+        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesSection, "Section", "The part of the guide it is in", "text", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesBodyMarkdown, "Body", "The page in Markdown. Link to other guide pages with plain relative links, e.g. [The Cuff](/guide/venues/the-cuff).", "long-text", "false", "", kTallTextBox);
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesAdult, "18+", "Puts the page behind the 18+ gate. Required for every page in the adult section.", "bool", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesDraft, "Draft", "A draft is never public. To publish, uncheck this and set Publish At.", "bool", "true", "", kCheckedByDefault);
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesPublishAtUs, "Publish At", "When the page goes public, once it is not a draft. Leave empty to keep it unpublished.", "date", "false");
-        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesStatus, "Status", "open | closed | moved | seasonal | unverified. unverified = the page's facts need a check.", "text", "true");
+        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesStatus, "Status", "unverified means the page's facts need a check.", "text", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesLastVerifiedAtUs, "Verified", "When a person last confirmed the page's facts. Set it only when you have checked them; routine edits leave it alone.", "date", "false");
-        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesVolatilityTier, "Re-check Cadence", "weekly | monthly | quarterly | semiannual | annual: how often the facts need re-verifying. By section: adult monthly, health semiannual, everything else annual.", "text", "true");
+        AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesVolatilityTier, "Re-check Cadence", "How often the facts need re-verifying. By section: adult monthly, health semiannual, everything else annual.", "text", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesCreatedUs, "Created", "When this page was created", "date", "false", "true");
         AddRow(DbSchema::kGuidePagesTable, DbSchema::kGuidePagesUpdatedUs, "Updated", "When this page was last updated", "date", "false", "true");
 
@@ -483,7 +411,7 @@ void PopulateAdminMetadata(
 
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksLabel, "Label", "The link's text, e.g. Seattle Bears Discord", "text", "true");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksUrl, "URL", "Where the link goes", "text", "true");
-        AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksPlatform, "Platform", "discord | bluesky | instagram | facebook-group | meetup | website | other", "text", "true");
+        AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksPlatform, "Platform", "Where the link goes", "text", "true");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksSortOrder, "Sort Order", "Lower numbers list first among one page's links", "number", "true");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksVenueProfileId, "Venue Profile", kLinkParentHint, "number", "false");
         AddRow(DbSchema::kGuideLinksTable, DbSchema::kGuideLinksOrganizationId, "Organization", kLinkParentHint, "number", "false");
@@ -503,7 +431,7 @@ void PopulateAdminMetadata(
             "What's claimed. Set exactly one of Venue, Organization, Service Listing, or "
             "Series.";
 
-        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsKind, "Kind", "closed | moved | out_of_date | new_info (from the report form), tip (from /tips), owner_update | owner_confirmed (from an approved claimant), photo_removal (from the photo-removal form)", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsKind, "Kind", "What it says. The report form, /tips, an approved claimant and the photo-removal form each send their own kinds.", "text", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsVenueId, "Venue", kReportTargetHint, "number", "false");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsOrganizationId, "Organization", kReportTargetHint, "number", "false");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPlaceId, "Place", kReportTargetHint, "number", "false");
@@ -520,8 +448,8 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsPersonId, "Sent By", "The member who sent it (people.id). Empty when sent signed out, and always empty for a health listing.", "number", "false", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromOwner, "From the Owner", "The sender holds an approved claim on what it's about", "bool", "true", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsFromMember, "From a Member", "Sent while signed in", "bool", "true", "true");
-        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSource, "Source", "site | newsletter | email: where it came from. A curator's hand-added tip says newsletter or email.", "text", "true");
-        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsStatus, "Status", "new | resolved | dismissed. Decide it on Feedback rather than here, so the stamp and the email follow the rules.", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsSource, "Source", "Where it came from. A curator's hand-added tip says newsletter or email.", "text", "true");
+        AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsStatus, "Status", "Decide it on Feedback rather than here, so the stamp and the email follow the rules.", "text", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedByPersonId, "Decided By", "The curator who resolved or dismissed it (people.id)", "number", "false", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewedUs, "Decided", "When it was resolved or dismissed", "date", "false", "true");
         AddRow(DbSchema::kListingReportsTable, DbSchema::kListingReportsReviewNotes, "Notes", "What the curator found and did", "long-text", "false");
@@ -534,9 +462,9 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsOrganizationId, "Organization", kClaimTargetHint, "number", "false");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsServiceListingId, "Service Listing", kClaimTargetHint, "number", "false");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsSeriesId, "Series", kClaimTargetHint, "number", "false");
-        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsRelationship, "Relationship", "owner | manager | organizer | staff | other", "text", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsRelationship, "Relationship", "What the claimant is to the listing", "text", "true");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsHowToVerify, "How to Check", "Which checks the claimant said they can do, and anything else they told us", "long-text", "false");
-        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsStatus, "Status", "pending | approved | rejected | revoked. Decide it on Feedback rather than here, so the claimant gets their email.", "text", "true");
+        AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsStatus, "Status", "Decide it on Feedback rather than here, so the claimant gets their email.", "text", "true");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedByPersonId, "Decided By", "The curator who decided it (people.id)", "number", "false", "true");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewedUs, "Decided", "When it was decided", "date", "false", "true");
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsReviewNotes, "Notes", "What the curator checked. The claimant sees this on a rejection.", "long-text", "false");
@@ -544,7 +472,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kListingClaimsTable, DbSchema::kListingClaimsUpdatedUs, "Updated", "When the claim was last updated", "date", "false", "true");
 
         AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPersonId, "Worker", "The curator or admin (people.id)", "number", "true", "true");
-        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPace, "Email Pace", "every_item | hourly | daily | none. Each worker sets their own on Feedback.", "text", "true");
+        AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesPace, "Email Pace", "Each worker sets their own on Feedback.", "text", "true");
         AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesToldThroughUs, "Told Through", "The newest item this worker has been told about", "date", "false", "true");
         AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesLastSentUs, "Last Emailed", "When their last email about new items went", "date", "false", "true");
         AddRow(DbSchema::kFeedbackEmailPacesTable, DbSchema::kFeedbackEmailPacesCreatedUs, "Created", "When this row was created", "date", "false", "true");
@@ -1194,12 +1122,67 @@ void CreateAppTables(
     DbSchema::CreateListingClaimsIndexes(transaction);
 }
 
+void EnsureAdminEnums(
+    Transaction& transaction, DatabaseHelper databaseHelper,
+    DbSchema::DatabaseInfo databaseInfo, MissingColumnInfo missingColumnInfo) {
+    TableHelpers::AdminEnums adminEnums(databaseHelper);
+    TableHelpers::AdminEnumValues adminEnumValues(databaseHelper);
+    TableHelpers::AdminColumnEnums adminColumnEnums(databaseHelper);
+    TableHelpers::AdminColumnDataInfo adminColumnDataInfo(databaseHelper);
+
+    for (const DbSchema::FixedList& list :
+         DbSchema::FixedLists(databaseInfo, AppTableCreationOrder())) {
+        // hw-simple-enum has no blank choice, so a dropdown couldn't clear a
+        // nullable column. It keeps its text box.
+        if (list.nullable) continue;
+        const std::string name = list.table + "." + list.column;
+
+        KeyValueTable columnInfo;
+        if (!adminColumnDataInfo.GetAdminColumnDataInfo(
+                transaction, list.table, list.column, columnInfo)) {
+            if (missingColumnInfo == MissingColumnInfo::kSkip) continue;
+            throw std::runtime_error(FormatString(
+                "EnsureAdminEnums: {name} has a fixed list but no "
+                "admin_column_data_info row to hang its dropdown on.",
+                { { "name", name } }));
+        }
+        const int64_t columnInfoId = std::stoll(columnInfo.at(
+            std::string(DbSchema::kAdminColumnDataInfoColumnDataInfoId)));
+
+        KeyValueTable existing;
+        const int64_t enumId = adminEnums.GetAdminEnum(transaction, name, existing)
+            ? std::stoll(existing.at(std::string(DbSchema::kAdminEnumsId)))
+            : adminEnums.AddAdminEnum(transaction, name);
+
+        std::set<std::string> present;
+        int nextValue = 0;
+        for (const KeyValueTable& row :
+             adminEnumValues.GetAdminEnumValuesByEnumId(transaction, enumId)) {
+            present.insert(row.at(std::string(DbSchema::kAdminEnumValuesName)));
+            nextValue = std::max(
+                nextValue,
+                std::stoi(row.at(std::string(DbSchema::kAdminEnumValuesValue))) + 1);
+        }
+        for (const std::string& value : list.values) {
+            if (!present.contains(value)) {
+                adminEnumValues.AddAdminEnumValue(transaction, enumId, value, nextValue++);
+            }
+        }
+
+        KeyValueTable link;
+        if (!adminColumnEnums.GetAdminColumnEnumByColumnDataInfoId(
+                transaction, columnInfoId, link)) {
+            adminColumnEnums.AddAdminColumnEnum(transaction, enumId, columnInfoId);
+        }
+    }
+}
+
 void PopulateAppTables(
     Transaction& transaction, DatabaseHelper databaseHelper,
     DbSchema::DatabaseInfo databaseInfo) {
-    (void)databaseInfo;
     PopulateVocabularies(transaction, databaseHelper);
     PopulateAdminMetadata(transaction, databaseHelper);
+    EnsureAdminEnums(transaction, databaseHelper, databaseInfo);
     PopulateAppPermissions(transaction, databaseHelper);
     PopulatePhotoSupportTables(transaction, databaseHelper);
     PopulateAllowedTables(transaction, databaseHelper);

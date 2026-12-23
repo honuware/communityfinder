@@ -8,7 +8,7 @@
 
 namespace Migration {
 
-std::vector<Migration> BuildAllMigrations() {
+std::vector<Migration> BuildAllMigrations(DatabaseHelper databaseHelper) {
     // Composition root (app-side): the honuware framework migration stream runs
     // first, then the app stream. Both streams are namespaced (honuware/… and
     // app/…, see migration_namespace.h), so they occupy disjoint
@@ -16,7 +16,7 @@ std::vector<Migration> BuildAllMigrations() {
     // relies on this to migrate every tenant DB in a loop without honuware
     // upgrades and app changes colliding. Both are empty pre-deploy.
     std::vector<Migration> all = BuildFrameworkMigrations();
-    std::vector<Migration> app = BuildAppMigrations();
+    std::vector<Migration> app = BuildAppMigrations(databaseHelper);
     all.insert(all.end(),
         std::make_move_iterator(app.begin()),
         std::make_move_iterator(app.end()));

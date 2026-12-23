@@ -18,6 +18,8 @@ target_sources(communityfinder_core PRIVATE
     events.cpp
     feedback_email_paces.h
     feedback_email_paces.cpp
+    fixed_lists.h
+    fixed_lists.cpp
     freshness.h
     guide_links.h
     guide_links.cpp
@@ -63,5 +65,6 @@ target_sources(communityfinder_core PRIVATE
 )
 
 target_sources(communityfinder_test_cases PUBLIC
+    fixed_lists_test.cpp
     make_database_info_test.cpp
 )

@@ -29,12 +29,30 @@ void CreateAppTables(
 // creation list, so no database ever had the table.
 const std::vector<std::string_view>& AppTableCreationOrder();
 
+// What EnsureAdminEnums does about a fixed-list column with no
+// admin_column_data_info row. The seed refuses it: someone added a column and
+// forgot its row. A migration skips it: a database that is behind doesn't have a
+// column a later migration adds, and must still be able to get that far.
+enum class MissingColumnInfo { kRefuse, kSkip };
+
+// Gives Manage Data a dropdown for every not-null column that takes a fixed list
+// of values (DbSchema::FixedLists, which reads them from the check constraints, so
+// a dropdown can't offer a value the database refuses): an admin_enums row named
+// `{table}.{column}`, its values in the check's order, and its link to the
+// column. Safe to run again: an enum that's there keeps its rows, and gains any
+// value its check has gained, at the end.
+void EnsureAdminEnums(
+    Transaction& transaction, DatabaseHelper databaseHelper,
+    DbSchema::DatabaseInfo databaseInfo,
+    MissingColumnInfo missingColumnInfo = MissingColumnInfo::kRefuse);
+
 // Seeds the app's own rows into the just-created tables:
 //   - the shared vocabularies (categories, scene tags, neighborhoods), copied
 //     verbatim from GD1 §1–§3,
 //   - the admin CRUD editor's metadata for every app table: top-level
 //     registration, column data-info + friendly names, table friendly names,
 //     display templates, and the nested (child) tables,
+//   - a dropdown for every fixed list (EnsureAdminEnums),
 //   - the app permissions, each granted to the framework Administrator role:
 //     `manage_events`, mapped to every events-domain table, and
 //     `manage_guide`, mapped to every guide table plus venues

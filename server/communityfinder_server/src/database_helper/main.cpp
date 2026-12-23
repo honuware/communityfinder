@@ -100,7 +100,7 @@ int RunMigrate() {
     int rc = Migration::RunMigrateCommand(
         *transactionProvider,
         databaseHelper,
-        Migration::BuildAllMigrations());
+        Migration::BuildAllMigrations(databaseHelper));
     LogInfo() << "[database_helper] event=migrate_done exit_code=" << rc << "\n";
     return rc;
 }

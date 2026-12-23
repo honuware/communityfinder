@@ -20,6 +20,8 @@ namespace Migration {
 // add one:
 //   1. Pick the next app local id ("0001_...", "0002_...").
 //   2. Append `{ NamespacedMigrationId(kAppMigrationNamespace, "0001_..."), apply }`.
-std::vector<Migration> BuildAppMigrations();
+// `databaseHelper` is the one the migrations run on: a migration that uses the
+// table helpers hands it to them.
+std::vector<Migration> BuildAppMigrations(DatabaseHelper databaseHelper);
 
 }  // namespace Migration

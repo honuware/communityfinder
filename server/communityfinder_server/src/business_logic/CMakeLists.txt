@@ -18,6 +18,8 @@ target_sources(communityfinder_core PRIVATE
     populate_sample_data.cpp
     record_references.h
     record_references.cpp
+    seeded_vocabulary.h
+    seeded_vocabulary.cpp
 )
 
 target_sources(communityfinder_test_cases PUBLIC
