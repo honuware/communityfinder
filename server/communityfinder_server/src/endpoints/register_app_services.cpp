@@ -11,6 +11,8 @@
 #include "db_schema/places.h"
 #include "db_schema/series.h"
 #include "db_schema/venues.h"
+#include "endpoints/app_person_merge_rules.h"
+#include "endpoints/merge_people.h"
 #include "endpoints/public_photo_tables.h"
 #include "endpoints/web_app.h"
 
@@ -31,6 +33,10 @@ void RegisterAppServices(WebApp& webApp) {
           std::string(DbSchema::kGuidePagesTable), std::string(DbSchema::kSeriesTable),
           std::string(DbSchema::kEventGalleryPhotosTable) },
         &Events::IsPhotoRowPublic }));
+
+    // How the app's own tables behave when an admin merges two accounts.
+    webApp.SetService<PersonMergeRulesService>(
+        std::make_shared<PersonMergeRulesService>(MakeAppPersonMergeRules()));
 }
 
 }  // namespace Endpoints
