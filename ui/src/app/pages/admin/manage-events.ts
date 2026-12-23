@@ -22,6 +22,7 @@ import {
   Observable,
   of,
   switchMap,
+  tap,
 } from 'rxjs';
 import {
   MatAutocompleteModule,
@@ -175,6 +176,7 @@ export class ManageEventsPage implements OnInit {
   private readonly submissionRows = signal<Record<string, Record<string, string>>>({});
   private readonly submitterNames = signal<Record<string, string>>({});
   private readonly approvedRows = signal<Record<string, string>[]>([]);
+  private readonly adultSeriesIds = signal<ReadonlySet<string>>(new Set());
   readonly loadingQueue = signal(true);
   // The event, or the submission ("s<id>"), being reviewed.
   readonly reviewingKey = signal<string | null>(null);
@@ -469,7 +471,11 @@ export class ManageEventsPage implements OnInit {
       ])
       .pipe(
         map((result) => dataResultsToRecords(result)),
-        switchMap((rows) => this.loadSubmissionDetails(rows).pipe(map(() => rows))),
+        switchMap((rows) =>
+          forkJoin([this.loadSubmissionDetails(rows), this.loadAdultSeries(rows)]).pipe(
+            map(() => rows),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -483,6 +489,28 @@ export class ManageEventsPage implements OnInit {
           this.toast.error("The pending queue couldn't be loaded.");
         },
       });
+  }
+
+  // EV7: which of the queue's series are 18+, as every event in one is. A
+  // series that can't be read leaves its events with their own mark.
+  private loadAdultSeries(rows: Record<string, string>[]): Observable<unknown> {
+    const seriesIds = [...new Set(rows.map((row) => row['series_id']).filter((id) => !!id))];
+    if (seriesIds.length === 0) {
+      this.adultSeriesIds.set(new Set());
+      return of(null);
+    }
+    return forkJoin(
+      seriesIds.map((id) =>
+        this.crud.getRow('series', 'id', id).pipe(
+          map((result) => isTrue(dataResultsToRecords(result)[0]?.['adult'])),
+          catchError(() => of(false)),
+        ),
+      ),
+    ).pipe(
+      tap((adult) =>
+        this.adultSeriesIds.set(new Set(seriesIds.filter((_, index) => adult[index]))),
+      ),
+    );
   }
 
   // For the submitted events in the queue: their submissions, their
@@ -554,7 +582,7 @@ export class ManageEventsPage implements OnInit {
       description: row['description'] ?? '',
       url: row['url'] ?? '',
       costText: row['cost_text'] ?? '',
-      adult: isTrue(row['adult']),
+      adult: isTrue(row['adult']) || this.adultSeriesIds().has(row['series_id']),
       submissionId,
       possibleDuplicates: [],
       noLink: false,

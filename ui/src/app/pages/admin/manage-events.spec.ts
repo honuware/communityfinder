@@ -233,6 +233,19 @@ describe('ManageEventsPage', () => {
       expect(marked.map(text)).toEqual(['Open Mic (awaiting review) 18+']);
     });
 
+    it('marks an event in the queue whose series is 18+', async () => {
+      const { page } = await open('/admin/events', () => {
+        const crud = TestBed.inject(HONUWARE_CRUD_ACCESS);
+        const update = (table_name: string, id: string, value: Record<string, string>) =>
+          crud
+            .updateItem({ table_name, column_name: 'id', column_value: id, value })
+            .subscribe();
+        update('series', '11', { adult: 't' });
+        update('events', OPEN_MIC, { series_id: '11' });
+      });
+      expect(page.pending().filter((item) => item.adult).map((item) => item.id)).toEqual([117]);
+    });
+
     it('approves an event and takes it off the queue', async () => {
       const { crud, harness, page } = await open();
       page.approve(queuedEvent(page, Number(OPEN_MIC)));
