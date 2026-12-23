@@ -21,14 +21,16 @@
 
   @if (user(); as u) {
     <button mat-button [matMenuTriggerFor]="menu" class="app-header__chip">
-      <img
-        class="app-header__avatar"
-        [src]="avatarUrl(u.personId)"
-        alt=""
-        (error)="onAvatarError($event)"
-      />
-      <span class="app-header__name">{{ u.firstName }}</span>
-      <mat-icon>arrow_drop_down</mat-icon>
+      <span class="app-header__who">
+        <img
+          class="app-header__avatar"
+          [src]="avatarUrl(u.personId)"
+          alt=""
+          (error)="onAvatarError($event)"
+        />
+        <span class="app-header__name">{{ u.firstName }}</span>
+      </span>
+      <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
     </button>
     <mat-menu #menu="matMenu">
       <a mat-menu-item routerLink="/account">My account</a>

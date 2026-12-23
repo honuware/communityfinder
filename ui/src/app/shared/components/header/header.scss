@@ -63,10 +63,12 @@
   background: rgb(255 255 255 / 0.12);
 }
 
-.app-header__chip {
+// The photo and the name on one line; the menu arrow follows them.
+.app-header__who {
+  vertical-align: middle;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .app-header__avatar {

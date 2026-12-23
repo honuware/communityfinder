@@ -167,6 +167,21 @@ describe('Header', () => {
     expect(hrefs).not.toContain('/admin/tables');
   });
 
+  // The arrow follows the name, and the photo sits on the name's line: without
+  // iconPositionEnd a Material button puts its icon first.
+  it('puts the menu arrow after the photo and name', () => {
+    configure({ authData$: of(user) } as unknown as AuthService);
+    const fixture = TestBed.createComponent(Header);
+    fixture.detectChanges();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector('.app-header__chip')!;
+    const order = Array.from(chip.querySelectorAll('.app-header__who, mat-icon')).map((el) =>
+      el.tagName.toLowerCase(),
+    );
+    expect(order).toEqual(['span', 'mat-icon']);
+    expect(chip.querySelector('.app-header__who .app-header__avatar')).not.toBeNull();
+    expect(chip.querySelector('.app-header__who .app-header__name')).not.toBeNull();
+  });
+
   it('shows only the first name when logged in', () => {
     configure({ authData$: of(user) } as unknown as AuthService);
     const fixture = TestBed.createComponent(Header);
