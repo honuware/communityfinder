@@ -7,6 +7,8 @@
 # Phase 10: past/expired events; …).
 add_executable(communityfinder_test_helper
     "main.cpp"
+    command_flags.h
+    command_flags.cpp
     command_registry.h
     command_registry.cpp
     command_runner.h
@@ -39,11 +41,14 @@ add_executable(communityfinder_test_helper
 # test_helper-relative path.
 target_include_directories(communityfinder_test_helper PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
-# The registry (its command-line parser), the runner and the command
+# The registry (its command-line parser), the flags, the runner and the command
 # files also build into the app test bag, so their tests run each command against
 # the test database. Nothing else executes the helper's code. The REPL, dashboard
 # and main stay exe-only.
 target_sources(communityfinder_test_cases PUBLIC
+    command_flags.h
+    command_flags.cpp
+    command_flags_test.cpp
     command_registry.h
     command_registry.cpp
     command_registry_test.cpp
@@ -76,6 +81,7 @@ target_sources(communityfinder_test_cases PUBLIC
     commands/utility_commands_test.cpp
 )
 target_include_directories(communityfinder_test_cases PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(communityfinder_test_cases PUBLIC ${ABSL_LIB})
 
 # core = the app lib (+ honuware foundation/data/services/platform PUBLIC). honuware_testing
 # supplies MakeTestMailHelper (the --nosend_real_email path) and is NOT pulled in by
