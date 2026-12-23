@@ -8,7 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "serve:stream": "node tools/serve.cjs",
-    "test:tools": "node --test tools/stream-settings.test.cjs"
+    "test:tools": "node --test tools/stream-settings.test.cjs tools/index-html.test.cjs"
   },
   "private": true,
   "packageManager": "npm@11.1.0",
@@ -22,7 +22,7 @@
     "@angular/material": "^21.2.0",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
-    "@honuware/ui": "0.7.0",
+    "@honuware/ui": "0.8.0",
     "marked": "^18.0.8",
     "ngx-markdown": "^21.3.0",
     "rxjs": "~7.8.0",
