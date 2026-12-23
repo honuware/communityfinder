@@ -12,6 +12,8 @@
 
 #include "business_logic/auth/person.h"
 #include "business_logic/images/image_helper.h"
+#include "business_logic/person_merge/person_merge_helper.h"
+#include "business_logic/person_merge/person_merge_rules.h"
 #include "db_schema/admin_alerts.h"
 #include "db_schema/categories.h"
 #include "db_schema/event_submissions.h"
@@ -745,6 +747,56 @@ TEST(SubmissionHelperTest, OnlyTheOwnerCanWithdraw) {
         EXPECT_EQ(helper.Withdraw(transaction, 999999, otherId).errorCode, kSubmissionErrorNotYours);
         EXPECT_EQ(Column(EventRow(transaction, db, submitted.eventIds[0]), DbSchema::kEventsStatus),
                   DbSchema::kEventsStatusPending);
+    });
+}
+
+// --- PL5 3.2: an account merged into another ---
+
+// The submitter's id isn't a foreign key, so honuware's merge leaves it on the
+// account merged away. The person keeps their submissions all the same: even
+// when the account that was kept is itself merged into a third.
+TEST(SubmissionHelperTest, SubmissionsFollowAMergedAccount) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("SubmissionsFollowAMergedAccount", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        const int64_t firstId = AddVerifiedPerson(transaction, db, "first@example.com");
+        const int64_t secondId = AddVerifiedPerson(transaction, db, "second@example.com");
+        const int64_t thirdId = AddVerifiedPerson(transaction, db, "third@example.com");
+        const int64_t otherId = AddVerifiedPerson(transaction, db, "other@example.com");
+        SubmissionHelper helper(db);
+        const SubmitResult toDecide =
+            helper.Submit(transaction, *secrets, MakeRequest(NowUs(transaction)), firstId);
+        const SubmitResult toWithdraw =
+            helper.Submit(transaction, *secrets, MakeRequest(NowUs(transaction), 2), firstId);
+        ASSERT_TRUE(toDecide.ok);
+        ASSERT_TRUE(toWithdraw.ok);
+
+        PersonMerge::PersonMergeHelper merger(db, PersonMerge::PersonMergeRules::Framework());
+        ASSERT_TRUE(merger.Merge(transaction, secondId, firstId, std::nullopt).Ok());
+        EXPECT_EQ(helper.GetMySubmissions(transaction, secondId).size(), 2u);
+        ASSERT_TRUE(merger.Merge(transaction, thirdId, secondId, std::nullopt).Ok());
+
+        // "My submissions" and both limits' counts.
+        EXPECT_EQ(helper.GetMySubmissions(transaction, thirdId).size(), 2u);
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, otherId).empty());
+        EXPECT_EQ(TableHelpers::Events(db).CountPendingSubmittedBy(transaction, thirdId), 3);
+        EXPECT_EQ(TableHelpers::EventSubmissions(db).CountSubmissionsSince(transaction, thirdId, 0), 2);
+
+        // Theirs to change, and nobody else's.
+        EXPECT_EQ(helper.Withdraw(transaction, toWithdraw.submissionId, otherId).errorCode,
+                  kSubmissionErrorNotYours);
+        EXPECT_EQ(helper.RemoveFlyer(transaction, toWithdraw.submissionId, otherId).errorCode,
+                  kSubmissionErrorNotYours);
+        EXPECT_TRUE(helper.RemoveFlyer(transaction, toWithdraw.submissionId, thirdId).ok);
+        EXPECT_TRUE(helper.Withdraw(transaction, toWithdraw.submissionId, thirdId).ok);
+
+        // The decision email goes to the address still in use.
+        const SubmissionReviewResult review = helper.ReviewSubmission(
+            transaction, toDecide.submissionId, ReviewAction::Approve, kCuratorId, "", {});
+        ASSERT_TRUE(review.notice.has_value());
+        EXPECT_EQ(review.notice->recipientEmail, "third@example.com");
     });
 }
 

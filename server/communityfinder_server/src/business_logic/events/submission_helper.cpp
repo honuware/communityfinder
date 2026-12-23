@@ -539,7 +539,7 @@ WithdrawResult SubmissionHelper::Withdraw(
     // Locked first, as every path that decides a submission's dates does.
     KeyValueTable submission = submissions_.GetSubmissionForUpdate(transaction, submissionId);
     if (submission.empty()
-        || OptionalIdColumn(submission, DbSchema::kEventSubmissionsSubmittedByPersonId) != personId) {
+        || submissions_.GetSubmitter(transaction, submission) != personId) {
         result.errorCode = std::string(kSubmissionErrorNotYours);
         return result;
     }
@@ -590,7 +590,7 @@ FlyerResult SubmissionHelper::AttachFlyer(
     // curator's decision can't land between the pending check and the upload.
     KeyValueTable submission = submissions_.GetSubmissionForUpdate(transaction, submissionId);
     if (submission.empty()
-        || OptionalIdColumn(submission, DbSchema::kEventSubmissionsSubmittedByPersonId) != personId) {
+        || submissions_.GetSubmitter(transaction, submission) != personId) {
         return fail(kSubmissionErrorNotYours, "Submission not found.");
     }
     const std::vector<KeyValueTable> pending =
@@ -646,7 +646,7 @@ FlyerResult SubmissionHelper::RemoveFlyer(
     // between the pending check and the delete.
     KeyValueTable submission = submissions_.GetSubmissionForUpdate(transaction, submissionId);
     if (submission.empty()
-        || OptionalIdColumn(submission, DbSchema::kEventSubmissionsSubmittedByPersonId) != personId) {
+        || submissions_.GetSubmitter(transaction, submission) != personId) {
         result.errorCode = std::string(kSubmissionErrorNotYours);
         result.errorMessage = "Submission not found.";
         return result;
@@ -763,7 +763,7 @@ std::optional<DecisionNotice> SubmissionHelper::ClaimDecisionNotice(
         return std::nullopt;
     }
     const KeyValueTable person = people_.GetPersonById(
-        transaction, std::stoll(Column(submission, DbSchema::kEventSubmissionsSubmittedByPersonId)));
+        transaction, submissions_.GetSubmitter(transaction, submission));
     if (person.empty()) {
         // The account is gone, so there is no one to tell. The claim stays.
         return std::nullopt;
