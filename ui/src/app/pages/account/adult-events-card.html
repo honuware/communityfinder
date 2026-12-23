@@ -18,6 +18,10 @@
       @if (saved()) {
         Saved
       }
+      @if (signedOut()) {
+        <span class="adult-events-card__error">You're signed out, so that didn't save.</span>
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/account' }">Sign in</a>
+      }
       @if (problem()) {
         <span class="adult-events-card__error">{{ problem() }}</span>
       }

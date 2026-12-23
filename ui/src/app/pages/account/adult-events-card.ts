@@ -3,7 +3,8 @@ import { Component, DestroyRef, effect, ElementRef, inject, OnInit, signal, view
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '@honuware/ui/auth';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 
 const NOT_SAVED = "That didn't save. Please try again.";
@@ -14,13 +15,14 @@ const NOT_SAVED = "That didn't save. Please try again.";
 // choice can't be read, there's no card.
 @Component({
   selector: 'app-adult-events-card',
-  imports: [MatCardModule, MatCheckboxModule],
+  imports: [MatCardModule, MatCheckboxModule, RouterLink],
   templateUrl: './adult-events-card.html',
   styleUrl: './adult-events-card.scss',
 })
 export class AdultEventsCard implements OnInit {
   private access = inject(COMMUNITY_ACCESS);
   private route = inject(ActivatedRoute);
+  private auth = inject(AuthService);
   private destroyRef = inject(DestroyRef);
 
   readonly shown = signal(false);
@@ -28,6 +30,7 @@ export class AdultEventsCard implements OnInit {
   readonly saving = signal(false);
   readonly saved = signal(false);
   readonly problem = signal('');
+  readonly signedOut = signal(false);
 
   private readonly card = viewChild('card', { read: ElementRef });
 
@@ -59,6 +62,7 @@ export class AdultEventsCard implements OnInit {
     this.saving.set(true);
     this.saved.set(false);
     this.problem.set('');
+    this.signedOut.set(false);
     this.access
       .saveShowAdultEvents(show)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -72,10 +76,24 @@ export class AdultEventsCard implements OnInit {
           this.saving.set(false);
           // Back to what's stored.
           change.source.checked = !show;
-          this.problem.set(refusal(error));
+          if (isSignedOut(error)) {
+            this.signedOut.set(true);
+            // This tab still had them signed in, and Log In sends a signed-in
+            // person home.
+            this.auth.clearSignIn();
+          } else {
+            this.problem.set(refusal(error));
+          }
         },
       });
   }
+}
+
+// Signed out in another tab. That took the CSRF cookie too, so the server
+// refuses the save with 403 before it looks at who's asking; this save has no
+// other 403.
+function isSignedOut(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403);
 }
 
 // The site stopped listing them while the page was open: say that. Anything

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter } from '@angular/router';
+import { AuthService } from '@honuware/ui/auth';
 import { Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
@@ -10,10 +11,13 @@ import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { EventPreferences } from '../../core/types/events.types';
 import { AdultEventsCard } from './adult-events-card';
 
+const clearSignIn = vi.fn();
+const AUTH = { provide: AuthService, useValue: { clearSignIn } };
+
 function render(listed: boolean, optedIn: boolean) {
   TestBed.configureTestingModule({
     imports: [AdultEventsCard],
-    providers: [provideNoopAnimations(), provideRouter([]), provideCommunityAccess(true)],
+    providers: [provideNoopAnimations(), provideRouter([]), provideCommunityAccess(true), AUTH],
   });
   const store = TestBed.inject(AdultEventsMockStore);
   store.listed = listed;
@@ -74,6 +78,33 @@ describe('AdultEventsCard', () => {
     expect(card.box()!.checked).toBe(false);
   });
 
+  // Break-it B5: signed out in another tab. The CSRF check answers 403 first.
+  it("says you're signed out, with a way back in, when that's why it didn't save", () => {
+    for (const status of [403, 401]) {
+      TestBed.resetTestingModule();
+      clearSignIn.mockClear();
+      const card = render(true, false);
+      const save = vi
+        .spyOn(card.access, 'saveShowAdultEvents')
+        .mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      card.tick();
+      expect(card.status()).toContain("You're signed out, so that didn't save.");
+      expect(card.status()).not.toContain('try again');
+      const link = card.element.querySelector('[role="status"] a');
+      expect(link?.textContent).toBe('Sign in');
+      expect(link?.getAttribute('href')).toBe('/login?returnUrl=%2Faccount');
+      expect(card.box()!.checked).toBe(false);
+      // Otherwise Log In would send them home as already signed in.
+      expect(clearSignIn).toHaveBeenCalledOnce();
+
+      // Any other failure still leaves them signed in.
+      save.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      card.tick();
+      expect(card.status()).toBe("That didn't save. Please try again.");
+      expect(clearSignIn).toHaveBeenCalledOnce();
+    }
+  });
+
   it('is not shown when the choice cannot be read', () => {
     const failing = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 })));
     TestBed.configureTestingModule({
@@ -81,6 +112,7 @@ describe('AdultEventsCard', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
+        AUTH,
         { provide: COMMUNITY_ACCESS, useValue: { getEventPreferences: failing } },
       ],
     });
@@ -97,6 +129,7 @@ describe('AdultEventsCard', () => {
         providers: [
           provideNoopAnimations(),
           provideCommunityAccess(true),
+          AUTH,
           { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
         ],
       });
