@@ -1,10 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   computed,
   contentChild,
   DOCUMENT,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
   TemplateRef,
@@ -46,6 +49,8 @@ export const ADULT_OK_STORAGE_KEY = 'cf_adult_ok';
 })
 export class AdultGate {
   private router = inject(Router);
+  private injector = inject(Injector);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private storage = sessionStorageOf(inject(DOCUMENT));
 
   readonly adult = input(true);
@@ -70,6 +75,16 @@ export class AdultGate {
       // Storage is off (some private modes): the answer holds for this page.
     }
     this.accepted.set(true);
+    // The button that had the focus is gone. Without this, a keyboard or
+    // screen-reader user would be sent past the page to the footer.
+    afterNextRender(() => this.focusBody(), { injector: this.injector });
+  }
+
+  // The page's own heading, so it's read out and Tab goes on from there.
+  private focusBody(): void {
+    const target = this.host.nativeElement.querySelector('h1') ?? this.host.nativeElement;
+    target.setAttribute('tabindex', '-1');
+    target.focus();
   }
 
   decline(): void {
