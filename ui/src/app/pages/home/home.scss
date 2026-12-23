@@ -111,3 +111,27 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+// The narrowest phones (320px): "CommunityFinder" and the quick links' longer
+// words don't fit at the sizes above, and pushed the page sideways.
+@media (max-width: 359px) {
+  .home-hero__title {
+    font-size: 1.7rem;
+  }
+
+  .home-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// The narrowest phones (320px): "CommunityFinder" and the quick links' longer
+// words don't fit at the sizes above, and pushed the page sideways.
+@media (max-width: 359px) {
+  .home-hero__title {
+    font-size: 1.7rem;
+  }
+
+  .home-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
