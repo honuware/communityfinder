@@ -17,6 +17,8 @@ import { APP_AUTH_ROUTES } from './core/auth-routes';
 // show-password button reads properly to a screen reader, and Google and
 // Microsoft sign-in, which the library now has, aren't offered.
 describe('the account pages', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   function render(page: Type<unknown>) {
     TestBed.configureTestingModule({
       imports: [page],
@@ -109,10 +111,12 @@ describe('the account pages', () => {
       vi.spyOn(mocks.auth, 'verify').mockImplementation(verify);
     }
     const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    // The verify page rewrites the address bar, which every spec file shares.
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     harness.detectChanges();
-    return { harness, host: harness.fixture.nativeElement as HTMLElement, toastError };
+    return { harness, host: harness.fixture.nativeElement as HTMLElement, toastError, replaceState };
   }
 
   it('tells someone logging in about the activation email', async () => {
@@ -170,9 +174,8 @@ describe('the account pages', () => {
   });
 
   it('verifies the address in the activation link, and takes the secret off the URL', async () => {
-    const replaceState = vi.spyOn(window.history, 'replaceState');
     const verify = vi.fn(() => of(undefined));
-    const { toastError } = await open('/verify?email=robin%2Bcf@example.com&secret=abc', verify);
+    const { toastError, replaceState } = await open('/verify?email=robin%2Bcf@example.com&secret=abc', verify);
     expect(verify).toHaveBeenCalledWith('robin+cf@example.com', 'abc');
     expect(replaceState).toHaveBeenCalledWith({}, '', '/verify-success');
     expect(toastError).not.toHaveBeenCalled();
