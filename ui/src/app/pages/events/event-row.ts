@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
 import { EventPhotos, LIST_THUMB_SIZE } from '../../core/services/event-photos.service';
 import { PublicEvent } from '../../core/types/events.types';
 import {
@@ -23,7 +24,7 @@ import { tagChips } from './events-view';
 // with none, the tile keeps its gradient and no image is asked for.
 @Component({
   selector: 'app-event-row',
-  imports: [RouterLink],
+  imports: [RouterLink, AdultBadge],
   templateUrl: './event-row.html',
   styleUrl: './event-row.scss',
 })

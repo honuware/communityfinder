@@ -173,8 +173,8 @@ describe('GuideHttpAccess', () => {
       from_us: 1,
       to_us: 2,
     });
-    expect(result.map((event) => event.id)).toEqual([42]);
-    expect(result[0].venue_id).toBe(7);
+    expect(result.items.map((event) => event.id)).toEqual([42]);
+    expect(result.items[0].venue_id).toBe(7);
   });
 
   it('passes a 404 through for the page to show "not found"', async () => {

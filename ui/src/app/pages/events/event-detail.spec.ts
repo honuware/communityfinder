@@ -1,3 +1,4 @@
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -319,5 +320,49 @@ describe('EventDetailPage', () => {
     expect(link(element, 'edit Edit this event')?.getAttribute('href')).toBe(
       '/admin/events?edit=117',
     );
+  });
+
+  // EV7.
+  describe('an 18+ event', () => {
+    const list = () => (TestBed.inject(AdultEventsMockStore).listed = true);
+    beforeEach(() => sessionStorage.clear());
+
+    it('asks first, shows itself on a yes, and its head says only that it is 18+', async () => {
+      configure();
+      list();
+      const { harness, element } = await open('/events/122');
+      const document = TestBed.inject(DOCUMENT);
+      const adultHead = () => {
+        expect(document.title).toContain('18+ event | ');
+        expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+          'noindex',
+        );
+        expect(document.head.querySelector('meta[name="description"]')).toBeNull();
+        expect(document.head.querySelector('meta[property^="og:"]')).toBeNull();
+        expect(jsonLd(document)).toBeNull();
+      };
+      expect(element.textContent).toContain('This event is for people 18 and older.');
+      expect(element.textContent).not.toContain('Rope Basics Workshop');
+      expect(element.querySelector('img')).toBeNull();
+      adultHead();
+
+      element.querySelector<HTMLButtonElement>('.adult-gate__accept')!.click();
+      harness.detectChanges();
+      const heading = element.querySelector('.event-detail__title');
+      expect(heading?.textContent).toContain('Rope Basics Workshop');
+      expect(heading?.querySelector('.adult-badge')?.textContent).toBe('18+');
+      adultHead();
+
+      await harness.navigateByUrl('/events/103', EventDetailPage);
+      expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+      expect(document.title).toContain('Leather Night');
+      expect(element.querySelector('.adult-badge')).toBeNull();
+    });
+
+    it("isn't found while the site lists none", async () => {
+      configure();
+      const { element } = await open('/events/122');
+      expect(element.textContent).toContain('Event not found');
+    });
   });
 });

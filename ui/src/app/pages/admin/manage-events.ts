@@ -54,7 +54,9 @@ import {
   formatEventTimeRange,
 } from '../../core/utils/events-date.utils';
 import { relationshipLabel } from '../../core/utils/submission-labels';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
 import { EditRequest, EventEditor, SavedEvent, TagChoice } from './event-editor';
+import { isTrue } from './manage-events-form';
 
 // Enough rows for the whole pending queue. Also how many of the latest
 // approved events the duplicate flag compares against.
@@ -80,6 +82,8 @@ export interface PendingEvent {
   description: string;
   url: string;
   costText: string;
+  // EV7: marked 18+.
+  adult: boolean;
   // The submission it came in on; null for one a curator or a feed entered.
   submissionId: number | null;
   // Submitted events only: listed or pending events it looks like (EV3's two
@@ -136,6 +140,7 @@ export type RejectTarget =
 @Component({
   selector: 'app-manage-events',
   imports: [
+    AdultBadge,
     NgTemplateOutlet,
     RouterLink,
     ReactiveFormsModule,
@@ -549,6 +554,7 @@ export class ManageEventsPage implements OnInit {
       description: row['description'] ?? '',
       url: row['url'] ?? '',
       costText: row['cost_text'] ?? '',
+      adult: isTrue(row['adult']),
       submissionId,
       possibleDuplicates: [],
       noLink: false,

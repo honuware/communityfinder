@@ -158,4 +158,23 @@ describe('SeriesDetailPage', () => {
     const element = await open('/events/series/nope');
     expect(text(element.querySelector('h1'))).toBe('Series not found');
   });
+
+  // EV7.
+  it('asks before showing an 18+ series, and its head says only that it is 18+', async () => {
+    configure();
+    sessionStorage.clear();
+    const access = TestBed.inject(COMMUNITY_ACCESS);
+    const detail = await firstValueFrom(access.getEventSeries('bear-happy-hour'));
+    vi.spyOn(access, 'getEventSeries').mockReturnValue(
+      of({ ...detail, series: { ...detail.series, adult: true }, gated: true }),
+    );
+    const element = await open('/events/series/bear-happy-hour', true);
+    expect(text(element)).toContain('This series is for people 18 and older.');
+    expect(text(element)).not.toContain('Bear Happy Hour');
+    expect(document.title).toContain('18+ series | ');
+    expect(document.head.querySelector('meta[name="description"]')).toBeNull();
+    element.querySelector<HTMLButtonElement>('.adult-gate__accept')!.click();
+    TestBed.tick();
+    expect(text(element.querySelector('.series-detail__title'))).toBe('Bear Happy Hour 18+');
+  });
 });

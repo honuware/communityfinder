@@ -13,81 +13,96 @@
   } @else if (failed()) {
     <p>This series couldn't be loaded. Please try again in a moment.</p>
   } @else if (detail(); as detail) {
-    @if (photoUrl(); as hero) {
-      <img class="series-detail__photo" [src]="hero" alt="" width="1200" height="630" />
-    }
-    <h1 class="series-detail__title">{{ detail.series.title }}</h1>
-    @if (whenAndWhere()) {
-      <p class="series-detail__when">{{ whenAndWhere() }}</p>
-    }
-    @if (ended()) {
-      <p class="series-detail__ended">
-        This series has {{ detail.series.status === 'moved' ? 'moved' : 'ended' }}. Its page stays
-        up for the record.
-      </p>
-    }
-    @if (detail.series.description) {
-      <p class="series-detail__description">{{ detail.series.description }}</p>
-    }
-    @if (detail.series.url) {
-      <p>
-        <a [href]="detail.series.url" target="_blank" rel="noopener nofollow">
-          Series website
-          <mat-icon class="series-detail__external" aria-hidden="true">open_in_new</mat-icon>
-        </a>
-      </p>
-    }
-    @if (chips().length) {
-      <div class="series-detail__chips">
-        @for (chip of chips(); track $index) {
-          <a
-            class="event-chip event-chip--tag"
-            routerLink="/events"
-            [queryParams]="chip.queryParams"
-          >
-            {{ chip.label }}
-          </a>
+    <!-- EV7: an 18+ series asks first; nothing below it is made until then. -->
+    <app-adult-gate
+      [adult]="detail.gated"
+      heading="18+ series"
+      message="This series is for people 18 and older."
+      backPath="/events"
+    >
+      <ng-template>
+        @if (photoUrl(); as hero) {
+          <img class="series-detail__photo" [src]="hero" alt="" width="1200" height="630" />
         }
-      </div>
-    }
+        <h1 class="series-detail__title">
+          {{ detail.series.title }}
+          @if (detail.series.adult) {
+            <app-adult-badge />
+          }
+        </h1>
+        @if (whenAndWhere()) {
+          <p class="series-detail__when">{{ whenAndWhere() }}</p>
+        }
+        @if (ended()) {
+          <p class="series-detail__ended">
+            This series has {{ detail.series.status === 'moved' ? 'moved' : 'ended' }}. Its page stays
+            up for the record.
+          </p>
+        }
+        @if (detail.series.description) {
+          <p class="series-detail__description">{{ detail.series.description }}</p>
+        }
+        @if (detail.series.url) {
+          <p>
+            <a [href]="detail.series.url" target="_blank" rel="noopener nofollow">
+              Series website
+              <mat-icon class="series-detail__external" aria-hidden="true">open_in_new</mat-icon>
+            </a>
+          </p>
+        }
+        @if (chips().length) {
+          <div class="series-detail__chips">
+            @for (chip of chips(); track $index) {
+              <a
+                class="event-chip event-chip--tag"
+                routerLink="/events"
+                [queryParams]="chip.queryParams"
+              >
+                {{ chip.label }}
+              </a>
+            }
+          </div>
+        }
 
-    <!-- CM3 §5.5: after the hero, the video, then the gallery. -->
-    @if (detail.series.video; as video) {
-      <div class="series-detail__video">
-        <app-video-embed [video]="video" [title]="detail.series.title" />
-      </div>
-    }
-    <app-photo-gallery
-      [photos]="detail.gallery"
-      [title]="detail.series.title"
-      [pageUrl]="pageUrl()"
-      targetType="series"
-      [targetId]="detail.series.id"
-    />
+        <!-- CM3 §5.5: after the hero, the video, then the gallery. -->
+        @if (detail.series.video; as video) {
+          <div class="series-detail__video">
+            <app-video-embed [video]="video" [title]="detail.series.title" />
+          </div>
+        }
+        <app-photo-gallery
+          [photos]="detail.gallery"
+          [title]="detail.series.title"
+          [pageUrl]="pageUrl()"
+          targetType="series"
+          [targetId]="detail.series.id"
+        />
 
-    <h2 class="series-detail__subtitle">Upcoming dates</h2>
-    @if (detail.upcoming.length) {
-      @for (event of detail.upcoming; track event.id) {
-        <app-event-row [event]="event" [vocabularies]="vocabularies()" [showDate]="true" />
-      }
-    } @else {
-      <p class="series-detail__none">No upcoming dates are listed.</p>
-    }
-    @if (!ended()) {
-      <app-subscribe-link
-        class="series-detail__subscribe"
-        [filters]="feedFilters()"
-        [label]="detail.series.title"
-      />
-    }
+        <h2 class="series-detail__subtitle">Upcoming dates</h2>
+        @if (detail.upcoming.length) {
+          @for (event of detail.upcoming; track event.id) {
+            <app-event-row [event]="event" [vocabularies]="vocabularies()" [showDate]="true" />
+          }
+        } @else {
+          <p class="series-detail__none">No upcoming dates are listed.</p>
+        }
+        @if (!ended()) {
+          <app-subscribe-link
+            class="series-detail__subscribe"
+            [filters]="feedFilters()"
+            [label]="detail.series.title"
+          />
+        }
 
-    <app-freshness-footer
-      [status]="detail.series.status"
-      [lastVerifiedAtUs]="detail.series.last_verified_at_us"
-      closedLabel="Ended"
-      targetType="series"
-      [targetId]="detail.series.id"
-      [pageTitle]="detail.series.title"
-    />
+        <app-freshness-footer
+          [status]="detail.series.status"
+          [lastVerifiedAtUs]="detail.series.last_verified_at_us"
+          closedLabel="Ended"
+          targetType="series"
+          [targetId]="detail.series.id"
+          [pageTitle]="detail.series.title"
+        />
+      </ng-template>
+    </app-adult-gate>
   }
 </article>

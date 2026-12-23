@@ -31,6 +31,8 @@ import {
   nowUs,
 } from '../../core/utils/events-date.utils';
 import { JSON_LD_GALLERY_IMAGES, PageMeta } from '../../core/utils/page-meta';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
+import { AdultGate } from '../../shared/components/adult-gate/adult-gate';
 import { PhotoGallery } from '../../shared/components/photo-gallery/photo-gallery';
 import { ReportListing } from '../../shared/components/report-listing/report-listing';
 import { VideoEmbed } from '../../shared/components/video-embed/video-embed';
@@ -45,7 +47,8 @@ import { tagChips } from './events-view';
 // whether one exists. A signed-in curator can also open an event that isn't
 // approved yet: it shows a preview banner, and no Add to calendar, since the
 // download serves public events only (OQ6 (c)). An event that's over says so
-// and drops Add to calendar too (EV4 §3.3).
+// and drops Add to calendar too (EV4 §3.3). An 18+ event asks before it
+// shows anything, and its head says only "18+ event" (EV7).
 @Component({
   selector: 'app-event-detail',
   imports: [
@@ -53,6 +56,8 @@ import { tagChips } from './events-view';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    AdultBadge,
+    AdultGate,
     PhotoGallery,
     ReportListing,
     VideoEmbed,

@@ -43,6 +43,10 @@
     </p>
   }
 
+  @if (adultHidden()) {
+    <app-adult-hidden-note />
+  }
+
   <div class="calendar__grid">
     @for (weekday of weekdays; track weekday) {
       <div class="calendar__weekday" aria-hidden="true">{{ weekday }}</div>
@@ -67,7 +71,10 @@
               [routerLink]="eventPath(event)"
             >
               <span class="calendar__event-time">{{ eventTime(event) }}</span>
-              {{ event.title }}
+              <span class="calendar__event-title">{{ event.title }}</span>
+              @if (event.adult) {
+                <app-adult-badge />
+              }
             </a>
           }
         </div>

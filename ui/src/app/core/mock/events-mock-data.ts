@@ -251,11 +251,15 @@ function galleryRows(match: (row: MockGalleryRow) => boolean): GalleryPhoto[] {
 }
 
 function makeSeries(
-  fields: Omit<EventSeries, 'venue_id' | 'venue_name' | 'neighborhood_slug' | 'photo' | 'video'>,
+  fields: Omit<
+    EventSeries,
+    'venue_id' | 'venue_name' | 'neighborhood_slug' | 'photo' | 'video' | 'adult'
+  > & { adult?: boolean },
   venue?: MockVenue,
 ): EventSeries {
   return {
     ...fields,
+    adult: fields.adult ?? false,
     venue_id: venue?.id ?? null,
     venue_name: venue?.name ?? '',
     neighborhood_slug: venue?.neighborhoodSlug ?? '',
@@ -289,6 +293,8 @@ interface EventSpec {
   sceneTagSlugs?: string[];
   series?: EventSeries;
   status?: EventStatus;
+  // EV7: 18+, as is any event of an 18+ series.
+  adult?: boolean;
 }
 
 function makeEvent(spec: EventSpec): MockEventRecord {
@@ -319,6 +325,7 @@ function makeEvent(spec: EventSpec): MockEventRecord {
       series_slug: series?.slug ?? '',
       series_title: series?.title ?? '',
       origin: 'manual',
+      adult: spec.adult || series?.adult || false,
       // The server's picks: own, else the series', else the venue's (OQ2),
       // and the video, own else the series' (OQ7).
       photo:
@@ -562,6 +569,22 @@ export function buildEventsMockData(now: number): EventsMockData {
       locationText: 'Volunteer Park, near the water tower',
       costText: 'Free',
       categorySlugs: ['pride', 'community'],
+    }),
+  );
+
+  // The server's sample 18+ event (EV7): not public until an admin turns on
+  // "List 18+ events", then behind the 18+ gate.
+  events.push(
+    makeEvent({
+      id: 122,
+      title: 'Rope Basics Workshop',
+      startsAtUs: at(14, 19),
+      durationHours: 2,
+      venue: DRIFTWOOD_HALL,
+      description: 'An introduction to rope for beginners. Bring a partner or come alone.',
+      costText: '$20',
+      categorySlugs: ['community'],
+      adult: true,
     }),
   );
 

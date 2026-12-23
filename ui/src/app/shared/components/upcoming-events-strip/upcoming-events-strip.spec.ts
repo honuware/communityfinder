@@ -64,7 +64,7 @@ describe('UpcomingEventsStrip', () => {
 
   it('renders nothing when nothing is coming up', () => {
     vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
-      of({ items: [], from_us: 0, to_us: 0 }),
+      of({ items: [], from_us: 0, to_us: 0, adult_hidden: true }),
     );
     expect(render().children.length).toBe(0);
   });

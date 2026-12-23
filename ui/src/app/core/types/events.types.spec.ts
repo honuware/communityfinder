@@ -108,7 +108,7 @@ describe('events.types', () => {
 
   describe('normalizeEvent', () => {
     it('keeps a full event as it is', () => {
-      expect(normalizeEvent(WIRE_EVENT)).toEqual(WIRE_EVENT);
+      expect(normalizeEvent(WIRE_EVENT)).toEqual({ ...WIRE_EVENT, adult: false });
     });
 
     it('maps the server\'s "" for "none" to null', () => {
@@ -160,7 +160,12 @@ describe('events.types', () => {
     expect(past.items.map((event) => event.id)).toEqual([42]);
     expect(past.has_more).toBe(true);
     expect(past.since_us).toBe(100);
-    expect(normalizePastEvents({})).toEqual({ items: [], has_more: false, since_us: 0 });
+    expect(normalizePastEvents({})).toEqual({
+      items: [],
+      has_more: false,
+      since_us: 0,
+      adult_hidden: false,
+    });
   });
 
   it('reads the event settings, a missing or unusable one as its default', () => {
@@ -169,10 +174,15 @@ describe('events.types', () => {
         archived_events_visible_days: 90,
         events_show_past_by_default: true,
       }),
-    ).toEqual({ archived_events_visible_days: 90, events_show_past_by_default: true });
+    ).toEqual({
+      archived_events_visible_days: 90,
+      events_show_past_by_default: true,
+      adult_events_listed: false,
+    });
     expect(normalizeEventSettings({})).toEqual({
       archived_events_visible_days: 365,
       events_show_past_by_default: false,
+      adult_events_listed: false,
     });
     for (const days of [0, -5, 1.5, 'a year']) {
       expect(normalizeEventSettings({ archived_events_visible_days: days })).toEqual(
@@ -202,9 +212,10 @@ describe('events.types', () => {
       scene_tag_slugs: ['trans'],
     };
     const list = normalizeEventSeriesList({ items: [wireSeries] });
-    expect(list).toHaveLength(1);
-    expect(list[0].venue_id).toBeNull();
-    expect(list[0].last_verified_at_us).toBeNull();
+    expect(list.items).toHaveLength(1);
+    expect(list.adult_hidden).toBe(false);
+    expect(list.items[0].venue_id).toBeNull();
+    expect(list.items[0].last_verified_at_us).toBeNull();
 
     const detail = normalizeEventSeriesDetail({ series: wireSeries, upcoming: [WIRE_EVENT] });
     expect(detail.series.slug).toBe('t4t');
@@ -334,5 +345,18 @@ describe('events.types', () => {
         '?offset=40&limit=20&category=drag&scene=bear&neighborhood=capitol-hill&venue_id=7&series_id=3',
       );
     });
+  });
+
+  // EV7.
+  it('reads the 18+ marks, and gates anything 18+ when the reply leaves that out', () => {
+    const adult = { ...WIRE_EVENT, adult: true };
+    expect(normalizeEvent(WIRE_EVENT).adult).toBe(false);
+    expect(normalizeEvent(adult).adult).toBe(true);
+    expect(normalizeEventDetail({ ...adult, gated: true }).gated).toBe(true);
+    expect(normalizeEventDetail({ ...adult, gated: false }).gated).toBe(false);
+    expect(normalizeEventDetail(adult).gated).toBe(true);
+    expect(normalizeEventDetail(WIRE_EVENT).gated).toBe(false);
+    expect(normalizeUpcomingEvents({ items: [], adult_hidden: true }).adult_hidden).toBe(true);
+    expect(normalizeUpcomingEvents({ items: [] }).adult_hidden).toBe(false);
   });
 });

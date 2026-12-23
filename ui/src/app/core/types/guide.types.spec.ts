@@ -120,7 +120,11 @@ describe('guide.types', () => {
   });
 
   it("keeps only the guide's fields from Stream A's upcoming events", () => {
-    const [event] = normalizeGuideEvents({
+    const {
+      items: [event],
+      adult_hidden,
+    } = normalizeGuideEvents({
+      adult_hidden: true,
       items: [
         {
           id: 42,
@@ -136,6 +140,7 @@ describe('guide.types', () => {
       from_us: 1,
       to_us: 2,
     });
+    expect(adult_hidden).toBe(true);
     expect(event).toEqual({
       id: 42,
       title: 'Bear Happy Hour',
@@ -146,6 +151,7 @@ describe('guide.types', () => {
       location_text: 'A trailhead',
       cost_text: '',
       scene_tag_slugs: [],
+      adult: false,
     });
   });
 

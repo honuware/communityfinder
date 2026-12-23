@@ -1,3 +1,6 @@
+import { of } from 'rxjs';
+import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
+import { normalizeEventSeriesList } from '../../core/types/events.types';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -44,5 +47,26 @@ describe('SeriesIndexPage', () => {
     expect(element.querySelector('.series-index__name')?.getAttribute('href')).toBe(
       '/events/series/bear-happy-hour',
     );
+  });
+
+  // EV7.
+  it('marks an 18+ series, and says when any were left out', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'events', children: routes }]),
+        provideNoopAnimations(),
+        provideCommunityAccess(true),
+      ],
+    });
+    const series = normalizeEventSeriesList({
+      items: [{ id: 1, title: 'Rope Night', slug: 'rope-night', adult: true }],
+      adult_hidden: true,
+    });
+    vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getEventSeriesList').mockReturnValue(of(series));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/events/series', SeriesIndexPage);
+    const element = harness.routeNativeElement as HTMLElement;
+    expect(text(element.querySelector('.series-index__item .adult-badge')!)).toBe('18+');
+    expect(text(element)).toContain('18+ events are hidden.');
   });
 });

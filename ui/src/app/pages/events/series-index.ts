@@ -8,12 +8,14 @@ import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { EventSeries } from '../../core/types/events.types';
 import { seriesPagePath } from '../../core/utils/event-links';
 import { PageMeta } from '../../core/utils/page-meta';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 
 // /events/series — the recurring series that are still running, by title.
 // Ended and moved ones keep their own pages but leave this index.
 @Component({
   selector: 'app-series-index',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, AdultBadge, AdultHiddenNote],
   templateUrl: './series-index.html',
   styleUrl: './series-index.scss',
 })
@@ -25,6 +27,7 @@ export class SeriesIndexPage implements OnInit {
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly series = signal<EventSeries[]>([]);
+  readonly adultHidden = signal(false);
 
   ngOnInit(): void {
     this.pageMeta.set({
@@ -38,8 +41,9 @@ export class SeriesIndexPage implements OnInit {
       .getEventSeriesList()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (series) => {
-          this.series.set(series);
+        next: (index) => {
+          this.series.set(index.items);
+          this.adultHidden.set(index.adult_hidden);
           this.loading.set(false);
         },
         error: () => {

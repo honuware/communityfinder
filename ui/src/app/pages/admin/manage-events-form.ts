@@ -32,6 +32,8 @@ export interface EventFormValue {
   costText: string;
   // CM3: a YouTube or Vimeo link as pasted; saved in its canonical form.
   videoUrl: string;
+  // EV7: for people 18 and older.
+  adult: boolean;
 }
 
 export const EMPTY_EVENT_FORM: EventFormValue = {
@@ -47,6 +49,7 @@ export const EMPTY_EVENT_FORM: EventFormValue = {
   url: '',
   costText: '',
   videoUrl: '',
+  adult: false,
 };
 
 // A new event's times start at 10 AM – 11 AM (Mason, 12/5/2026), with no date.
@@ -226,6 +229,11 @@ export function nextDayEndNote(value: EventTimesValue): string {
   return `Ends the next day: ${formatEventShortDate(times.endsAtUs)}, ${formatEventTime(times.endsAtUs)}.`;
 }
 
+// A yes/no column as a table read sends it: Postgres' "t", or "true".
+export function isTrue(value: string | undefined): boolean {
+  return value === 't' || value === 'true';
+}
+
 // An `events` row (every value a string, as the generic table read sends it)
 // → the form. An event with an end loads with its end date filled in, as a
 // new one's is once its start date is picked; one with no end loads blank.
@@ -248,6 +256,7 @@ export function eventFormFromRow(row: Record<string, string>): EventFormValue {
     url: row['url'] ?? '',
     costText: row['cost_text'] ?? '',
     videoUrl: row['video_url'] ?? '',
+    adult: isTrue(row['adult']),
   };
 }
 
@@ -276,6 +285,7 @@ export function eventRowValue(
     url: value.url.trim(),
     cost_text: value.costText.trim(),
     video_url: videoUrl,
+    adult: String(value.adult),
   };
 }
 
@@ -302,7 +312,9 @@ export function rowForCreate(row: EventRowValue, createdByPersonId: number | nul
 export function rowChanges(row: EventRowValue, original: Record<string, string>): EventRowValue {
   const changes: EventRowValue = {};
   for (const [column, value] of Object.entries(row)) {
-    if ((original[column] ?? '') !== value) {
+    const before =
+      column === 'adult' ? String(isTrue(original[column])) : (original[column] ?? '');
+    if (before !== value) {
       changes[column] = value;
     }
   }

@@ -17,6 +17,8 @@ import {
   pacificWallClockToUs,
 } from '../../core/utils/events-date.utils';
 import { PageMeta } from '../../core/utils/page-meta';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 import {
   addMonths,
   bucketEventsByDay,
@@ -50,6 +52,8 @@ export const SHOW_PAST_STORAGE_KEY = 'cf_calendar_show_past';
     MatIconModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
+    AdultBadge,
+    AdultHiddenNote,
   ],
   templateUrl: './events-calendar.html',
   styleUrl: './events-calendar.scss',
@@ -72,6 +76,8 @@ export class EventsCalendarPage implements OnInit {
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly events = signal<PublicEvent[]>([]);
+  // EV7: whether this month's 18+ events were left out.
+  readonly adultHidden = signal(false);
   readonly showPast = signal(false);
   // The month the past-events window starts in; this month until the
   // settings arrive.
@@ -185,10 +191,12 @@ export class EventsCalendarPage implements OnInit {
       .subscribe({
         next: (upcoming) => {
           this.events.set(upcoming.items);
+          this.adultHidden.set(upcoming.adult_hidden);
           this.loading.set(false);
         },
         error: () => {
           this.events.set([]);
+          this.adultHidden.set(false);
           this.failed.set(true);
           this.loading.set(false);
         },

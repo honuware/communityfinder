@@ -129,7 +129,11 @@ describe('CommunityHttpAccess (events)', () => {
       events_show_past_by_default: true,
     });
     expect(url).toBe('/api/events/settings');
-    expect(result).toEqual({ archived_events_visible_days: 90, events_show_past_by_default: true });
+    expect(result).toEqual({
+      archived_events_visible_days: 90,
+      events_show_past_by_default: true,
+      adult_events_listed: false,
+    });
   });
 
   it('reads one event', async () => {
@@ -158,7 +162,7 @@ describe('CommunityHttpAccess (events)', () => {
     const series = { id: 3, title: 'T4T', slug: 't4t', status: 'open' };
     const list = await answer(http, access.getEventSeriesList(), { items: [series] });
     expect(list.url).toBe('/api/event_series');
-    expect(list.result.map((s) => s.slug)).toEqual(['t4t']);
+    expect(list.result.items.map((s) => s.slug)).toEqual(['t4t']);
 
     const page = await answer(http, access.getEventSeries('t4t'), {
       series,

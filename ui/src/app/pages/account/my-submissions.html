@@ -16,7 +16,12 @@
   } @else {
     @for (submission of submissions(); track submission.id) {
       <mat-card appearance="outlined" class="my-submissions__card" [attr.data-id]="submission.id">
-        <h2 class="my-submissions__heading">{{ heading(submission) }}</h2>
+        <h2 class="my-submissions__heading">
+          {{ heading(submission) }}
+          @if (isAdult(submission)) {
+            <app-adult-badge />
+          }
+        </h2>
         <p class="my-submissions__hint">
           Sent {{ sentOn(submission) }} · {{ relationship(submission) }}
           @if (submission.regular_thing) {

@@ -26,6 +26,16 @@ class Host {
   readonly adult = signal(true);
 }
 
+@Component({
+  imports: [AdultGate, GatedBody],
+  template: `
+    <app-adult-gate heading="18+ event" message="For adults." backPath="/events">
+      <ng-template><app-gated-body /></ng-template>
+    </app-adult-gate>
+  `,
+})
+class EventHost {}
+
 function render(adult = true) {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(Host);
@@ -101,5 +111,19 @@ describe('AdultGate', () => {
     expect(page.gate()).not.toBeNull();
     page.click('.adult-gate__accept');
     expect(page.body()).not.toBeNull();
+  });
+
+  // EV7.
+  it("takes a page's own words and way back", () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(EventHost);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toBe('18+ event');
+    expect(element.textContent).toContain('For adults.');
+    expect(element.textContent).not.toContain('This part of the guide');
+    element.querySelector<HTMLButtonElement>('.adult-gate__decline')!.click();
+    expect(navigate).toHaveBeenCalledWith('/events');
   });
 });

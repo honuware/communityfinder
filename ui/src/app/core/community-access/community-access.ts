@@ -3,7 +3,7 @@ import { Observable } from 'rxjs';
 import {
   Category,
   EventDetail,
-  EventSeries,
+  EventSeriesIndex,
   EventSeriesDetail,
   EventSettings,
   Neighborhood,
@@ -83,7 +83,7 @@ export interface CommunityAccess {
   // otherwise.
   getEvent(id: number): Observable<EventDetail>;
   // GET /api/event_series — the active series, by title.
-  getEventSeriesList(): Observable<EventSeries[]>;
+  getEventSeriesList(): Observable<EventSeriesIndex>;
   // GET /api/event_series/<slug> — any series, ended ones included, with its
   // upcoming events; a 404 HttpErrorResponse for an unknown slug.
   getEventSeries(slug: string): Observable<EventSeriesDetail>;

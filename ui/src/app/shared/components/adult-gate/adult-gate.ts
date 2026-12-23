@@ -31,8 +31,12 @@ export const ADULT_OK_STORAGE_KEY = 'cf_adult_ok';
 // `adult` defaults to true. Pages pass a listing's flag, so the same wrapper
 // passes non-adult content straight through.
 //
-// Whether adult pages should also carry a noindex tag is RT4's site-wide
-// call (GD3 OQ4); nothing here sets one.
+// The words and the way back are the guide's unless a page gives its own, as
+// the event and series pages do (EV7). One answer covers both.
+//
+// Whether the guide's adult pages should also carry a noindex tag is RT4's
+// site-wide call (GD3 OQ4); nothing here sets one. An 18+ event's page does
+// (PageMeta.setAdultPage).
 @Component({
   selector: 'app-adult-gate',
   imports: [NgTemplateOutlet, MatButtonModule],
@@ -44,6 +48,12 @@ export class AdultGate {
   private storage = sessionStorageOf(inject(DOCUMENT));
 
   readonly adult = input(true);
+  readonly heading = input('18+ section');
+  readonly message = input(
+    "This part of the guide covers adult venues and topics. It's for people 18 and older.",
+  );
+  // Where "Take me back" goes.
+  readonly backPath = input('/guide');
   readonly body = contentChild.required(TemplateRef);
 
   private readonly accepted = signal(readAccepted(this.storage));
@@ -59,7 +69,7 @@ export class AdultGate {
   }
 
   decline(): void {
-    void this.router.navigateByUrl('/guide');
+    void this.router.navigateByUrl(this.backPath());
   }
 }
 

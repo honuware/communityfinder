@@ -9,7 +9,7 @@ import {
   categoriesFromRows,
   Category,
   EventDetail,
-  EventSeries,
+  EventSeriesIndex,
   EventSeriesDetail,
   EventSettings,
   Neighborhood,
@@ -85,7 +85,7 @@ export class CommunityHttpAccess implements CommunityAccess {
       .pipe(map(normalizeEventDetail));
   }
 
-  getEventSeriesList(): Observable<EventSeries[]> {
+  getEventSeriesList(): Observable<EventSeriesIndex> {
     return this.http
       .get<unknown>(`${this.apiBase}/event_series`, { withCredentials: true })
       .pipe(map(normalizeEventSeriesList));

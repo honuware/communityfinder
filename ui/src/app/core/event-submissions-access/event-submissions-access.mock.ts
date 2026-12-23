@@ -360,6 +360,7 @@ export class EventSubmissionsMockAccess implements EventSubmissionsAccess {
                   url: request.url ?? '',
                   cost_text: request.cost_text ?? '',
                   video_url: videoUrl,
+                  adult: request.adult ? 't' : 'f',
                   series_id: '',
                   origin: 'user_submitted',
                   status: 'pending',
@@ -558,6 +559,7 @@ function toMySubmission(
         state: dateState(event),
         has_photo: eventIdsWithPhoto.has(event['id']),
         video: video.ok ? video.video : null,
+        adult: event['adult'] === 't' || event['adult'] === 'true',
       };
     })
     .sort((a, b) => a.starts_at_us - b.starts_at_us || a.event_id - b.event_id);

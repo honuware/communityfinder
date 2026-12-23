@@ -23,6 +23,7 @@ import { EventsFeedFilters } from '../../core/utils/event-links';
 import { nowUs } from '../../core/utils/events-date.utils';
 import { PageMeta } from '../../core/utils/page-meta';
 import { EventRow } from './event-row';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 import {
   EMPTY_LIST_FILTERS,
   EventsView,
@@ -58,6 +59,7 @@ import { SubscribeLink } from './subscribe-link';
     MatIconModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    AdultHiddenNote,
     EventRow,
     SubscribeLink,
   ],
@@ -87,18 +89,27 @@ export class EventsListPage implements OnInit {
   private readonly upcomingLoading = signal(true);
   private readonly upcomingFailed = signal(false);
   readonly events = signal<PublicEvent[]>([]);
+  private readonly upcomingAdultHidden = signal(false);
 
   // The past list: the pages fetched so far for the current filters.
   private readonly pastLoading = signal(true);
   private readonly pastFailed = signal(false);
   readonly pastEvents = signal<PublicEvent[]>([]);
   readonly pastHasMore = signal(false);
+  private readonly pastAdultHidden = signal(false);
   readonly loadingMore = signal(false);
   readonly moreFailed = signal(false);
 
   readonly isPast = computed(() => this.view() === 'past');
   readonly loading = computed(() => (this.isPast() ? this.pastLoading() : this.upcomingLoading()));
   readonly failed = computed(() => (this.isPast() ? this.pastFailed() : this.upcomingFailed()));
+  // EV7: whether 18+ events were left out of the list on screen.
+  readonly adultHidden = computed(
+    () =>
+      !this.loading() &&
+      !this.failed() &&
+      (this.isPast() ? this.pastAdultHidden() : this.upcomingAdultHidden()),
+  );
   readonly rawItemCount = computed(() => this.events().length);
   readonly groups = computed(() =>
     this.isPast()
@@ -181,6 +192,7 @@ export class EventsListPage implements OnInit {
       .subscribe({
         next: (upcoming) => {
           this.events.set(upcoming.items);
+          this.upcomingAdultHidden.set(upcoming.adult_hidden);
           this.upcomingLoading.set(false);
         },
         error: () => {
@@ -208,6 +220,7 @@ export class EventsListPage implements OnInit {
         next: (page) => {
           this.pastEvents.set(offset === 0 ? page.items : [...this.pastEvents(), ...page.items]);
           this.pastHasMore.set(page.has_more);
+          this.pastAdultHidden.set(page.adult_hidden);
           this.pastLoading.set(false);
           this.loadingMore.set(false);
         },

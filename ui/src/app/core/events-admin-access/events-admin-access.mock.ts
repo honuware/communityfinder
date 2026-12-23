@@ -3,6 +3,7 @@ import { forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { FilterPair, HONUWARE_CRUD_ACCESS } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { SubmissionProblem } from '../event-submissions-access/event-submissions-access';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { GallerySettingsMockStore } from '../mock/gallery-settings-mock-store';
 import { PastEventSettingsMockStore } from '../mock/past-event-settings-mock-store';
 import { SubmissionSettingsMockStore } from '../mock/submission-settings-mock-store';
@@ -18,6 +19,7 @@ import {
   GALLERY_CREDIT_MAX,
   GALLERY_FULL,
   GalleryProblem,
+  AdultEventSettings,
   GallerySettings,
   NewGalleryPhoto,
   PastEventSettings,
@@ -50,6 +52,7 @@ export class EventsAdminMockAccess implements EventsAdminAccess {
   private settingsStore = inject(SubmissionSettingsMockStore);
   private pastSettingsStore = inject(PastEventSettingsMockStore);
   private gallerySettingsStore = inject(GallerySettingsMockStore);
+  private adultEventsStore = inject(AdultEventsMockStore);
 
   reviewEvent(
     eventId: number,
@@ -133,6 +136,15 @@ export class EventsAdminMockAccess implements EventsAdminAccess {
   saveGallerySettings(maxPhotos: number): Observable<GallerySettings> {
     const refused = this.gallerySettingsStore.save(maxPhotos);
     return refused ? throwError(() => refused) : of(this.gallerySettingsStore.settings());
+  }
+
+  getAdultEventSettings(): Observable<AdultEventSettings> {
+    return of({ adult_events_listed: this.adultEventsStore.listed });
+  }
+
+  saveAdultEventSettings(settings: AdultEventSettings): Observable<AdultEventSettings> {
+    this.adultEventsStore.listed = settings.adult_events_listed;
+    return this.getAdultEventSettings();
   }
 
   // EventGalleryHelper::AddGalleryPhoto's checks, in its order: one parent
@@ -222,6 +234,7 @@ export class EventsAdminMockAccess implements EventsAdminAccess {
       map(({ events, venues, series }) => {
         const now = nowUs();
         const venueNames = new Map(venues.map((row) => [row['id'], row['name'] ?? '']));
+        const seriesById = new Map(series.map((row) => [row['id'], row]));
         const seriesTitles = new Map(series.map((row) => [row['id'], row['title'] ?? '']));
         const notOver = (row: Record<string, string>) =>
           (row['ends_at_us']
@@ -251,6 +264,9 @@ export class EventsAdminMockAccess implements EventsAdminAccess {
           location_text: row['location_text'] ?? '',
           series_title: seriesTitles.get(row['series_id']) ?? '',
           status: (row['status'] ?? 'pending') as EventStatus,
+          adult: [row, seriesById.get(row['series_id'])].some(
+            (item) => item?.['adult'] === 't' || item?.['adult'] === 'true',
+          ),
         }));
       }),
     );

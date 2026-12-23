@@ -72,6 +72,8 @@ export interface PublicEvent {
   series_slug: string;
   series_title: string;
   origin: EventOrigin;
+  // EV7: for people 18 and older, by its own mark or its series'.
+  adult: boolean;
   // CM3: the photo it shows (its own, else its series', else its venue's)
   // and its video (its own, else its series'); null for none.
   photo: PhotoRef | null;
@@ -86,7 +88,15 @@ export interface PublicEvent {
 // series'. Only the detail read carries it, not the lists.
 export interface EventDetail extends PublicEvent {
   gallery: GalleryPhoto[];
+  // EV7: whether the page asks "18 or older?" first. The server decides: an
+  // 18+ event, unless this member turned 18+ events on or a curator is
+  // previewing it.
+  gated: boolean;
 }
+
+// EV7: what counts as 18+, said beside every "18+" checkbox.
+export const ADULT_MARK_HINT =
+  "Nudity, sex, kink, or an adult venue's own event. A 21+ bar night or a drag show isn't 18+ by itself.";
 
 // Whether the public can see it (EV4 OQ3): approved, or archived ("past and
 // settled," still readable). No status means the server sent the public view,
@@ -102,6 +112,9 @@ export interface UpcomingEvents {
   items: PublicEvent[];
   from_us: number;
   to_us: number;
+  // EV7: whether 18+ events that match were left out of `items`. Only that
+  // there are some, never how many. False while the site lists none.
+  adult_hidden: boolean;
 }
 
 // The upcoming list's query string. Every field is optional: no window means
@@ -132,6 +145,8 @@ export interface PastEvents {
   items: PublicEvent[];
   has_more: boolean;
   since_us: number;
+  // EV7: as on UpcomingEvents.
+  adult_hidden: boolean;
 }
 
 // The past list's query string: paging plus the upcoming list's filters.
@@ -155,12 +170,15 @@ export const PAST_EVENTS_MAX_PAGE_SIZE = 50;
 export interface EventSettings {
   archived_events_visible_days: number;
   events_show_past_by_default: boolean;
+  // EV7: whether the site lists 18+ events at all.
+  adult_events_listed: boolean;
 }
 
 // The server's defaults, for when the settings can't be read.
 export const DEFAULT_EVENT_SETTINGS: EventSettings = {
   archived_events_visible_days: 365,
   events_show_past_by_default: false,
+  adult_events_listed: false,
 };
 
 // A recurring series (GET /api/event_series, /api/event_series/<slug>). The
@@ -179,9 +197,18 @@ export interface EventSeries {
   last_verified_at_us: number | null;
   category_slugs: string[];
   scene_tag_slugs: string[];
+  // EV7: every event in it is 18+ too.
+  adult: boolean;
   // CM3: its own photo, else its venue's; its own video. null for none.
   photo: PhotoRef | null;
   video: VideoRef | null;
+}
+
+// GET /api/event_series: the active series, by title.
+export interface EventSeriesIndex {
+  items: EventSeries[];
+  // EV7: as on UpcomingEvents.
+  adult_hidden: boolean;
 }
 
 // GET /api/event_series/<slug>: the series plus its upcoming approved events
@@ -190,6 +217,8 @@ export interface EventSeriesDetail {
   series: EventSeries;
   upcoming: PublicEvent[];
   gallery: GalleryPhoto[];
+  // EV7: as on EventDetail.
+  gated: boolean;
 }
 
 // The shared vocabularies (GD1 §1–§3). Read through the framework's generic
@@ -326,6 +355,7 @@ export function normalizeEvent(value: unknown): PublicEvent {
     series_slug: toText(raw['series_slug']),
     series_title: toText(raw['series_title']),
     origin: toText(raw['origin']) as EventOrigin,
+    adult: raw['adult'] === true,
     photo: toPhotoRef(raw['photo']),
     video: toVideoRef(raw['video']),
   };
@@ -336,8 +366,16 @@ export function normalizeEvent(value: unknown): PublicEvent {
   return event;
 }
 
+// A reply that says nothing about the gate gets one on anything 18+, so the
+// page never shows what it should have asked about.
+function isGated(raw: Raw, adult: boolean): boolean {
+  return raw['gated'] === undefined ? adult : raw['gated'] === true;
+}
+
 export function normalizeEventDetail(value: unknown): EventDetail {
-  return { ...normalizeEvent(value), gallery: normalizeGallery(asRaw(value)['gallery']) };
+  const raw = asRaw(value);
+  const event = normalizeEvent(value);
+  return { ...event, gallery: normalizeGallery(raw['gallery']), gated: isGated(raw, event.adult) };
 }
 
 export function normalizeEvents(value: unknown): PublicEvent[] {
@@ -350,6 +388,7 @@ export function normalizeUpcomingEvents(value: unknown): UpcomingEvents {
     items: normalizeEvents(raw['items']),
     from_us: toNumber(raw['from_us']),
     to_us: toNumber(raw['to_us']),
+    adult_hidden: raw['adult_hidden'] === true,
   };
 }
 
@@ -359,6 +398,7 @@ export function normalizePastEvents(value: unknown): PastEvents {
     items: normalizeEvents(raw['items']),
     has_more: raw['has_more'] === true,
     since_us: toNumber(raw['since_us']),
+    adult_hidden: raw['adult_hidden'] === true,
   };
 }
 
@@ -372,6 +412,7 @@ export function normalizeEventSettings(value: unknown): EventSettings {
         ? days
         : DEFAULT_EVENT_SETTINGS.archived_events_visible_days,
     events_show_past_by_default: raw['events_show_past_by_default'] === true,
+    adult_events_listed: raw['adult_events_listed'] === true,
   };
 }
 
@@ -391,23 +432,30 @@ export function normalizeEventSeries(value: unknown): EventSeries {
     last_verified_at_us: toOptionalNumber(raw['last_verified_at_us']),
     category_slugs: toSlugs(raw['category_slugs']),
     scene_tag_slugs: toSlugs(raw['scene_tag_slugs']),
+    adult: raw['adult'] === true,
     photo: toPhotoRef(raw['photo']),
     video: toVideoRef(raw['video']),
   };
 }
 
-// GET /api/event_series → { items: [...] }.
-export function normalizeEventSeriesList(value: unknown): EventSeries[] {
-  const items = asRaw(value)['items'];
-  return Array.isArray(items) ? items.map(normalizeEventSeries) : [];
+// GET /api/event_series → { items: [...], adult_hidden }.
+export function normalizeEventSeriesList(value: unknown): EventSeriesIndex {
+  const raw = asRaw(value);
+  const items = raw['items'];
+  return {
+    items: Array.isArray(items) ? items.map(normalizeEventSeries) : [],
+    adult_hidden: raw['adult_hidden'] === true,
+  };
 }
 
 export function normalizeEventSeriesDetail(value: unknown): EventSeriesDetail {
   const raw = asRaw(value);
+  const series = normalizeEventSeries(raw['series']);
   return {
-    series: normalizeEventSeries(raw['series']),
+    series,
     upcoming: normalizeEvents(raw['upcoming']),
     gallery: normalizeGallery(raw['gallery']),
+    gated: isGated(raw, series.adult),
   };
 }
 

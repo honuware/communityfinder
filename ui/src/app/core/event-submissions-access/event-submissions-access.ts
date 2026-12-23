@@ -33,6 +33,8 @@ export interface SubmissionRequest {
   // CM3: one YouTube or Vimeo link, stored canonical on every date. Refused
   // with BAD_VIDEO_URL or VIDEO_HOST_NOT_SUPPORTED on field "video_url".
   video_url?: string;
+  // EV7: for people 18 and older; goes on every date.
+  adult?: boolean;
   agreed: boolean;
   website?: string;
 }
@@ -79,6 +81,8 @@ export interface MySubmissionDate {
   // curator added; not its venue's), and its video, or null.
   has_photo: boolean;
   video: VideoRef | null;
+  // EV7: marked 18+.
+  adult: boolean;
 }
 
 // GET /api/event_submissions/mine: newest first, dates in start order. No

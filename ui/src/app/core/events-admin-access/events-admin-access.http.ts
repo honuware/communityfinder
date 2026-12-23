@@ -6,6 +6,7 @@ import { toSubmissionProblem } from '../event-submissions-access/event-submissio
 import {
   CuratorEventMatch,
   EventsAdminAccess,
+  AdultEventSettings,
   GallerySettings,
   NewGalleryPhoto,
   PastEventSettings,
@@ -109,6 +110,22 @@ export class EventsAdminHttpAccess implements EventsAdminAccess {
         { event_gallery_max_photos: maxPhotos },
         { withCredentials: true },
       )
+      .pipe(catchError((error) => throwError(() => toSubmissionProblem(error))));
+  }
+
+  getAdultEventSettings(): Observable<AdultEventSettings> {
+    return this.http
+      .get<AdultEventSettings>(`${this.apiBase}/admin/adult_event_settings`, {
+        withCredentials: true,
+      })
+      .pipe(catchError((error) => throwError(() => toSubmissionProblem(error))));
+  }
+
+  saveAdultEventSettings(settings: AdultEventSettings): Observable<AdultEventSettings> {
+    return this.http
+      .put<AdultEventSettings>(`${this.apiBase}/admin/adult_event_settings`, settings, {
+        withCredentials: true,
+      })
       .pipe(catchError((error) => throwError(() => toSubmissionProblem(error))));
   }
 

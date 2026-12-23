@@ -5,6 +5,7 @@ import { COMMUNITY_ACCESS } from '../../../core/community-access/community-acces
 import { PublicEvent } from '../../../core/types/events.types';
 import { eventPagePath } from '../../../core/utils/event-links';
 import { formatEventShortDate, formatEventTime } from '../../../core/utils/events-date.utils';
+import { AdultBadge } from '../adult-badge/adult-badge';
 
 // The next few events, compact, for the home page (EV2 OQ4 / §3.9): date and
 // time, title, place, and a link to the full list. Self-contained: it does
@@ -13,7 +14,7 @@ import { formatEventShortDate, formatEventTime } from '../../../core/utils/event
 // home-page restyle mounts it into its own slot.
 @Component({
   selector: 'app-upcoming-events-strip',
-  imports: [RouterLink],
+  imports: [RouterLink, AdultBadge],
   templateUrl: './upcoming-events-strip.html',
   styleUrl: './upcoming-events-strip.scss',
 })

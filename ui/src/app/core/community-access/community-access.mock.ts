@@ -16,11 +16,13 @@ import {
   mockGalleryFor,
   mockSeriesGallery,
 } from '../mock/events-mock-data';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { PastEventSettingsMockStore } from '../mock/past-event-settings-mock-store';
 import {
   Category,
   EventDetail,
   EventSeries,
+  EventSeriesIndex,
   EventSeriesDetail,
   EventSettings,
   EventStatus,
@@ -148,12 +150,16 @@ function matchesQuery(event: PublicEvent, query: UpcomingEventsQuery | PastEvent
 // what isn't public. The dataset is built once, relative to when the app
 // started. The window comes from the shared PastEventSettingsMockStore, which
 // the admin mock saves to; a spec that builds the mock by hand gets its own.
+// 18+ events (EV7) follow the server's rule too: with the switch off they
+// aren't public at all; with it on, a list leaves them out and says so, and
+// one's own page is served, gated.
 @Injectable()
 export class CommunityMockAccess implements CommunityAccess {
   private readonly data = buildEventsMockData(nowUs());
 
   constructor(
     private readonly pastEventSettings: PastEventSettingsMockStore = new PastEventSettingsMockStore(),
+    private readonly adultEvents: AdultEventsMockStore = new AdultEventsMockStore(),
   ) {}
 
   getHealth(): Observable<HealthInfo> {
@@ -203,10 +209,13 @@ export class CommunityMockAccess implements CommunityAccess {
       query.to_us ?? 0,
       this.pastEventSettings.visibleDays,
     );
+    const matches = this.upcoming(window.fromUs, window.toUs, query);
+    const items = this.listable(matches);
     return of({
-      items: this.upcoming(window.fromUs, window.toUs, query),
+      items,
       from_us: window.fromUs,
       to_us: window.toUs,
+      adult_hidden: items.length < matches.length,
     });
   }
 
@@ -216,18 +225,23 @@ export class CommunityMockAccess implements CommunityAccess {
     const requested = query.limit && query.limit > 0 ? query.limit : PAST_EVENTS_PAGE_SIZE;
     const limit = Math.min(Math.max(requested, 1), PAST_EVENTS_MAX_PAGE_SIZE);
     const offset = Math.max(query.offset ?? 0, 0);
-    const matches = this.visible()
+    const all = this.visible()
       .filter((event) => event.starts_at_us < now && matchesQuery(event, query))
       .sort((a, b) => b.starts_at_us - a.starts_at_us || b.id - a.id);
+    const matches = this.listable(all);
     return of({
       items: matches.slice(offset, offset + limit).map((event) => structuredClone(event)),
       has_more: matches.length > offset + limit,
       since_us: this.cutoffUs(now),
+      adult_hidden: matches.length < all.length,
     });
   }
 
   getEventSettings(): Observable<EventSettings> {
-    return of(this.pastEventSettings.publicSettings());
+    return of({
+      ...this.pastEventSettings.publicSettings(),
+      adult_events_listed: this.adultEvents.listed,
+    });
   }
 
   // With its gallery (CM3): its own, else its series'. Only public events
@@ -235,27 +249,37 @@ export class CommunityMockAccess implements CommunityAccess {
   getEvent(id: number): Observable<EventDetail> {
     const event = this.visible().find((candidate) => candidate.id === id);
     return event
-      ? of({ ...structuredClone(event), gallery: mockGalleryFor(event.id, event.series_id) })
+      ? of({
+          ...structuredClone(event),
+          gallery: mockGalleryFor(event.id, event.series_id),
+          gated: this.isGated(event),
+        })
       : notFound('Event not found');
   }
 
-  getEventSeriesList(): Observable<EventSeries[]> {
+  getEventSeriesList(): Observable<EventSeriesIndex> {
     const active = this.data.series
       .filter((series) => series.status !== 'closed' && series.status !== 'moved')
+      .filter((series) => !series.adult || this.adultEvents.listed)
       .sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
-    return of(structuredClone(active));
+    const items = this.listable(active);
+    return of({ items: structuredClone(items), adult_hidden: items.length < active.length });
   }
 
   getEventSeries(slug: string): Observable<EventSeriesDetail> {
     const series = this.data.series.find((candidate) => candidate.slug === slug);
-    if (!series) {
+    if (!series || (series.adult && !this.adultEvents.listed)) {
       return notFound('Series not found');
     }
     const window = clampUpcomingWindow(nowUs(), 0, 0, this.pastEventSettings.visibleDays);
     return of({
       series: structuredClone(series),
-      upcoming: this.upcoming(window.fromUs, window.toUs, { series_id: series.id }),
+      // An 18+ series' own page lists its dates: they're behind its gate.
+      upcoming: this.upcoming(window.fromUs, window.toUs, { series_id: series.id }).filter(
+        (event) => series.adult || !this.isGated(event),
+      ),
       gallery: mockSeriesGallery(series.id),
+      gated: this.isGated(series),
     });
   }
 
@@ -291,14 +315,26 @@ export class CommunityMockAccess implements CommunityAccess {
       .map((event) => structuredClone(event));
   }
 
+  // What a list may show this visitor: everything but the 18+ ones.
+  private listable<T extends { adult: boolean }>(items: T[]): T[] {
+    return items.filter((item) => !this.isGated(item));
+  }
+
+  private isGated(item: { adult: boolean }): boolean {
+    return item.adult;
+  }
+
   // What the public can see (EventHelper's IsPublicEvent): a public status,
-  // and not over for longer than the window.
+  // not over for longer than the window, and not 18+ while the site lists no
+  // 18+ events.
   private visible(): PublicEvent[] {
     const cutoffUs = this.cutoffUs(nowUs());
     return this.data.events
       .filter(
         ({ status, event }: MockEventRecord) =>
-          isPublicStatus(status) && eventEndUs(event) >= cutoffUs,
+          isPublicStatus(status) &&
+          eventEndUs(event) >= cutoffUs &&
+          (!event.adult || this.adultEvents.listed),
       )
       .map(({ event }) => event);
   }

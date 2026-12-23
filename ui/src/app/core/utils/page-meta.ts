@@ -31,7 +31,7 @@ export interface PageMetaInput {
 const DESCRIPTION_MAX_LENGTH = 160;
 const JSON_LD_SCRIPT_ID = 'page-json-ld';
 const SOCIAL_TAGS = ['og:title', 'og:description', 'og:url', 'og:type', 'og:site_name', 'og:image'];
-const NAME_TAGS = ['description', 'twitter:card'];
+const NAME_TAGS = ['description', 'twitter:card', 'robots'];
 // How many gallery photos follow the main one in an event's JSON-LD.
 export const JSON_LD_GALLERY_IMAGES = 3;
 
@@ -68,6 +68,7 @@ export class PageMeta {
 
   set(input: PageMetaInput): void {
     const siteName = this.siteConfig.config.displayName;
+    this.meta.removeTag('name="robots"');
     const url = absoluteUrl(this.origin, input.canonicalPath);
     const description = snippet(input.description);
     this.titleService.setTitle(`${input.title} · ${siteName}`);
@@ -93,7 +94,12 @@ export class PageMeta {
   // preview of an unapproved event gets no JSON-LD. Both images are absolute:
   // og:image is the main photo alone; the JSON-LD lists it, then up to three
   // gallery photos (CM3 §5.5).
+  // An 18+ event's page says none of that.
   setEventPage(event: PublicEvent, heroUrl = '', galleryUrls: readonly string[] = []): void {
+    if (event.adult) {
+      this.setAdultPage('event');
+      return;
+    }
     const imageUrls = [heroUrl, ...galleryUrls.slice(0, JSON_LD_GALLERY_IMAGES)].filter(Boolean);
     const path = eventPagePath(event.id);
     const isPublic = isPublicEvent(event);
@@ -108,6 +114,16 @@ export class PageMeta {
         ? buildEventJsonLd(event, absoluteUrl(this.origin, path), imageUrls)
         : undefined,
     });
+  }
+
+  // An 18+ event's or series' page (EV7): a title that says only that, and
+  // noindex. No description, canonical address, share tags, picture or JSON-LD,
+  // so a shared link or a search result shows nothing of it. The same before
+  // and after the 18+ gate.
+  setAdultPage(kind: 'event' | 'series'): void {
+    this.reset();
+    this.titleService.setTitle(`18+ ${kind} | ${this.siteConfig.config.displayName}`);
+    this.meta.updateTag({ name: 'robots', content: 'noindex' });
   }
 
   // Back to the site defaults: the bare site name, no page tags.

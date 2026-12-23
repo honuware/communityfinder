@@ -131,6 +131,7 @@ describe('EventSubmissionsHttpAccess', () => {
               state: 'not_listed',
               has_photo: true,
               video: { provider: 'vimeo', id: '76979871' },
+              adult: true,
             },
           ],
         },
@@ -147,6 +148,7 @@ describe('EventSubmissionsHttpAccess', () => {
       state: 'not_listed',
       has_photo: true,
       video: { provider: 'vimeo', id: '76979871' },
+      adult: true,
     });
   });
 
@@ -220,6 +222,7 @@ describe('normalizeMySubmission', () => {
           state: '',
           has_photo: false,
           video: null,
+          adult: false,
         },
       ],
     });

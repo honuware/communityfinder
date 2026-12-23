@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  GuideEvent,
+  GuideEvents,
   GuideGraveyard,
   GuideNeighborhood,
   GuideNeighborhoodDetail,
@@ -73,8 +73,8 @@ export interface GuideAccess {
   // Stream A's GET /api/events/upcoming?venue_id= / ?scene= — the approved
   // events in its default window (the next 42 days), in start order. Pages
   // show a failure here as a quiet empty list, never an error.
-  getVenueEvents(venueId: number): Observable<GuideEvent[]>;
-  getSceneEvents(sceneSlug: string): Observable<GuideEvent[]>;
+  getVenueEvents(venueId: number): Observable<GuideEvents>;
+  getSceneEvents(sceneSlug: string): Observable<GuideEvents>;
 }
 
 export const GUIDE_ACCESS = new InjectionToken<GuideAccess>('GUIDE_ACCESS');

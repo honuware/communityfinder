@@ -24,7 +24,7 @@ import { AuthService } from '@honuware/ui/auth';
 import { SimpleDateComponent } from '@honuware/ui/controls';
 import { ToastService } from '@honuware/ui/foundation';
 import { PhotoUploadComponent } from '@honuware/ui/photos';
-import { dataResultsToRecords } from '../../core/types/events.types';
+import { ADULT_MARK_HINT, dataResultsToRecords } from '../../core/types/events.types';
 import { videoFieldFeedback, VideoFieldFeedback } from '../../core/utils/video-links';
 import {
   datePickerValue,
@@ -197,6 +197,7 @@ export class EventEditor {
     url: new FormControl('', { nonNullable: true }),
     costText: new FormControl('', { nonNullable: true }),
     videoUrl: new FormControl('', { nonNullable: true }),
+    adult: new FormControl(false, { nonNullable: true }),
   });
 
   // The last readable start date and time, which the end moves from. Typing
@@ -280,6 +281,11 @@ export class EventEditor {
 
   isSceneTagSelected(id: number): boolean {
     return this.selectedSceneTagIds().includes(id);
+  }
+
+  // A getter, not a field: see the vitest note in submit-event.ts.
+  get adultHint(): string {
+    return ADULT_MARK_HINT;
   }
 
   toggleCategory(id: number, checked: boolean): void {

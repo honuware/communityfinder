@@ -37,7 +37,12 @@
           >
             <div class="manage-events__entry-header">
               <div class="manage-events__entry-text">
-                <h3 class="manage-events__entry-title">{{ first.title }}</h3>
+                <h3 class="manage-events__entry-title">
+                  {{ first.title }}
+                  @if (first.adult) {
+                    <app-adult-badge />
+                  }
+                </h3>
                 <span class="manage-events__entry-when"
                   >{{ first.when }}{{ moreDates(group) }}</span
                 >
@@ -286,6 +291,9 @@
               @for (option of searchOptions(); track option.id) {
                 <mat-option [value]="option" class="manage-events__match-option">
                   <span class="manage-events__match-title">{{ option.title }}</span>
+                  @if (option.adult) {
+                    <app-adult-badge />
+                  }
                   <span class="manage-events__match-line">{{ matchLine(option) }}</span>
                 </mat-option>
               }
@@ -312,6 +320,9 @@
                       (click)="editEvent(match.id.toString())"
                     >
                       <span class="manage-events__match-title">{{ match.title }}</span>
+                      @if (match.adult) {
+                        <app-adult-badge />
+                      }
                       <span class="manage-events__match-line">{{ matchLine(match) }}</span>
                     </button>
                   </li>

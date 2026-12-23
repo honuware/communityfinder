@@ -1,3 +1,4 @@
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -39,7 +40,7 @@ function title(element: HTMLElement): string {
 
 function dayTitles(element: HTMLElement, key: string): string[] {
   return Array.from(element.querySelectorAll(`[data-day="${key}"] .calendar__event`)).map(
-    (chip) => chip.lastChild?.textContent?.trim() ?? '',
+    (chip) => chip.querySelector('.calendar__event-title')?.textContent?.trim() ?? '',
   );
 }
 
@@ -199,10 +200,24 @@ describe('EventsCalendarPage', () => {
         title: 'Already over',
         starts_at_us: NOW_US - 3 * 3_600 * 1_000_000,
       });
-      fetch.mockReturnValue(of({ items: [over], from_us: 0, to_us: 0 }));
+      fetch.mockReturnValue(of({ items: [over], from_us: 0, to_us: 0, adult_hidden: false }));
       await harness.navigateByUrl('/events/calendar');
       expect(element.textContent).toContain('Nothing else is on the calendar this month.');
       expect(element.textContent).not.toContain("Nothing's on the calendar this month yet.");
     });
+  });
+
+  // EV7.
+  it('says when 18+ events were left out, and marks one that is shown', async () => {
+    const { harness, element, fetch } = await open('/events/calendar', () => {
+      TestBed.inject(AdultEventsMockStore).listed = true;
+    });
+    expect(element.textContent).toContain('18+ events are hidden.');
+    const event = normalizeEvent({ id: 9, title: 'Ropes', starts_at_us: NOW_US, adult: true });
+    fetch.mockReturnValue(of({ items: [event], from_us: 0, to_us: 0, adult_hidden: false }));
+    await harness.navigateByUrl('/events/calendar?month=2026-09');
+    await harness.navigateByUrl('/events/calendar');
+    expect(element.querySelector('.calendar__event .adult-badge')?.textContent).toBe('18+');
+    expect(element.textContent).not.toContain('18+ events are hidden.');
   });
 });

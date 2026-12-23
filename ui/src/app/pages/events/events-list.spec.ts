@@ -1,3 +1,5 @@
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
+import { normalizeEvent } from '../../core/types/events.types';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -121,7 +123,7 @@ describe('EventsListPage', () => {
 
   it('says so when nothing is on the calendar at all, and asks for a submission', async () => {
     vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
-      of({ items: [], from_us: 0, to_us: 0 }),
+      of({ items: [], from_us: 0, to_us: 0, adult_hidden: false }),
     );
     const { element } = await open('/events?when=tonight');
     expect(element.textContent).toContain("Nothing's on the calendar yet.");
@@ -240,7 +242,7 @@ describe('EventsListPage', () => {
     it('says so when there is nothing, or it could not be loaded', async () => {
       const fetch = vi
         .spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents')
-        .mockReturnValue(of({ items: [], has_more: false, since_us: 0 }));
+        .mockReturnValue(of({ items: [], has_more: false, since_us: 0, adult_hidden: false }));
       const { harness, element } = await open('/events?view=past');
       expect(element.textContent).toContain('No past events to show yet.');
 
@@ -250,5 +252,26 @@ describe('EventsListPage', () => {
         "Events couldn't be loaded.",
       );
     });
+  });
+
+  // EV7.
+  it('says when 18+ events were left out, and marks one that is shown', async () => {
+    const quiet = await open('/events');
+    expect(quiet.element.textContent).not.toContain('18+');
+    TestBed.resetTestingModule();
+    configure();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const { element } = await open('/events');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    expect(titles(element)).not.toContain('Rope Basics Workshop');
+    TestBed.resetTestingModule();
+    configure();
+    const event = normalizeEvent({ id: 9, title: 'Ropes', starts_at_us: NOW_US, adult: true });
+    vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
+      of({ items: [event], from_us: 0, to_us: 0, adult_hidden: false }),
+    );
+    const shown = await open('/events');
+    expect(shown.element.querySelector('.event-row .adult-badge')?.textContent).toBe('18+');
+    expect(shown.element.textContent).not.toContain('18+ events are hidden.');
   });
 });

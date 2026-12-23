@@ -1,5 +1,8 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { GuideMockAccess } from '../../core/guide-access/guide-access.mock';
 import { link, openGuide, text, texts, useGuideTestClock } from './guide-testing';
 
 describe('VenueProfilePage', () => {
@@ -88,5 +91,16 @@ describe('/guide/venues/by-id/:venueId', () => {
     expect(router.url).toBe('/guide/venues/by-id/99');
     expect(text(element.querySelector('h1'))).toBe('Venue not found');
     expect(TestBed.inject(DOCUMENT).title).toBe('Venue not found · CommunityFinder');
+  });
+
+  // EV7: a strip whose events are all 18+ says so, not "Nothing".
+  it('says 18+ events are hidden in place of an empty calendar', async () => {
+    vi.spyOn(GuideMockAccess.prototype, 'getVenueEvents').mockReturnValue(
+      of({ items: [], adult_hidden: true }),
+    );
+    const { element } = await openGuide('/guide/venues/the-lantern-room');
+    const strip = element.querySelector('.guide-upcoming')!;
+    expect(strip.textContent).toContain('18+ events are hidden.');
+    expect(strip.textContent).not.toContain('Nothing on the calendar here');
   });
 });

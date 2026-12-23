@@ -36,6 +36,7 @@ function date(
     state,
     has_photo: false,
     video: null,
+    adult: false,
     ...fields,
   };
 }
@@ -486,5 +487,13 @@ describe('MySubmissionsPage', () => {
       expect(element.querySelectorAll('.my-submissions__flyer').length).toBe(0);
       expect(element.querySelectorAll('[role="alertdialog"]').length).toBe(1);
     });
+  });
+
+  // EV7.
+  it('marks an 18+ submission', async () => {
+    const adult = submission(9, [date(91, 'waiting', 0, { adult: true })]);
+    const { element } = await render([adult, submission(8, [date(81, 'waiting')])]);
+    expect(element.querySelector('[data-id="9"] .adult-badge')?.textContent).toBe('18+');
+    expect(element.querySelector('[data-id="8"] .adult-badge')).toBeNull();
   });
 });
