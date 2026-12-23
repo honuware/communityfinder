@@ -23,6 +23,10 @@ public:
     // READ — empty when there is no such source.
     KeyValueTable GetSource(Transaction& transaction, int64_t id) const;
 
+    // READ — the source with this name, ignoring case, enabled or not; empty when
+    // there is none, and the one with the lowest id when there are several.
+    KeyValueTable GetSourceByName(Transaction& transaction, std::string_view name) const;
+
     // READ — the sources the scanner should visit, ordered by name then id.
     KeyValueTableArray GetEnabledSources(Transaction& transaction) const;
 

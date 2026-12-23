@@ -59,6 +59,12 @@ inline constexpr std::string_view kSampleVideoUrl = "https://www.youtube.com/wat
 SampleDataReport PopulateSampleData(
     Transaction& transaction, DatabaseHelper databaseHelper, int64_t reviewerPersonId);
 
+// Whether the sample data is in this database: its feed (enabled or not), or a
+// venue profile with one of its slugs. The sample shares slugs with real listings
+// (denny-blaine-park, beat-the-freeze), so the registry loader refuses to mix the
+// two: it would keep the made-up ones.
+bool HasSampleData(Transaction& transaction);
+
 // Who the sample events say approved them: the first administrator (Mason, on a
 // freshly seeded database), or 0 when there's none.
 int64_t FirstAdministratorPersonId(Transaction& transaction);

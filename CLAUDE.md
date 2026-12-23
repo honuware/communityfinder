@@ -56,6 +56,15 @@ folder after the command.
   this repo. It loads Playwright from `ui/node_modules/playwright/index.mjs`. Any Playwright spec that
   does belong here goes in `ui/e2e/`: `ng test` only picks up specs under `ui/src`.
 
+## Registry and content files
+
+The guide's listings and pages are files in `server/communityfinder_server/data`, checked and
+loaded by `check_registry` and `load_registry` (database helper flags, and test helper commands for
+a slot). `data/README.md` is the format, the research rule and the commands: read it before writing
+one. Later phases may add keys, never change one: the parser's one table of keys is `ArrayRules()`
+in `business_logic/registry/registry_files.cpp`, and a test holds the README to it. A bad file fails
+the gate (`RegistryDataTest`). A load only adds, and pages arrive as drafts.
+
 ## Architecture — layering is law
 
 App runtime layering, high→low: **endpoints → business_logic → table_helpers →

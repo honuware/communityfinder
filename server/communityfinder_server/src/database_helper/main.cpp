@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <string>
 
 #include <absl/flags/flag.h>
@@ -11,6 +12,7 @@
 #include "business_logic/migration/all_migrations.h"
 #include "business_logic/migration/migrate_command.h"
 #include "business_logic/populate_sample_data.h"
+#include "business_logic/registry/registry_command.h"
 #include "create_database.h"
 #include "database_helper/helper_flags.h"
 #include "database_helper/install_schema.h"
@@ -46,6 +48,32 @@ ABSL_FLAG(bool, populate_sample_data, false,
     "weeks of events from today. Safe to re-run (a later run moves the events "
     "along). Runs after --recreate_database when both are given. Requires "
     "HONUWARE_ALLOW_DESTRUCTIVE=1, so it can never reach production.");
+
+// A folder that knows whether it was on the command line: "--load_registry=" is
+// the copy beside this program, and no flag at all is not loading.
+struct FolderFlag {
+    bool given = false;
+    std::string folder;
+};
+
+bool AbslParseFlag(absl::string_view text, FolderFlag* flag, std::string* /*error*/) {
+    flag->given = true;
+    flag->folder = std::string(text);
+    return true;
+}
+
+std::string AbslUnparseFlag(const FolderFlag& flag) {
+    return flag.folder;
+}
+
+ABSL_FLAG(FolderFlag, check_registry, FolderFlag{},
+    "Check the guide's content files in this folder (empty: the data folder beside "
+    "this program) and print every problem. Never connects to a database.");
+
+ABSL_FLAG(FolderFlag, load_registry, FolderFlag{},
+    "Check the guide's content files in this folder (empty: the data folder beside "
+    "this program), then add the listings that aren't there yet, and the pages as "
+    "drafts. Only adds. May follow one of the schema flags in the same run.");
 
 namespace {
 
@@ -134,6 +162,23 @@ int RunPopulateSampleData() {
     return 0;
 }
 
+int RunLoadRegistry(const Registry::RegistryFiles& files) {
+    LogInfo() << "[database_helper] event=load_registry_starting\n";
+    int exitCode = 1;
+    try {
+        DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
+        databaseHelper.RunInTransaction("LoadRegistry", [&](Transaction& transaction) {
+            exitCode = Registry::LoadRegistryCommand(
+                transaction, databaseHelper, files, std::cout);
+            });
+    } catch (const std::exception& e) {
+        std::cerr << "Registry not loaded, nothing was changed.\n" << e.what() << "\n";
+        return 1;
+    }
+    LogInfo() << "[database_helper] event=load_registry_done exit_code=" << exitCode << "\n";
+    return exitCode;
+}
+
 }  // namespace
 
 int main(int argc, char** argv)
@@ -147,6 +192,10 @@ int main(int argc, char** argv)
     flags.migrate = absl::GetFlag(FLAGS_migrate);
     flags.populateSampleData = absl::GetFlag(FLAGS_populate_sample_data);
     flags.force = absl::GetFlag(FLAGS_force);
+    const FolderFlag checkFolder = absl::GetFlag(FLAGS_check_registry);
+    const FolderFlag loadFolder = absl::GetFlag(FLAGS_load_registry);
+    flags.checkRegistry = checkFolder.given;
+    flags.loadRegistry = loadFolder.given;
     if (const std::string error = HelperFlagsError(flags); !error.empty()) {
         std::cerr << error;
         return 1;
@@ -161,6 +210,16 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    if (flags.checkRegistry) {
+        return Registry::CheckRegistryCommand(checkFolder.folder, std::cout);
+    }
+    // Before anything touches a database: a bad file stops the whole run.
+    std::optional<Registry::RegistryFiles> registryFiles;
+    if (flags.loadRegistry) {
+        registryFiles = Registry::ReadGoodFiles(loadFolder.folder, std::cout);
+        if (!registryFiles) return 1;
+    }
+
     int rc = 0;
     if (flags.recreateDatabase) {
         rc = RunRecreate();
@@ -171,6 +230,9 @@ int main(int argc, char** argv)
     }
     if (rc == 0 && flags.populateSampleData) {
         rc = RunPopulateSampleData();
+    }
+    if (rc == 0 && registryFiles) {
+        rc = RunLoadRegistry(*registryFiles);
     }
     return rc;
 }

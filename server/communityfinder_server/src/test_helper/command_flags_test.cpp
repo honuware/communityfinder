@@ -32,7 +32,10 @@ TEST(CommandFlagsTest, OnlyTheFlagsGivenBecomeArguments) {
     GiveFlag("value", "some value");
     GiveFlag("limit", "5");
     GiveFlag("past", "true");
+    GiveFlag("slug", "example-page");
+    GiveFlag("folder", "registry_fixture/good");
     EXPECT_EQ(ArgsFromFlags(), (Args{
+        { "slug", "example-page" }, { "folder", "registry_fixture/good" },
         { "key", "some_key" }, { "value", "some value" }, { "limit", "5" }, { "past", "true" } }));
 }
 

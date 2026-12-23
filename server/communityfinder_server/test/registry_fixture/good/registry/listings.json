@@ -1,0 +1,62 @@
+{
+  "venues": [
+    {
+      "slug": "example-tavern", "name": "Example Tavern",
+      "address": "100 Example St", "city": "Seattle", "zip": "98122",
+      "url": "https://example.org/tavern", "neighborhood": "capitol-hill",
+      "latitude": 47.6145, "longitude": -122.3205,
+      "description": "Example of a neighborhood bar. See [the example league](/guide/orgs/example-league).",
+      "verified_on": "2026-12-22", "sources": ["https://example.org/tavern"],
+      "note": "Home page lists hours and a 12/19 event.",
+      "profile": {
+        "crowd_vibe": "A bear bar with a patio.", "price_band": "$$",
+        "scene_tags": ["bear"],
+        "links": [
+          { "label": "Example Tavern on Instagram", "platform": "instagram", "url": "https://instagram.com/example" },
+          { "label": "Example Tavern's website", "platform": "website", "url": "https://example.org/tavern" }
+        ]
+      }
+    },
+    {
+      "slug": "example-gone-bar", "name": "Example Gone Bar", "city": "Seattle",
+      "neighborhood": "capitol-hill", "status": "closed",
+      "verified_on": "2026-12-20", "sources": ["https://example.org/news/gone-bar"],
+      "note": "The news story gives the closing date.",
+      "profile": { "crowd_vibe": "Example of a bar people still talk about.", "closure_note": "Example closed in 2024 when its lease ended." }
+    },
+    {
+      "slug": "example-climbing-gym", "name": "Example Climbing Gym", "city": "Shoreline",
+      "status": "unverified", "note": "It exists; its queer night couldn't be confirmed."
+    }
+  ],
+  "organizations": [
+    {
+      "slug": "example-league", "name": "Example League", "org_kind": "sports-league",
+      "description": "Example of a softball league.", "url": "https://example.org/league",
+      "meeting_cadence_text": "Sundays, April to August",
+      "verified_on": "2026-12-22", "sources": ["https://example.org/league"], "note": "The season page is current.",
+      "scene_tags": ["jock"],
+      "links": [{ "label": "Example League on Discord", "platform": "discord", "url": "https://example.org/discord" }]
+    }
+  ],
+  "places": [
+    {
+      "slug": "example-beach", "name": "Example Beach", "place_kind": "park-beach", "adult": true,
+      "description": "Example of a beach.", "address_text": "The end of Example Ave", "volatility_tier": "monthly",
+      "verified_on": "2026-12-22", "sources": ["https://example.org/beach"], "note": "The parks page is current.",
+      "scene_tags": ["bear"],
+      "links": [{ "label": "Example Beach's parks page", "platform": "website", "url": "https://example.org/beach" }]
+    }
+  ],
+  "services": [
+    {
+      "slug": "example-clinic", "name": "Example Clinic", "service_kind": "sti-testing",
+      "phone": "206-555-0100", "url": "https://example.org/clinic", "neighborhood": "first-hill",
+      "verified_on": "2026-12-22", "sources": ["https://example.org/clinic"], "note": "The hours page is current."
+    },
+    {
+      "slug": "example-barber", "name": "Example Barber", "service_kind": "everyday-service", "is_health": false,
+      "verified_on": "2026-12-22", "sources": ["https://example.org/barber"], "note": "The booking page is live."
+    }
+  ]
+}

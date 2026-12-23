@@ -1,0 +1,24 @@
+{
+  "event_sources": [
+    {
+      "slug": "example-tavern-calendar", "name": "Example Tavern calendar", "kind": "ics_feed",
+      "url": "https://example.org/tavern/calendar.ics", "venue": "example-tavern", "enabled": false,
+      "scan_hints": "Example hint", "feed_format": "ics", "default_scene_tag_slugs": "bear",
+      "verified_on": "2026-12-22", "sources": ["https://example.org/tavern"], "note": "The feed opens."
+    }
+  ],
+  "series": [
+    {
+      "slug": "example-bear-night", "title": "Example Bear Night", "cadence_text": "First Fridays",
+      "venue": "example-tavern", "categories": ["bar"], "scene_tags": ["bear"],
+      "verified_on": "2026-12-22", "sources": ["https://example.org/tavern"], "note": "On the calendar through March."
+    }
+  ],
+  "scene_links": [
+    { "scene": "bear", "label": "Example Bears", "platform": "facebook-group", "url": "https://example.org/bears", "verified_on": "2026-12-22" },
+    { "scene": "bear", "label": "Example Bears chat", "platform": "discord", "url": "https://example.org/bears-chat", "verified_on": "2026-12-22" }
+  ],
+  "left_out": [
+    { "kind": "venues", "slug": "example-gone", "name": "Example Gone", "reason": "No source found", "checked_on": "2026-12-22" }
+  ]
+}

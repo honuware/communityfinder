@@ -24,6 +24,8 @@ add_executable(communityfinder_test_helper
     commands/jobs_commands.cpp
     commands/media_commands.h
     commands/media_commands.cpp
+    commands/registry_commands.h
+    commands/registry_commands.cpp
     commands/sample_data_commands.h
     commands/sample_data_commands.cpp
     commands/submission_commands.h
@@ -70,6 +72,9 @@ target_sources(communityfinder_test_cases PUBLIC
     commands/media_commands.h
     commands/media_commands.cpp
     commands/media_commands_test.cpp
+    commands/registry_commands.h
+    commands/registry_commands.cpp
+    commands/registry_commands_test.cpp
     commands/sample_data_commands.h
     commands/sample_data_commands.cpp
     commands/sample_data_commands_test.cpp

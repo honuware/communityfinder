@@ -10,9 +10,13 @@ struct HelperFlags {
     bool migrate = false;
     bool populateSampleData = false;
     bool force = false;
+    bool checkRegistry = false;
+    bool loadRegistry = false;
 };
 
 // What's wrong with the flags, ready to print, or "" when they go together: at
 // most one of --recreate_database, --install_schema and --migrate, then
 // --populate_sample_data alone or after it. --force belongs to --install_schema.
+// --load_registry goes where --populate_sample_data does, but never with it: the
+// two hold different rows under the same slugs. --check_registry runs alone.
 std::string HelperFlagsError(const HelperFlags& flags);

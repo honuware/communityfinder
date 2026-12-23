@@ -47,6 +47,22 @@ TEST(EventSourcesTest, GetSourceNotFoundIsEmpty) {
     });
 }
 
+TEST(EventSourcesTest, GetSourceByNameIgnoresCaseAndTakesTheFirstEvenDisabled) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("SourceByName", [&](Transaction& transaction) {
+        EventSources sources(testDb.GetDatabaseHelper());
+        KeyValueTable paused = MakeSource("Kremwerk calendar");
+        paused[std::string(DbSchema::kEventSourcesEnabled)] = "false";
+        const int64_t first = sources.AddSource(transaction, paused);
+        sources.AddSource(transaction, MakeSource("KREMWERK CALENDAR"));
+
+        EXPECT_EQ(sources.GetSourceByName(transaction, "kremwerk Calendar")
+                      .at(std::string(DbSchema::kEventSourcesId)),
+                  StringFromInt(first));
+        EXPECT_TRUE(sources.GetSourceByName(transaction, "Kremwerk").empty());
+    });
+}
+
 TEST(EventSourcesTest, GetEnabledSourcesSkipsDisabledAndSortsByName) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction(
