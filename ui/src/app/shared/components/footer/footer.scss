@@ -63,3 +63,22 @@
   text-align: center;
   color: rgb(255 255 255 / 0.6);
 }
+
+// Phones, upright or on their side: each link is 44px tall for a finger. The
+// one inside a sentence grows by padding, which leaves its line where it was.
+@media (max-width: 600px), (max-height: 500px) {
+  .app-footer__links {
+    row-gap: 0;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
+  .app-footer__intake a {
+    padding: 14px 0;
+  }
+}
