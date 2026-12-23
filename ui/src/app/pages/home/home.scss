@@ -95,12 +95,6 @@
   background: var(--mat-sys-tertiary-container);
 }
 
-.home-status {
-  margin: 24px 0 0;
-  font-size: 0.8rem;
-  color: var(--mat-sys-on-surface-variant);
-}
-
 @media (max-width: 600px) {
   .home-hero {
     padding: 2rem 1.5rem;
@@ -112,15 +106,16 @@
   }
 }
 
-// The narrowest phones (320px): "CommunityFinder" and the quick links' longer
-// words don't fit at the sizes above, and pushed the page sideways.
-@media (max-width: 359px) {
-  .home-hero__title {
-    font-size: 1.7rem;
+// Small phones (360px): two of the longer labels side by side need the room
+// the tile's own spacing takes, or the right-hand tiles pass the hero's edge.
+@media (max-width: 374px) {
+  .home-quick__link {
+    gap: 8px;
+    padding: 12px 10px;
   }
 
-  .home-quick {
-    grid-template-columns: minmax(0, 1fr);
+  .home-quick__icon {
+    padding: 4px;
   }
 }
 
@@ -128,7 +123,7 @@
 // words don't fit at the sizes above, and pushed the page sideways.
 @media (max-width: 359px) {
   .home-hero__title {
-    font-size: 1.7rem;
+    font-size: var(--mat-sys-headline-small-size);
   }
 
   .home-quick {
