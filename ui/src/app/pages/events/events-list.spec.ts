@@ -241,6 +241,19 @@ describe('EventsListPage', () => {
       expect(button(element, 'Show more')).toBeUndefined();
     });
 
+    // EV7.
+    it('says when 18+ events were left out of the past ones', async () => {
+      const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents');
+      const page = (adult_hidden: boolean) =>
+        of({ items: [], has_more: false, since_us: 0, adult_hidden });
+      fetch.mockReturnValue(page(true));
+      const { harness, element } = await open('/events?view=past');
+      expect(element.textContent).toContain('18+ events are hidden.');
+      fetch.mockReturnValue(page(false));
+      await harness.navigateByUrl('/events?view=past&category=bar');
+      expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('18+');
+    });
+
     it('says so when there is nothing, or it could not be loaded', async () => {
       const fetch = vi
         .spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents')

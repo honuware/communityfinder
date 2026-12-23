@@ -64,6 +64,21 @@ describe('EventSubmissionsMockAccess', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('submit', () => {
+    // EV7.
+    it('keeps the 18+ mark on every date, for the queue and for the sender', async () => {
+      const { access, crud } = setUp();
+      for (const adult of [true, false]) {
+        const { submission_id } = await firstValueFrom(access.submit({ ...REQUEST, adult }));
+        const [event] = await rows(crud, 'events', [
+          { column_name: 'submission_id', column_value: String(submission_id) },
+        ]);
+        expect(event['adult']).toBe(adult ? 't' : 'f');
+        const mine = await firstValueFrom(access.getMine());
+        const sent = mine.find((submission) => submission.id === submission_id)!;
+        expect(sent.dates.map((date) => date.adult)).toEqual([adult]);
+      }
+    });
+
     it('writes the submission and its pending dates into the store the queue reads', async () => {
       const { access, crud } = setUp();
       const second = pacificWallClockToUs(2026, 9, 11, 19);

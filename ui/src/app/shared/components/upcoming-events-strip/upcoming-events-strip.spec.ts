@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../../core/community-access/community-access.providers';
+import { normalizeEvent } from '../../../core/types/events.types';
 import { pacificWallClockToUs } from '../../../core/utils/events-date.utils';
 import { atScreenSize } from '../../../core/testing/screen-size';
 import { UpcomingEventsStrip } from './upcoming-events-strip';
@@ -74,5 +75,17 @@ describe('UpcomingEventsStrip', () => {
       throwError(() => new Error('offline')),
     );
     expect(render().children.length).toBe(0);
+  });
+
+  // EV7.
+  it('marks an 18+ event', () => {
+    const event = (id: number, adult: boolean) =>
+      normalizeEvent({ id, title: `Event ${id}`, starts_at_us: NOW_US, adult });
+    vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
+      of({ items: [event(1, true), event(2, false)], from_us: 0, to_us: 0, adult_hidden: false }),
+    );
+    const items = render().querySelectorAll('.upcoming-strip__item');
+    expect(items[0].querySelector('.adult-badge')?.textContent).toBe('18+');
+    expect(items[1].querySelector('.adult-badge')).toBeNull();
   });
 });
