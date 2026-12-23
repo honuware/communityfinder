@@ -63,4 +63,23 @@ describe('AdultEventSettingsCard', () => {
     expect(card.element.querySelector('.adult-event-settings__error')).not.toBeNull();
     expect(card.store.listed).toBe(false);
   });
+
+  it("says so, with nothing to save, when the setting couldn't be loaded", () => {
+    TestBed.configureTestingModule({
+      imports: [AdultEventSettingsCard],
+      providers: [
+        provideNoopAnimations(),
+        {
+          provide: EVENTS_ADMIN_ACCESS,
+          useValue: { getAdultEventSettings: () => throwError(() => new Error('offline')) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AdultEventSettingsCard);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain("The setting couldn't be loaded. Please try again.");
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('mat-progress-spinner')).toBeNull();
+  });
 });

@@ -1,7 +1,7 @@
 import { firstValueFrom } from 'rxjs';
 import { CommunityMockAccess } from './community-access.mock';
 import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
-import { buildEventsMockData } from '../mock/events-mock-data';
+import { buildEventsMockData, EventsMockData } from '../mock/events-mock-data';
 import { PastEventSettingsMockStore } from '../mock/past-event-settings-mock-store';
 import {
   normalizeEvent,
@@ -196,7 +196,10 @@ describe('CommunityMockAccess (events)', () => {
   describe('series', () => {
     it('lists the active series by title, leaving out the ended one', async () => {
       const list = await firstValueFrom(mockAt(NOW_US).getEventSeriesList());
-      expect(list.items.map((series) => series.slug)).toEqual(['bear-happy-hour', 'sober-saturday-hike']);
+      expect(list.items.map((series) => series.slug)).toEqual([
+        'bear-happy-hour',
+        'sober-saturday-hike',
+      ]);
     });
 
     it('serves a series page with its upcoming events, ended series included', async () => {
@@ -367,6 +370,76 @@ describe('CommunityMockAccess (photo-removal requests)', () => {
       vi.setSystemTime(new Date(NOW / 1000));
     });
     afterEach(() => vi.useRealTimers());
+
+    // The sample data with Bear Happy Hour's marks changed, as a curator would.
+    function withMarks(marks: { series?: boolean; dates?: number[] }) {
+      const store = new AdultEventsMockStore();
+      const mock = new CommunityMockAccess(undefined, store);
+      const { data } = mock as unknown as { data: EventsMockData };
+      data.series.find((series) => series.id === 11)!.adult = marks.series ?? false;
+      for (const { event } of data.events) {
+        if (marks.dates?.includes(event.id) || (marks.series && event.series_id === 11)) {
+          event.adult = true;
+        }
+      }
+      const seriesIds = async () => {
+        const index = await firstValueFrom(mock.getEventSeriesList());
+        return { ids: index.items.map((series) => series.id), hidden: index.adult_hidden };
+      };
+      return {
+        store,
+        mock,
+        seriesIds,
+        bears: () => firstValueFrom(mock.getEventSeries('bear-happy-hour')),
+      };
+    }
+
+    it('leave an 18+ series out of the index, and say so only while the site lists them', async () => {
+      const { store, seriesIds } = withMarks({ series: true });
+      expect((await seriesIds()).ids).not.toContain(11);
+      expect((await seriesIds()).hidden).toBe(false);
+      store.listed = true;
+      expect((await seriesIds()).ids).not.toContain(11);
+      expect((await seriesIds()).hidden).toBe(true);
+      store.optedIn = true;
+      expect((await seriesIds()).ids).toContain(11);
+      expect((await seriesIds()).hidden).toBe(false);
+    });
+
+    it("put an 18+ series' page, with its dates, behind the gate, or nowhere", async () => {
+      const { store, bears } = withMarks({ series: true });
+      await expect(bears()).rejects.toMatchObject({ status: 404 });
+      store.listed = true;
+      const gated = await bears();
+      expect(gated.gated).toBe(true);
+      expect(gated.upcoming.length).toBeGreaterThan(0);
+      store.optedIn = true;
+      expect((await bears()).gated).toBe(false);
+    });
+
+    it("leave an 18+ date out of another series' page", async () => {
+      const before = (await withMarks({}).bears()).upcoming.map((event) => event.id);
+      const { store, bears } = withMarks({ dates: [before[0]] });
+      store.listed = true;
+      const page = await bears();
+      expect(page.gated).toBe(false);
+      expect(page.upcoming.map((event) => event.id)).toEqual(before.slice(1));
+      store.optedIn = true;
+      expect((await bears()).upcoming.map((event) => event.id)).toEqual(before);
+    });
+
+    it('leave an 18+ event out of the past ones, and say so', async () => {
+      const { store, mock } = withMarks({ dates: [PAST_EVENT] });
+      const past = async () => {
+        const page = await firstValueFrom(mock.getPastEvents({}));
+        return { shown: ids(page.items).includes(PAST_EVENT), hidden: page.adult_hidden };
+      };
+      expect(await past()).toEqual({ shown: false, hidden: false });
+      store.listed = true;
+      expect(await past()).toEqual({ shown: false, hidden: true });
+      store.optedIn = true;
+      expect(await past()).toEqual({ shown: true, hidden: false });
+    });
 
     it("aren't public at all while the site lists none", async () => {
       const mock = new CommunityMockAccess();

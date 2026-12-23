@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
@@ -85,5 +85,34 @@ describe('AdultEventsCard', () => {
     const fixture = TestBed.createComponent(AdultEventsCard);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  it('scrolls to itself only when "Show them" linked to it', () => {
+    for (const fragment of ['adult-events', null]) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AdultEventsCard],
+        providers: [
+          provideNoopAnimations(),
+          provideCommunityAccess(true),
+          { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
+        ],
+      });
+      TestBed.inject(AdultEventsMockStore).listed = true;
+      // The test DOM has no scrollIntoView, so give it one.
+      const scrolled: Element[] = [];
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
+      try {
+        const fixture = TestBed.createComponent(AdultEventsCard);
+        fixture.detectChanges();
+        TestBed.tick();
+      } finally {
+        Element.prototype.scrollIntoView = original;
+      }
+      expect(scrolled.map((element) => element.id)).toEqual(fragment ? ['adult-events'] : []);
+    }
   });
 });
