@@ -71,10 +71,11 @@
               [routerLink]="eventPath(event)"
             >
               <span class="calendar__event-time">{{ eventTime(event) }}</span>
-              <span class="calendar__event-title">{{ event.title }}</span>
+              <!-- Before the title: the chip cuts a long title off, and the mark has to stay. -->
               @if (event.adult) {
                 <app-adult-badge />
               }
+              <span class="calendar__event-title">{{ event.title }}</span>
             </a>
           }
         </div>

@@ -243,6 +243,10 @@ describe('EventsCalendarPage', () => {
     await harness.navigateByUrl('/events/calendar?month=2026-09');
     await harness.navigateByUrl('/events/calendar');
     expect(element.querySelector('.calendar__event .adult-badge')?.textContent).toBe('18+');
+    // Ahead of the title, so cutting a long title off never takes the mark.
+    expect(
+      element.querySelector('.calendar__event app-adult-badge + .calendar__event-title'),
+    ).not.toBeNull();
     expect(element.textContent).not.toContain('18+ events are hidden.');
 
     // A month that fails to load says nothing about the last one's.
