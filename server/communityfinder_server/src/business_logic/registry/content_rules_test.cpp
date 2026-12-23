@@ -226,6 +226,22 @@ TEST(ContentRulesTest, ItLinksWhatItMustAndNotWhatItMustNot) {
     EXPECT_EQ(RegistryTest::ProblemsOf(files), Lines{});
 }
 
+TEST(ContentRulesTest, WhatMustNotBeLinkedIsThere) {
+    const auto with = [](const std::string& address) {
+        return After(kRules, "\"must_not_link\": [", "\"must_not_link\": [\"" + address + "\", ");
+    };
+    const std::string row = kRules + " pages[0] example";
+    EXPECT_EQ(with("/guide/venues/steeam"),
+              One(row, "must_not_link: /guide/venues/steeam isn't a venue with a profile in these files"));
+    EXPECT_EQ(with("/guide/sections/adlut"), One(row, "must_not_link: /guide/sections/adlut isn't a guide section"));
+    EXPECT_EQ(with("/guied/"), One(row, "must_not_link: /guied/ isn't a page on the site"));
+    for (const std::string good : { "/guide/venues/steam", "/guide/pages/", "/guide/orgs/", "/tips" }) {
+        EXPECT_EQ(with(good), Lines{}) << good;
+    }
+    // A folder forbids everything in it.
+    EXPECT_EQ(with("/guide/"), One(kPage + ":20", "must_not_link: links to /guide/ (/guide/venues/pony)"));
+}
+
 TEST(ContentRulesTest, NoImageHtmlOrOddLink) {
     EXPECT_EQ(AfterLast("![A bar](https://example.org/x.jpg)"), One(kPage + ":22", "images: has an image"));
     EXPECT_EQ(AfterLast("One<br>two"), One(kPage + ":22", "html: has HTML (br)"));

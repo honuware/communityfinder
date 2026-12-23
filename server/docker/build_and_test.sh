@@ -72,9 +72,9 @@
 # Actual count 2026-12-23: 2957 with PL5 Phase 1 (the slot tooling: installing the
 # schema, the test helper's sample data and set_secret), pinned to honuware
 # 6a252e5 (Linux); floor raised to 2947.
-# Actual count 2026-12-23: 3080 with GD4 Phase 1 (the fixed-list dropdowns, the
+# Actual count 2026-12-23: 3085 with GD4 Phase 1 (the fixed-list dropdowns, the
 # registry loader and the page checker), pinned to honuware 6a252e5 (Linux); floor
-# raised to 3070.
+# raised to 3075.
 
 set -euo pipefail
 
@@ -94,7 +94,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # accumulate; never lower it to make a broken endpoint anchor pass -- a silent drop
 # in the count (routes/tests vanishing at -O2 while the exit code stays 0) is
 # exactly what it guards.
-MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-3070}
+MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-3075}
 
 cf_build communityfinder_tests
 

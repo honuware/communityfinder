@@ -157,7 +157,7 @@ One file for each piece of work, so two never edit the same one. It holds `pages
 | `headings` | pages | Each is a heading on the page, word for word, in this order. Others may come between |
 | `must_say`, `must_not_say` | both | Whole words in the text. Upper and lower case count as the same |
 | `must_link` | pages | Each is linked. An address with no path (`https://app.leg.wa.gov`) means any page of that site |
-| `must_not_link` | pages | None is linked, nor anything under it: `/guide/` means every guide page |
+| `must_not_link` | pages | None is linked, nor anything under it: `/guide/` means every guide page. A page or listing named here must exist |
 | `wants_links` | pages | Addresses on this site to link once they exist, such as `/guide/pages/new-to-sober`. `check_registry` says when one does |
 | `allow_words` | pages | Banned words (below) this page has a reason to use |
 | `not_a_bar` | pages | For the page that lists every bar: venues it leaves out, as `{ "slug": "…", "reason": "…" }` |

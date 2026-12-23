@@ -173,6 +173,7 @@ public:
             for (const RegistryRow& row : files_.Rows(rule.name)) Row(rule, row);
         }
         for (const RegistryPage& page : files_.pages) Page(page);
+        for (const ContentRulesRow& row : ContentRulesRows(files_)) MustNotLink(row);
         Repeats();
         return std::move(problems_);
     }
@@ -482,9 +483,32 @@ private:
 
     void InternalLink(const std::string& target, const std::string& where,
                       const std::string& what) {
-        if (!target.starts_with("/")) return;
+        if (const std::string missing = MissingFrom(target); !missing.empty()) {
+            Problem(where, what + "links to " + target + ", which isn't " + missing);
+        }
+    }
+
+    // A rules row's must_not_link with a slip in it would forbid nothing. It may
+    // name a whole folder ("/guide/venues/"), which no link can.
+    void MustNotLink(const ContentRulesRow& row) {
+        static const std::set<std::string_view> folders{
+            "/guide/pages/", "/guide/places/", "/guide/scenes/", "/guide/sections/" };
+        for (const std::string& address : TextListOf(*row.values, "must_not_link")) {
+            std::string path(LinkPath(address));
+            if (folders.contains(path) || folders.contains(path + "/")) continue;
+            if (path.size() > 1 && path.back() == '/') path.pop_back();
+            if (const std::string missing = MissingFrom(path); !missing.empty()) {
+                Problem(row.where, "must_not_link: " + address + " isn't " + missing);
+            }
+        }
+    }
+
+    // What one of the site's own addresses should have named and doesn't: "a page
+    // in these files". Empty for one that goes somewhere, or to another site.
+    std::string MissingFrom(const std::string& target) {
+        if (!target.starts_with("/")) return "";
         const std::string path(LinkPath(target));
-        if (kPlainPaths.contains(path)) return;
+        if (kPlainPaths.contains(path)) return "";
 
         struct Page {
             std::string_view prefix;
@@ -508,13 +532,10 @@ private:
         for (const Page& page : pages) {
             if (!path.starts_with(page.prefix)) continue;
             const std::string slug = path.substr(page.prefix.size());
-            if (slug.empty() || !page.slugs.contains(slug)) {
-                Problem(where, what + "links to " + target + ", which isn't "
-                                   + std::string(page.missing));
-            }
-            return;
+            const bool there = !slug.empty() && page.slugs.contains(slug);
+            return there ? "" : std::string(page.missing);
         }
-        Problem(where, what + "links to " + target + ", which isn't a page on the site");
+        return "a page on the site";
     }
 
     // ---- pages ----
