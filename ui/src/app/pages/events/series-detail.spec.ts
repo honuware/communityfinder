@@ -219,6 +219,12 @@ describe('SeriesDetailPage', () => {
     expect(navigate).toHaveBeenCalledWith('/events');
   });
 
+  it('offers no calendar of an 18+ series, whose events the feed leaves out', async () => {
+    const element = await adultSeries(true, false);
+    expect(text(element.querySelector('.series-detail__subtitle'))).toBe('Upcoming dates');
+    expect(element.querySelector('app-subscribe-link')).toBeNull();
+  });
+
   it('asks nothing when the server says so, and still says only 18+ in the head', async () => {
     const element = await adultSeries(true, false);
     expect(element.querySelector('.adult-gate')).toBeNull();

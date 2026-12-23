@@ -90,7 +90,8 @@
         @if (detail.adult_hidden) {
           <app-adult-hidden-note />
         }
-        @if (!ended()) {
+        <!-- EV7: the feed never has an 18+ event, so this calendar would stay empty. -->
+        @if (!ended() && !detail.series.adult) {
           <app-subscribe-link
             class="series-detail__subscribe"
             [filters]="feedFilters()"
