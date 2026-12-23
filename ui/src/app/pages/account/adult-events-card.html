@@ -1,7 +1,13 @@
 @if (shown()) {
   <mat-card #card id="adult-events" class="adult-events-card">
     <h2 class="adult-events-card__title">18+ events</h2>
-    <mat-checkbox [checked]="on()" [disabled]="saving()" (change)="choose($event)">
+    <!-- disabledInteractive: a box that's plainly disabled while it saves loses the focus. -->
+    <mat-checkbox
+      [checked]="on()"
+      [disabled]="saving()"
+      disabledInteractive
+      (change)="choose($event)"
+    >
       I'm 18 or older and want to see 18+ events
     </mat-checkbox>
     <p class="adult-events-card__hint">

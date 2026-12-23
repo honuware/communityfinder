@@ -117,6 +117,30 @@ describe('AdultEventsCard', () => {
       expect(scrolled.map((element) => element.id)).toEqual(fragment ? ['adult-events'] : []);
     }
   });
+
+  // Break-it B4: a disabled control can't hold the focus, so a keyboard user
+  // was sent to the footer.
+  it('keeps the focus on the box while it saves, and after', () => {
+    const card = render(true, false);
+    document.body.appendChild(card.element);
+    try {
+      const reply = new Subject<EventPreferences>();
+      vi.spyOn(card.access, 'saveShowAdultEvents').mockReturnValue(reply);
+      card.box()!.focus();
+      card.tick();
+      // The browser takes the focus off a disabled box; the test DOM may not.
+      expect(card.box()!.disabled).toBe(false);
+      expect(document.activeElement).toBe(card.box());
+      reply.next({ show_adult_events: true, available: true });
+      reply.complete();
+      card.detect();
+      expect(card.status()).toBe('Saved');
+      expect(document.activeElement).toBe(card.box());
+    } finally {
+      card.element.remove();
+    }
+  });
+
   it('waits while a choice is saving, and clears what the last one said', () => {
     const card = render(true, false);
     const save = vi
@@ -128,12 +152,17 @@ describe('AdultEventsCard', () => {
     const reply = new Subject<EventPreferences>();
     save.mockReturnValue(reply);
     card.tick();
-    expect(card.box()!.disabled).toBe(true);
+    expect(card.box()!.getAttribute('aria-disabled')).toBe('true');
+    // A second tick meanwhile does nothing.
+    const sent = save.mock.calls.length;
+    card.tick();
+    expect(save.mock.calls.length).toBe(sent);
+    expect(card.box()!.checked).toBe(true);
     expect(card.status()).toBe('');
     reply.next({ show_adult_events: true, available: true });
     reply.complete();
     card.detect();
-    expect(card.box()!.disabled).toBe(false);
+    expect(card.box()!.getAttribute('aria-disabled')).toBeNull();
     expect(card.status()).toBe('Saved');
     save.mockReturnValue(new Subject<EventPreferences>());
     card.tick();
