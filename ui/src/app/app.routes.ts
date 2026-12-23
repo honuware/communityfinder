@@ -1,28 +1,25 @@
 import { Routes } from '@angular/router';
-import {
-  AuthGuard,
-  CheckEmailComponent,
-  NoAuthGuard,
-  LoginComponent,
-  RegisterComponent,
-  VerifyComponent,
-} from '@honuware/ui/auth';
+import { AuthGuard, NoAuthGuard } from '@honuware/ui/auth';
 import { AdminAreaGuard } from './core/guards/admin-area.guard';
 import { Home } from './pages/home/home';
 import { AccountPage } from './pages/account/account';
 import { ChangePasswordPage } from './pages/account/change-password';
 import { MySubmissionsPage } from './pages/account/my-submissions';
+import { CheckEmailPage } from './pages/auth/check-email';
+import { LoginPage } from './pages/auth/login';
+import { RegisterPage } from './pages/auth/register';
+import { VerifyPage } from './pages/auth/verify';
 
 export const routes: Routes = [
   { path: '', component: Home },
 
-  // Auth pages from @honuware/ui — NoAuthGuard bounces already-signed-in users
+  // Auth pages, around @honuware/ui's — NoAuthGuard bounces already-signed-in users
   // back to home. /verify carries no guard (the email link lands here regardless).
-  { path: 'login', component: LoginComponent, canActivate: [NoAuthGuard] },
-  { path: 'register', component: RegisterComponent, canActivate: [NoAuthGuard] },
+  { path: 'login', component: LoginPage, canActivate: [NoAuthGuard] },
+  { path: 'register', component: RegisterPage, canActivate: [NoAuthGuard] },
   // Where registering leads: open the email we sent.
-  { path: 'check-email', component: CheckEmailComponent, canActivate: [NoAuthGuard] },
-  { path: 'verify', component: VerifyComponent },
+  { path: 'check-email', component: CheckEmailPage, canActivate: [NoAuthGuard] },
+  { path: 'verify', component: VerifyPage },
 
   // The signed-in user portal. AuthGuard forwards anonymous visitors to /login;
   // forced-password-change users are steered to /account/password by AUTH_ROUTES.

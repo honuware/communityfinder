@@ -2,12 +2,14 @@ import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Location } from '@angular/common';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { AUTH_ROUTES, LoginComponent, RegisterComponent } from '@honuware/ui/auth';
-import { provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { ToastService } from '@honuware/ui/foundation';
+import { MockAuthAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { Observable, of, throwError } from 'rxjs';
 import { routes } from './app.routes';
 import { APP_AUTH_ROUTES } from './core/auth-routes';
 
@@ -87,5 +89,108 @@ describe('the account pages', () => {
     harness.detectChanges();
     expect(host().textContent).toMatch(/check your email/i);
     expect(host().textContent).toContain('robin@example.com');
+  });
+
+  // The routed pages: @honuware/ui's, with what this site adds around them
+  // (PL5 3's break-it findings B2 to B6).
+  async function open(url: string, verify?: () => Observable<void>) {
+    let mocks!: { auth: MockAuthAccess };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideNoopAnimations(),
+        provideHttpClient(),
+        { provide: HONUWARE_API_BASE, useValue: '/api' },
+        { provide: AUTH_ROUTES, useValue: APP_AUTH_ROUTES },
+        ...provideHonuwareAccessMock({}, (made) => (mocks = made)),
+      ],
+    });
+    if (verify) {
+      vi.spyOn(mocks.auth, 'verify').mockImplementation(verify);
+    }
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    harness.detectChanges();
+    return { harness, host: harness.fixture.nativeElement as HTMLElement, toastError };
+  }
+
+  it('tells someone logging in about the activation email', async () => {
+    const { host } = await open('/login');
+    expect(host.querySelector('[data-test="activation-note"]')?.textContent).toContain(
+      'Open the activation link in the email we sent you before you log in.',
+    );
+  });
+
+  it('keeps the focus on the show-password button', async () => {
+    const { harness, host } = await open('/login');
+    const toggle = host.querySelector<HTMLButtonElement>('button[aria-label="Show password"]')!;
+    toggle.focus();
+    toggle.click(); // what Enter does on a focused button
+    harness.detectChanges();
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('#password')?.getAttribute('type')).toBe('text');
+  });
+
+  it('says in words what an empty registration form is missing', async () => {
+    const { harness, host } = await open('/register');
+    const problem = () =>
+      host.querySelector('[role="status"][data-test="register-problem"]')?.textContent;
+    const type = (id: string, value: string) => {
+      const input = host.querySelector<HTMLInputElement>(`#${id}`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+    };
+    expect(problem()).toBe('');
+
+    host.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click();
+    harness.detectChanges();
+    expect(problem()).toBe(
+      'To register, fill in your email, first name, last name, password, password again.',
+    );
+
+    type('first_name', 'Robin');
+    type('last_name', 'Tester');
+    type('password', 'Walk-Through-2026!');
+    type('password2', 'Walk-Through-2026!');
+    expect(problem()).toBe('To register, fill in your email.');
+    type('email', 'robin');
+    expect(problem()).toBe('That email address isn’t complete.');
+    type('email', 'robin@example.com');
+    expect(problem()).toBe('');
+  });
+
+  it('moves the focus to the heading of Check your email', async () => {
+    const { host } = await open('/check-email');
+    const heading = host.querySelector('h1');
+    expect(heading?.textContent).toBe('Check your email');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('verifies the address in the activation link, and takes the secret off the URL', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    const verify = vi.fn(() => of(undefined));
+    const { toastError } = await open('/verify?email=robin%2Bcf@example.com&secret=abc', verify);
+    expect(verify).toHaveBeenCalledWith('robin+cf@example.com', 'abc');
+    expect(replaceState).toHaveBeenCalledWith({}, '', '/verify-success');
+    expect(toastError).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
+  });
+
+  it('says a link opened twice may have done its job already', async () => {
+    const { toastError } = await open('/verify?email=robin@example.com&secret=abc', () =>
+      throwError(() => ({ status: 400 })),
+    );
+    expect(toastError.mock.calls[0][0]).toContain('your email is verified: just log in');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
+  });
+
+  it("doesn't call the link used when the server couldn't check it", async () => {
+    const { toastError } = await open('/verify?email=robin@example.com&secret=abc', () =>
+      throwError(() => ({ status: 429 })),
+    );
+    expect(toastError.mock.calls[0][0]).toContain('open the link again in a few minutes');
   });
 });
