@@ -24,6 +24,19 @@
   color: var(--mat-sys-error, #b3261e);
 }
 
+// The form drops its side padding here too.
+@media (max-width: 600px) {
+  .admin__problem {
+    margin-inline: 0;
+  }
+}
+
+// The library's dropdowns, wide enough for a long label and its asterisk
+// ("Re-check Cadence*").
+:host ::ng-deep hw-simple-enum mat-form-field {
+  width: 240px;
+}
+
 .admin__picker {
   min-width: 240px;
 }
