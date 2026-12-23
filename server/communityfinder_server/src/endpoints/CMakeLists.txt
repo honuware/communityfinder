@@ -212,3 +212,16 @@ target_sources(communityfinder_test_cases PUBLIC
     app_public_routes_test.cpp
     app_permission_matrix_test.cpp
 )
+
+# PL5 Phase 3: how the app's tables are merged when an admin merges two accounts,
+# and what honuware brings that stays off here until somebody sets it up
+# (payments, Google and Microsoft sign-in).
+target_sources(communityfinder_core PRIVATE
+    app_person_merge_rules.h
+    app_person_merge_rules.cpp
+)
+
+target_sources(communityfinder_test_cases PUBLIC
+    app_person_merge_rules_test.cpp
+    framework_defaults_test.cpp
+)

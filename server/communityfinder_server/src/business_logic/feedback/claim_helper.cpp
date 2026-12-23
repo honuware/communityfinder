@@ -134,8 +134,8 @@ FeedbackResult ClaimHelper::Submit(Transaction& transaction, int64_t personId, C
     if (!words.ok) {
         return words;
     }
-    // The partial unique index refuses a second live claim too; asking first
-    // gives the person words instead of a failed insert.
+    // The partial unique index refuses only a second pending claim; one beside
+    // an approved claim is refused here alone.
     for (const KeyValueTable& claim :
          TableHelpers::ListingClaims(databaseHelper_).ListForPerson(transaction, personId)) {
         const std::optional<ListingTarget> claimed = TargetOfRow(claim);
@@ -229,6 +229,16 @@ FeedbackResult ClaimHelper::Review(
     const std::optional<ListingTarget> target = TargetOfRow(row);
     if (row.empty() || !target || !InDomains(reviewer.domains, DomainsFor(target))) {
         return FeedbackFail(kFeedbackErrorNotFound, "", "We couldn't find that claim.");
+    }
+    // Two accounts merged into one can leave a pending claim beside an approved
+    // one, and only one may be approved.
+    if (decision == kClaimDecisionApprove &&
+        Column(row, DbSchema::kListingClaimsStatus) == fromStatus &&
+        claims.HasApprovedClaim(
+            transaction, std::stoll(Column(row, DbSchema::kListingClaimsPersonId)), *target)) {
+        return FeedbackFail(kFeedbackErrorAlreadyClaimed, "",
+                            "They already have an approved claim on this listing, so this one "
+                            "isn't needed. You can reject it.");
     }
     if (!claims.Decide(transaction, claimId, fromStatus, toStatus, reviewer.personId, notes)) {
         return FeedbackFail(kFeedbackErrorNotEditable, "",

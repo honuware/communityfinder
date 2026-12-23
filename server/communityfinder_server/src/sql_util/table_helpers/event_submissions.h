@@ -33,14 +33,19 @@ public:
     KeyValueTable GetSubmissionForUpdate(Transaction& transaction, int64_t id);
 
     // READ — "My submissions": one person's, newest first (then id). Shaped for
-    // the (submitted_by_person_id, created_us) index.
+    // the (submitted_by_person_id, created_us) index. Includes those sent from an
+    // account since merged into this one (kSqlAccountsHeldByPerson).
     KeyValueTableArray GetSubmissionsForPerson(
         Transaction& transaction, int64_t personId) const;
 
     // READ — the rolling-window rate limit: how many submissions the person sent
-    // at or after sinceUs.
+    // at or after sinceUs, from this account or one merged into it.
     int64_t CountSubmissionsSince(
         Transaction& transaction, int64_t personId, int64_t sinceUs) const;
+
+    // READ — whose submission it is now: the person who sent it or, once an
+    // admin has merged that account into another, the account that was kept.
+    int64_t GetSubmitter(Transaction& transaction, const KeyValueTable& submission) const;
 
     // UPDATE — bumps updated_us. A value of "NULL" clears a nullable column.
     void UpdateSubmission(Transaction& transaction, int64_t id, const KeyValueTable& updates);

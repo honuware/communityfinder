@@ -7,6 +7,7 @@
 #include "db_schema/series.h"
 #include "db_schema/venues.h"
 #include "sql_util/database_access/database_crud_helpers.h"
+#include "sql_util/table_helpers/accounts_held_by_person.h"
 #include "util/types.h"
 
 namespace TableHelpers {
@@ -36,10 +37,11 @@ constexpr std::string_view kSqlGetBySubmissions =
     "SELECT * FROM events WHERE submission_id = ANY($1::bigint[]) "
     "ORDER BY submission_id ASC, starts_at_us ASC, id ASC";
 
-constexpr std::string_view kSqlCountPendingSubmittedBy =
+const std::string kSqlCountPendingSubmittedBy =
     "SELECT count(*) FROM events e "
     "JOIN event_submissions s ON s.id = e.submission_id "
-    "WHERE s.submitted_by_person_id = $1 AND e.status = $2";
+    "WHERE s.submitted_by_person_id IN " + std::string(kSqlAccountsHeldByPerson) +
+    " AND e.status = $2";
 
 // $1 is a Postgres text array literal, "{"pending","approved"}". Served by
 // events_status_starts_at_idx.
@@ -198,7 +200,7 @@ KeyValueTableArray Events::GetEventsBySubmissions(
 
 int64_t Events::CountPendingSubmittedBy(Transaction& transaction, int64_t personId) const {
     return std::stoll(transaction.RunSqlStatementReturningOneValue(
-        std::string(kSqlCountPendingSubmittedBy), StringFromInt(personId),
+        kSqlCountPendingSubmittedBy, StringFromInt(personId),
         DbSchema::kEventsStatusPending));
 }
 

@@ -1,0 +1,12 @@
+// Lines the site adds under @honuware/ui's account cards, at the cards' width.
+.auth-note {
+  max-width: 420px;
+  margin: 0 auto 2rem;
+  padding: 0 1.5rem;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+.auth-problem {
+  color: var(--mat-sys-error);
+}

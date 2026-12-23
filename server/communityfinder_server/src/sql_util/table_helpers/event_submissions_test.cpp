@@ -1,10 +1,12 @@
 #include "event_submissions.h"
 
+#include <optional>
 #include <string>
 
 #include <gtest/gtest.h>
 
 #include "db_schema/event_submissions.h"
+#include "sql_util/table_helpers/person_merges.h"
 #include "test/src/util/database_test_helper.h"
 #include "util/types.h"
 
@@ -125,6 +127,26 @@ TEST(EventSubmissionsTest, CountSubmissionsSinceCountsOnlyTheWindowAndThePerson)
         EXPECT_EQ(submissions.CountSubmissionsSince(transaction, 42, 0), 3);
         EXPECT_EQ(submissions.CountSubmissionsSince(transaction, 42, 5001), 0);
         EXPECT_EQ(submissions.CountSubmissionsSince(transaction, 44, 0), 0);
+    });
+}
+
+// An account with no merge is its own submitter; one merged away answers with
+// the account that was kept, through every merge since.
+TEST(EventSubmissionsTest, GetSubmitterFollowsMerges) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("GetSubmitterFollowsMerges", [&](Transaction& transaction) {
+        EventSubmissions submissions(testDb.GetDatabaseHelper());
+        const KeyValueTable row = submissions.GetSubmission(
+            transaction, submissions.AddSubmission(transaction, MakeSubmission(42)));
+        EXPECT_EQ(submissions.GetSubmitter(transaction, row), 42);
+
+        PersonMerges merges(testDb.GetDatabaseHelper());
+        merges.AddMerge(transaction, 43, 42, "a@example.com", "A", "A", std::nullopt, "{}");
+        EXPECT_EQ(submissions.GetSubmitter(transaction, row), 43);
+        merges.AddMerge(transaction, 44, 43, "b@example.com", "B", "B", std::nullopt, "{}");
+        EXPECT_EQ(submissions.GetSubmitter(transaction, row), 44);
+        EXPECT_EQ(submissions.GetSubmissionsForPerson(transaction, 44).size(), 1u);
+        EXPECT_TRUE(submissions.GetSubmissionsForPerson(transaction, 45).empty());
     });
 }
 

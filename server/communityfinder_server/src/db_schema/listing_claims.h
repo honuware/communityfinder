@@ -13,10 +13,12 @@ namespace DbSchema {
 	// as theirs (pin-down 8), and CM2 reads it to stop a business recommending
 	// itself (HasApprovedClaim). No public badge (CM1 OQ6).
 	//
-	// Exactly one target, as listing_reports does it. One live claim (pending
-	// or approved) per person per listing: a partial unique index per target
-	// column (CreateListingClaimsIndexes), since DatabaseInfo has no partial
-	// UNIQUE. Several people may hold approved claims on one listing.
+	// Exactly one target, as listing_reports does it. One pending and one
+	// approved claim at most per person per listing: a partial unique index per
+	// target column (CreateListingClaimsIndexes), since DatabaseInfo has no
+	// partial UNIQUE. A person can't make a second live claim themselves
+	// (ClaimHelper::Submit); only a merge of two accounts leaves both. Several
+	// people may hold approved claims on one listing.
 	inline constexpr std::string_view kListingClaimsTable = "listing_claims";
 	inline constexpr std::string_view kListingClaimsId = "id";
 	// A real FK: deleting an account deletes its claims.
@@ -61,7 +63,7 @@ namespace DbSchema {
 	void MakeListingClaimsTable(DatabaseInfo databaseInfo);
 
 	// Called from CreateAppTables once the table exists. The test harness never
-	// runs it, so a test of the one-live-claim rule runs it in its own
+	// runs it, so a test of those limits runs it in its own
 	// transaction first (CREATE INDEX rolls back with the test).
 	void CreateListingClaimsIndexes(Transaction& transaction);
 

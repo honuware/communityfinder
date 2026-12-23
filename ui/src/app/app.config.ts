@@ -11,7 +11,6 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { CsrfInterceptor, HONUWARE_API_BASE } from '@honuware/ui/access';
 import {
   AUTH_ROUTES,
-  AuthRoutes,
   AuthService,
   ErrorInterceptor,
   tryTokenLoginInitializer,
@@ -20,6 +19,7 @@ import {
 import { routes } from './app.routes';
 import { environment } from '../environments/environment';
 import { provideAppAccess } from './core/app-access-providers';
+import { APP_AUTH_ROUTES } from './core/auth-routes';
 import { SiteConfigService } from './core/services/site-config.service';
 
 export const appConfig: ApplicationConfig = {
@@ -61,13 +61,7 @@ export const appConfig: ApplicationConfig = {
     // and '/tips' so signing in to report or claim a listing does, CM1 §5.2).
     {
       provide: AUTH_ROUTES,
-      useValue: {
-        loginPath: '/login',
-        registerPath: '/register',
-        postLogoutPath: '/',
-        mustChangePasswordPath: '/account/password',
-        returnUrlAllowlist: ['/account', '/events', '/guide', '/tips', '/'],
-      } satisfies AuthRoutes,
+      useValue: APP_AUTH_ROUTES,
     },
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
   ],
