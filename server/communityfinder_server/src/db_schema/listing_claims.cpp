@@ -96,15 +96,18 @@ namespace DbSchema {
 	}
 
 	void CreateListingClaimsIndexes(Transaction& transaction) {
-		// One live claim per person per listing. A rejected or revoked claim
-		// doesn't count, so the person may claim again. Each index also serves
-		// the cascade when its listing is deleted.
+		// One pending and one approved claim per person per listing. A rejected
+		// or revoked claim doesn't count, so the person may claim again. The
+		// status is in the key so that merging two accounts, one's claim pending
+		// and the other's approved, keeps both: the merge drops the duplicate's
+		// row wherever one of these would be broken. Each index also serves the
+		// cascade when its listing is deleted.
 		for (std::string_view column :
 			 { kListingClaimsVenueId, kListingClaimsOrganizationId,
 			   kListingClaimsServiceListingId, kListingClaimsSeriesId }) {
 			transaction.RunSqlStatement(
-				"CREATE UNIQUE INDEX IF NOT EXISTS listing_claims_live_" + std::string(column) +
-				"_idx ON listing_claims (" + std::string(column) + ", person_id) WHERE " +
+				"CREATE UNIQUE INDEX IF NOT EXISTS listing_claims_one_each_" + std::string(column) +
+				"_idx ON listing_claims (" + std::string(column) + ", person_id, status) WHERE " +
 				std::string(column) + " IS NOT NULL AND status IN ('pending', 'approved')");
 		}
 		// "Listings you manage", and the cascade when an account is deleted.

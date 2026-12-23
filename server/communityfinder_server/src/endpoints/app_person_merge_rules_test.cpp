@@ -55,7 +55,7 @@ const std::map<std::string, std::string>& ReviewedPersonColumns() {
     static const std::map<std::string, std::string> columns = {
         // Foreign keys.
         { "listing_claims.person_id",
-          "Has a rule: the claims move, and one live claim per listing is kept." },
+          "Has a rule: the claims move, and one pending and one approved claim per listing are kept." },
         { "listing_reports.person_id",
           "The default: the reports and tips they sent move, with nothing unique about them." },
         { "feedback_email_paces.person_id",
@@ -185,7 +185,7 @@ int64_t CountFor(Transaction& transaction, std::string_view table, int64_t perso
         StringFromInt(personId)));
 }
 
-TEST(AppPersonMergeRulesTest, ClaimsMoveAndOneLiveClaimPerListingIsKept) {
+TEST(AppPersonMergeRulesTest, ClaimsMoveAndOneInEachLiveStatusPerListingIsKept) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("AppMergeClaims", [&](Transaction& transaction) {
         DbSchema::CreateListingClaimsIndexes(transaction);
@@ -201,7 +201,7 @@ TEST(AppPersonMergeRulesTest, ClaimsMoveAndOneLiveClaimPerListingIsKept) {
         const int64_t keptClaim =
             FeedbackTest::AddClaim(transaction, db, accounts.kept, organization, "approved");
         const int64_t sameClaim =
-            FeedbackTest::AddClaim(transaction, db, accounts.duplicate, organization, "pending");
+            FeedbackTest::AddClaim(transaction, db, accounts.duplicate, organization, "approved");
         const int64_t venueClaim =
             FeedbackTest::AddClaim(transaction, db, accounts.duplicate, venue, "approved");
         const int64_t oldClaim =
@@ -221,6 +221,46 @@ TEST(AppPersonMergeRulesTest, ClaimsMoveAndOneLiveClaimPerListingIsKept) {
                       StringFromInt(accounts.kept));
         }
         EXPECT_EQ(CountFor(transaction, DbSchema::kListingClaimsTable, accounts.duplicate), 0);
+    });
+}
+
+// A pending claim and an approved one on the same listing are both kept, on
+// whichever account each was: dropping the approved one would stop the person
+// being that listing's owner, and lose who approved it.
+TEST(AppPersonMergeRulesTest, AnApprovedClaimSurvivesAPendingOneOnTheOtherAccount) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AppMergeApprovedClaim", [&](Transaction& transaction) {
+        DbSchema::CreateListingClaimsIndexes(transaction);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        const TwoAccounts accounts = AddTwoAccounts(transaction, db);
+        const ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        const Feedback::ListingTarget venue{
+            TableHelpers::ListingTargetType::kVenue, listings.venueId };
+        const Feedback::ListingTarget organization{
+            TableHelpers::ListingTargetType::kOrganization, listings.organizationId };
+        TableHelpers::ListingClaims claims(db);
+        FeedbackTest::AddClaim(transaction, db, accounts.kept, venue, "pending");
+        const int64_t approved =
+            FeedbackTest::AddClaim(transaction, db, accounts.duplicate, venue, "pending");
+        ASSERT_TRUE(claims.Decide(
+            transaction, approved, "pending", "approved", accounts.kept, "Called the bar."));
+        FeedbackTest::AddClaim(transaction, db, accounts.kept, organization, "approved");
+        FeedbackTest::AddClaim(transaction, db, accounts.duplicate, organization, "pending");
+
+        const MergeResult result = PersonMergeHelper(db, AppRules())
+            .Merge(transaction, accounts.kept, accounts.duplicate, std::nullopt);
+
+        ASSERT_TRUE(result.Ok()) << result.message;
+        EXPECT_EQ(result.TotalDroppedAsDuplicate(), 0);
+        EXPECT_TRUE(claims.HasApprovedClaim(transaction, accounts.kept, venue));
+        EXPECT_TRUE(claims.HasApprovedClaim(transaction, accounts.kept, organization));
+        const KeyValueTable row = claims.GetById(transaction, approved);
+        ASSERT_FALSE(row.empty());
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingClaimsReviewedByPersonId)),
+                  StringFromInt(accounts.kept));
+        EXPECT_FALSE(row.at(std::string(DbSchema::kListingClaimsReviewedUs)).empty());
+        EXPECT_EQ(row.at(std::string(DbSchema::kListingClaimsReviewNotes)), "Called the bar.");
+        EXPECT_EQ(CountFor(transaction, DbSchema::kListingClaimsTable, accounts.kept), 4);
     });
 }
 

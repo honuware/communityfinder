@@ -5,6 +5,7 @@
 
 #include "business_logic/migration/migration_namespace.h"
 #include "db_schema/guide_pages.h"
+#include "db_schema/listing_claims.h"
 #include "db_schema/permissions.h"
 #include "db_schema/role_permissions.h"
 #include "db_schema/roles.h"
@@ -63,6 +64,19 @@ void AddGuideCuratorRole(Transaction& transaction) {
     }
 }
 
+// PL5: listing_claims' unique indexes let a person have one pending and one
+// approved claim on a listing, where they allowed only one of either, so that
+// merging two accounts never drops an approved claim. A new database is made
+// with the new indexes; there this drops nothing and makes nothing.
+void SplitLiveClaimIndexesByStatus(Transaction& transaction) {
+    for (const char* column :
+         { "venue_id", "organization_id", "service_listing_id", "series_id" }) {
+        transaction.RunSqlStatement(
+            "DROP INDEX IF EXISTS listing_claims_live_" + std::string(column) + "_idx");
+    }
+    DbSchema::CreateListingClaimsIndexes(transaction);
+}
+
 }  // namespace
 
 std::vector<Migration> BuildAppMigrations() {
@@ -73,6 +87,11 @@ std::vector<Migration> BuildAppMigrations() {
         Migration{
             NamespacedMigrationId(kAppMigrationNamespace, "0001_guide_curator_role"),
             AddGuideCuratorRole,
+        },
+        // 0002 and 0003 belong to branches not merged yet.
+        Migration{
+            NamespacedMigrationId(kAppMigrationNamespace, "0004_claim_indexes_by_status"),
+            SplitLiveClaimIndexesByStatus,
         },
     };
 }

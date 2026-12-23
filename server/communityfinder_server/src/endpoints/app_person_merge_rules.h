@@ -9,11 +9,12 @@ namespace Endpoints {
 // RegisterAppServices registers on the WebApp. The framework finds every table
 // with a foreign key to a person and moves its rows to the kept account, so a
 // table with nothing special about it needs no entry here. These do:
-//   - listing_claims: its "one live claim per person per listing" indexes have a
-//     condition, which the merge won't judge by itself, so without a rule it
-//     refuses every merge. The claims move. Where both accounts have a live
-//     claim on one listing, the kept account's stays, whatever its status: if
-//     only the duplicate's was approved, a curator approves the other again.
+//   - listing_claims: its unique indexes (one pending and one approved claim per
+//     person per listing) have a condition, which the merge won't judge by
+//     itself, so without a rule it refuses every merge. The claims move. Where
+//     both accounts have a claim on one listing in the same live status, the
+//     kept account's stays; a pending one and an approved one are both kept, so
+//     nobody stops being a listing's owner by being merged.
 //   - Accounts at the service-account domain (the scheduler's) are refused on
 //     either side of a merge, and so is the admin's own signed-in account as the
 //     duplicate.

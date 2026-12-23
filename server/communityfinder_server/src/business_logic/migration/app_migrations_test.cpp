@@ -122,5 +122,45 @@ TEST(AppMigrationsTest, GuideCuratorRoleMigrationLeavesAnExistingRoleAlone) {
     });
 }
 
+// The claims' unique indexes on this database, by name.
+std::vector<std::string> ClaimUniqueIndexes(Transaction& transaction) {
+    std::vector<std::string> names;
+    for (const KeyValueTable& row : transaction.RunSqlStatementReturningKeyValueTableArray(
+             "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() "
+             "AND tablename = 'listing_claims' AND indexdef LIKE 'CREATE UNIQUE%' "
+             "AND indexname <> 'listing_claims_pkey' ORDER BY indexname")) {
+        names.push_back(row.at("indexname"));
+    }
+    return names;
+}
+
+// PL5: a database made with the old indexes, which refuse a pending claim
+// beside an approved one, gets the ones a new database has. Run again, it
+// changes nothing.
+TEST(AppMigrationsTest, ClaimIndexMigrationReplacesTheOldIndexes) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("ClaimIndexMigration", [&](Transaction& transaction) {
+        for (const std::string column :
+             { "venue_id", "organization_id", "service_listing_id", "series_id" }) {
+            transaction.RunSqlStatement(
+                "CREATE UNIQUE INDEX listing_claims_live_" + column + "_idx ON listing_claims ("
+                + column + ", person_id) WHERE " + column
+                + " IS NOT NULL AND status IN ('pending', 'approved')");
+        }
+        const std::vector<std::string> expected = {
+            "listing_claims_one_each_organization_id_idx",
+            "listing_claims_one_each_series_id_idx",
+            "listing_claims_one_each_service_listing_id_idx",
+            "listing_claims_one_each_venue_id_idx",
+        };
+
+        ApplyAppMigration(transaction, "0004_claim_indexes_by_status");
+        EXPECT_EQ(ClaimUniqueIndexes(transaction), expected);
+
+        ApplyAppMigration(transaction, "0004_claim_indexes_by_status");
+        EXPECT_EQ(ClaimUniqueIndexes(transaction), expected);
+    });
+}
+
 }  // namespace
 }  // namespace Migration

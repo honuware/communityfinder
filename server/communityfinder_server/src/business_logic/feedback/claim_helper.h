@@ -67,7 +67,8 @@ public:
     // A curator approves or rejects a pending claim, or revokes an approved
     // one, with notes, and the claimant is emailed. NOT_FOUND outside the
     // curator's domains; NOT_EDITABLE when it's no longer in the state the
-    // decision needs. The decision stands if the email fails: `emailed` says
+    // decision needs; ALREADY_CLAIMED when approving a claim whose claimant
+    // already has an approved one on that listing. The decision stands if the email fails: `emailed` says
     // whether it went, and a failure is logged and raised as an admin alert.
     FeedbackResult Review(
         Transaction& transaction,

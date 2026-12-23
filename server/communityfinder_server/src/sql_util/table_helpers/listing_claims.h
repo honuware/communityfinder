@@ -21,8 +21,8 @@ public:
     ListingClaims& operator=(const ListingClaims&) = default;
     ~ListingClaims() = default;
 
-    // CREATE — throws on a CHECK, and on a second live claim by the same
-    // person on the same listing once CreateListingClaimsIndexes has run.
+    // CREATE — throws on a CHECK, and on a second claim in the same live
+    // status by the same person on the same listing once CreateListingClaimsIndexes has run.
     int64_t Insert(Transaction& transaction, const KeyValueTable& values);
 
     // READ — empty when there is no such claim.

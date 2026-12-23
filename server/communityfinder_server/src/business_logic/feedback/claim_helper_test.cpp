@@ -229,6 +229,34 @@ TEST(ClaimHelperTest, ACuratorDecidesAndTheClaimantHears) {
     });
 }
 
+// What merging two accounts can leave: a pending claim beside an approved one.
+TEST(ClaimHelperTest, APendingClaimBesideAnApprovedOneCanOnlyBeRejected) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("APendingClaimBesideAnApprovedOne", [&](Transaction& transaction) {
+        DbSchema::CreateListingClaimsIndexes(transaction);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        FeedbackTest::SetSiteAddress(transaction, *secrets);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        const int64_t ownerId = FeedbackTest::AddConfirmedPerson(transaction, db, "owner@example.com");
+        const FeedbackWorker curator{
+            FeedbackTest::AddConfirmedPerson(transaction, db, "curator@example.com"), kBoth };
+        const ListingTarget venue{ TableHelpers::ListingTargetType::kVenue, listings.venueId };
+        const int64_t approved = FeedbackTest::AddClaim(transaction, db, ownerId, venue, "approved");
+        const int64_t pending = FeedbackTest::AddClaim(transaction, db, ownerId, venue, "pending");
+        ClaimHelper helper(db);
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+
+        EXPECT_EQ(helper.Review(transaction, *secrets, mail, pending, "approve", "", curator).errorCode,
+                  kFeedbackErrorAlreadyClaimed);
+        EXPECT_TRUE(mail->GetMessages().empty());
+        EXPECT_EQ(ClaimColumn(transaction, db, pending, DbSchema::kListingClaimsStatus), "pending");
+
+        EXPECT_TRUE(helper.Review(transaction, *secrets, mail, pending, "reject", "", curator).ok);
+        EXPECT_EQ(ClaimColumn(transaction, db, approved, DbSchema::kListingClaimsStatus), "approved");
+    });
+}
+
 TEST(ClaimHelperTest, ACuratorDecidesOnlyWithinTheirDomains) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("ACuratorDecidesOnlyWithinTheirDomains", [&](Transaction& transaction) {
