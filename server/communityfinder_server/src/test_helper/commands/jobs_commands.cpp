@@ -58,7 +58,7 @@ int RunRunJob(TestHelperContext& ctx, Transaction& transaction, const Args& args
         return 1;
     }
     std::optional<Json::Value> counts = Jobs::RunScheduledJob(
-        transaction, ctx.databaseHelper, *ctx.secretsHelper, ctx.mailHelper, name);
+        transaction, ctx.databaseHelper, *ctx.secretsHelper, MailFor(ctx, transaction), name);
     if (!counts) {
         Color::PrintError("No job named " + name + ": one of " + JobNameList());
         return 1;

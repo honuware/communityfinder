@@ -39,6 +39,16 @@ describe('GuideHomePage', () => {
     expect(TestBed.inject(DOCUMENT).title).toBe('Guide · CommunityFinder');
   });
 
+  // DR26: the tiles reach the page's right edge; a page of text stays narrow.
+  it('fills the page width, unlike the pages of text', async () => {
+    const { element, harness } = await openGuide('/guide');
+    const frame = element.closest('.guide-page') ?? element.querySelector('.guide-page');
+    expect(getComputedStyle(frame!).maxWidth).toBe('none');
+    await harness.navigateByUrl('/guide/venues');
+    harness.detectChanges();
+    expect(getComputedStyle(document.querySelector('.guide-page')!).maxWidth).toBe('760px');
+  });
+
   it('links to the sections and directories', async () => {
     const { element } = await openGuide('/guide');
     expect(link(element, 'Health')?.getAttribute('href')).toBe('/guide/sections/health');

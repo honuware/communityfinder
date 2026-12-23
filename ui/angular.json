@@ -93,7 +93,7 @@
             },
             "development": {
               "buildTarget": "communityfinder-ui:build:development",
-              "proxyConfig": "src/proxy.conf.json",
+              "proxyConfig": "src/proxy.conf.cjs",
               "port": 4201
             },
             "local": {

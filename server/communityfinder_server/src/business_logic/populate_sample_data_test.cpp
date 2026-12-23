@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <optional>
+#include <sstream>
 #include <string>
 
 #include <gtest/gtest.h>
 
+#include "business_logic/app_seed_test_support.h"
 #include "business_logic/create_app_tables.h"
 #include "business_logic/create_framework_tables.h"
 #include "business_logic/events/event_helper.h"
@@ -15,6 +17,7 @@
 #include "business_logic/guide/guide_helper.h"
 #include "db_schema/event_gallery_photos.h"
 #include "db_schema/events.h"
+#include "db_schema/roles.h"
 #include "db_schema/series.h"
 #include "sql_util/database_access/transaction.h"
 #include "test/src/util/database_test_helper.h"
@@ -281,4 +284,44 @@ TEST(PopulateSampleDataTest, WithNoAdministratorTheGalleryIsSkippedAndSaysSo) {
         EXPECT_EQ(report.photosAdded, kSamplePhotoCount);
         EXPECT_EQ(report.videosAdded, kSampleVideoCount);
     });
+}
+
+TEST(PopulateSampleDataTest, TheReviewerIsTheFirstAdministratorOrNobody) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("FirstAdministrator", [&](Transaction& transaction) {
+        Seed(transaction, testDb);
+        EXPECT_EQ(FirstAdministratorPersonId(transaction), 0);
+
+        // Someone who isn't an administrator, then two who are.
+        testDb.AddPerson(transaction, "member@example.com", "A", "Member", "hash");
+        const int64_t first = testDb.AddPerson(transaction, "first@example.com", "First", "Admin", "hash");
+        const int64_t second = testDb.AddPerson(transaction, "second@example.com", "Second", "Admin", "hash");
+        AppSeedTest::AssignSeededRole(transaction, testDb, second, DbSchema::kRoleNameAdmin);
+        AppSeedTest::AssignSeededRole(transaction, testDb, first, DbSchema::kRoleNameAdmin);
+        EXPECT_EQ(FirstAdministratorPersonId(transaction), first);
+    });
+}
+
+TEST(PopulateSampleDataTest, TheReportSaysWhatWasAddedAndWhatWasLeftOut) {
+    SampleDataReport report;
+    report.listingsCreated = 39;
+    report.eventsCreated = 28;
+    report.eventsApproved = 27;
+    report.photosAdded = 5;
+    report.galleryPhotosAdded = 3;
+    report.videosAdded = 2;
+    std::ostringstream complete;
+    PrintSampleDataReport(report, complete);
+    EXPECT_EQ(complete.str(),
+              "Sample data: 39 listings created, 0 already there.\n"
+              "Sample events: 28 created, 0 moved or updated, 0 unchanged; 27 approved.\n"
+              "Sample media: 5 photos, 3 gallery photos and 2 videos added; 0 already there.\n");
+
+    report.gallerySkippedNoReviewer = true;
+    report.missingVocabulary = { "scene tag bear" };
+    std::ostringstream partial;
+    PrintSampleDataReport(report, partial);
+    EXPECT_NE(partial.str().find("the sample gallery was left out"), std::string::npos);
+    EXPECT_NE(partial.str().find("Not in this database, so left off: scene tag bear;"),
+              std::string::npos);
 }

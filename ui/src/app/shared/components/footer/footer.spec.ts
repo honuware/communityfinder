@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { atScreenSize, px } from '../../../core/testing/screen-size';
 import { Footer } from './footer';
 
 describe('Footer', () => {
@@ -34,6 +35,28 @@ describe('Footer', () => {
     );
     expect(intake.querySelector('a')?.getAttribute('href')).toBe('/events/submit');
   });
+
+  // DR24: a finger needs 44px, on a phone held either way.
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+  ]) {
+    it(`gives every link 44px to tap at ${width}x${height}`, () => {
+      const element = render();
+      atScreenSize(width, height);
+      const links = Array.from(element.querySelectorAll('.app-footer__links a'));
+      expect(links.length).toBe(8);
+      for (const link of links) {
+        expect(px(link, 'min-height')).toBeGreaterThanOrEqual(44);
+        expect(getComputedStyle(link).display).toBe('inline-flex');
+      }
+      // The link in the sentence: its text is at least 16px tall.
+      const inline = element.querySelector('.app-footer__intake a');
+      expect(16 + px(inline, 'padding-top') + px(inline, 'padding-bottom')).toBeGreaterThanOrEqual(
+        44,
+      );
+    });
+  }
 
   it('shows the site name and the year', () => {
     const element = render();

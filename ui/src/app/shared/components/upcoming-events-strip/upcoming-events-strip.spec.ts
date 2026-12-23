@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../../core/community-access/community-access.providers';
 import { pacificWallClockToUs } from '../../../core/utils/events-date.utils';
+import { atScreenSize } from '../../../core/testing/screen-size';
 import { UpcomingEventsStrip } from './upcoming-events-strip';
 
 // Wed Aug 12, 2026, 3:00 PM Pacific: the mock dataset's reference week.
@@ -46,6 +47,19 @@ describe('UpcomingEventsStrip', () => {
       'The Lantern Room',
     );
     expect(element.querySelector('.upcoming-strip__all')?.getAttribute('href')).toBe('/events');
+  });
+
+  // DR26: otherwise a short name fits beside the date and a long one drops
+  // under it, and the names start in two places.
+  it('gives the date a line of its own in every row on a phone', () => {
+    const element = render();
+    atScreenSize(390, 844);
+    const dates = Array.from(element.querySelectorAll('.upcoming-strip__when'));
+    expect(dates.length).toBe(5);
+    for (const date of dates) {
+      expect(getComputedStyle(date).flexBasis).toBe('100%');
+      expect(getComputedStyle(date.parentElement!).flexWrap).toBe('wrap');
+    }
   });
 
   it('renders nothing when nothing is coming up', () => {

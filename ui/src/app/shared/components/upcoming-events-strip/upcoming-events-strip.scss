@@ -32,7 +32,9 @@
 }
 
 .upcoming-strip__when {
-  flex: 0 0 11em;
+  // Wide enough for the longest ("Wed, Sep 30 · 12:30 PM"), on one line.
+  flex: 0 0 12.5em;
+  white-space: nowrap;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--mat-sys-primary);
@@ -62,5 +64,12 @@
 
   &:hover {
     text-decoration: underline;
+  }
+}
+
+// Phones: the date takes its own line in every row, so the names line up.
+@media (max-width: 600px) {
+  .upcoming-strip__when {
+    flex-basis: 100%;
   }
 }

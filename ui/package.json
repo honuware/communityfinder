@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "serve:stream": "node tools/serve.cjs",
+    "test:tools": "node --test tools/stream-settings.test.cjs"
   },
   "private": true,
   "packageManager": "npm@11.1.0",
@@ -31,6 +33,9 @@
     "@angular/build": "^21.2.19",
     "@angular/cli": "^21.2.19",
     "@angular/compiler-cli": "^21.2.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
+    "cspell": "^9.8.0",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",

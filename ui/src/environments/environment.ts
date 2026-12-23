@@ -8,6 +8,6 @@ export const environment = {
   // prod talks to the real API.
   useMock: false,
   // Base path for the honuware API. `/api` is the library default; in dev it is
-  // proxied to the server (proxy.conf.json), in prod it is same-origin.
+  // proxied to the server (proxy.conf.cjs), in prod it is same-origin.
   apiBase: '/api',
 };

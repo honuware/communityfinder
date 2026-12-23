@@ -233,7 +233,7 @@ int RunResolveReport(TestHelperContext& ctx, Transaction& transaction, const Arg
         return 1;
     }
     Feedback::FeedbackResult result = Feedback::FeedbackQueueHelper(ctx.databaseHelper).Resolve(
-        transaction, *ctx.secretsHelper, ctx.mailHelper, *id, request, EveryDomain(ctx.currentPersonId),
+        transaction, *ctx.secretsHelper, MailFor(ctx, transaction), *id, request, EveryDomain(ctx.currentPersonId),
         NowUs(transaction));
     if (!result.ok) return Refused(result);
 
@@ -278,7 +278,7 @@ int RunReviewClaim(TestHelperContext& ctx, Transaction& transaction, const Args&
     }
     const std::string decision = Arg(args, "decision");
     Feedback::FeedbackResult result = Feedback::ClaimHelper(ctx.databaseHelper).Review(
-        transaction, *ctx.secretsHelper, ctx.mailHelper, *id, decision, Arg(args, "notes"),
+        transaction, *ctx.secretsHelper, MailFor(ctx, transaction), *id, decision, Arg(args, "notes"),
         EveryDomain(ctx.currentPersonId));
     if (!result.ok) return Refused(result);
     const std::string done = decision == Feedback::kClaimDecisionApprove ? "Approved"

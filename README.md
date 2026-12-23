@@ -244,6 +244,19 @@ after that run instead of adding more, which is handy when the sample events hav
 drifted into the past. To do that, temporarily set the helper's `args` to just
 `["--populate_sample_data"]` and re-run the sync script.
 
+The helper has two more commands, neither needed for the steps above:
+
+- `--install_schema` creates the tables and seeds them, as `--recreate_database`
+  does, in a database that **already exists and is empty**: the one
+  `HONUWARE_DB_NAME` names. It never drops or creates a database, and refuses one
+  that has any table. `--force` with `HONUWARE_ALLOW_DESTRUCTIVE=1` installs over
+  them, dropping every table the schema defines. Agentic slots make their scratch
+  databases with it.
+- `--migrate` applies pending schema migrations to a database that already has the
+  schema, and keeps its data.
+
+Give one of `--recreate_database`, `--install_schema` and `--migrate` at a time.
+
 **Passing tests don't prove this step worked.** The test
 suite uses its own database (`test_communityfinder_windows`) and builds its tables
 itself, so it passes even when `communityfinder` is empty or missing.
@@ -287,7 +300,7 @@ The UI can also be opened as its own folder in a second Visual Studio instance.
 |---|---|
 | `ERROR: Lockfile doesn't exist: …\conan.lock`, followed by `Could not find a package configuration file provided by "Boost"` | Your checkout predates the committed `conan.lock`. Pull, then **Project → Delete Cache and Reconfigure**. The Boost error goes away with the Conan one. |
 | `sync_launch_targets.ps1 cannot be loaded because running scripts is disabled on this system` | PowerShell's default execution policy. See step 6. |
-| The database helper exits immediately with `Specify one of --recreate_database or --migrate, and/or --populate_sample_data.`, or the server can't reach the database | The launch settings weren't generated, or were cleared along with `.vs/`. Redo step 6. |
+| The database helper exits immediately with `Specify one of --recreate_database, --install_schema or --migrate, and/or --populate_sample_data.`, or the server can't reach the database | The launch settings weren't generated, or were cleared along with `.vs/`. Redo step 6. |
 | The site loads, but there are no events (and no guide listings) | The database helper ran without `--populate_sample_data`. `--recreate_database` creates no events. Add the flag to the helper's `args` (step 6), re-run the sync script, and run the helper again. |
 | The events list works, but every event page says *This event couldn't be loaded* | The `communityfinder` database is older than the code: a pulled change added tables or columns it doesn't have. Run the database helper again (step 7). |
 | The server fails with `ERROR: relation "config_secrets" does not exist` | The `communityfinder` database exists but is empty: the helper never ran successfully. Redo step 7 and check its output. |

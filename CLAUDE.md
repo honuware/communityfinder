@@ -34,6 +34,28 @@ This repo's own folder keeps the rule above. In a **slot's worktree** (`C:\Users
 - delete a `claude/...` branch once it has merged.
 
 **After sign-off, the kernel pushes `master`** (plan OQ-27: `wst submitMerge`, never forced); that push starts CI as yours does. Never, from a stream session: push to any remote, force-push, merge without sign-off, or touch a branch that isn't `claude/...` (other than merging into `master`).
+
+## In a slot
+
+A slot runs the site beside your own checkout, on the ports and the `stream_*` database in its
+`stream.json`. `S` below is `node --no-warnings --experimental-strip-types
+C:\Users\mason\source\repos\workstation_tools\streams\slot-server.mts`, and each takes the slot's
+folder after the command.
+
+- **The database:** `S database <slot>` builds the programs, makes a blank `stream_*` database, fills
+  it with the database helper's `--install_schema`, and sends its mail to the slot's Mailpit (the
+  test helper's `set_secret`). Never `--recreate_database` in a slot: it's for your own database.
+- **The server:** `S start <slot>`; `S stop <slot>` when you're done.
+- **The sample data** (the events and the guide; without it the site is empty):
+  `S helper <slot> --command=populate_sample_data`. Safe to repeat. The command works on any
+  `stream_*` database; elsewhere it needs `HONUWARE_ALLOW_DESTRUCTIVE=1`.
+- **The UI:** `npm run serve:stream` in `ui`: `ng serve -c development` on the slot's port, against the
+  slot's server. A `stream.json` with a missing or bad port stops it; it never uses your own server.
+  With no `stream.json` it's 4201 and 18081. `npm run test:tools` tests this (`ui/tools/`).
+- **The walkthrough script** is `walkthrough.mjs` in the Agent Work vault's `media\<item>\`, not in
+  this repo. It loads Playwright from `ui/node_modules/playwright/index.mjs`. Any Playwright spec that
+  does belong here goes in `ui/e2e/`: `ng test` only picks up specs under `ui/src`.
+
 ## Architecture — layering is law
 
 App runtime layering, high→low: **endpoints → business_logic → table_helpers →

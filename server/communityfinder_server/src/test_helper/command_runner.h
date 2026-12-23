@@ -15,6 +15,8 @@ struct TestHelperContext {
     DatabaseHelper databaseHelper;
     TransactionProviderPtr transactionProvider;
     Secrets::SecretsHelperPtr secretsHelper;
+    // The captured mail; null when real email is sent. Commands get their mail
+    // from MailFor, never from here.
     Mail::MailHelperPtr mailHelper;
     CommandRegistry registry;
 
@@ -36,6 +38,17 @@ struct TestHelperContext {
 // default unless sendRealEmail is true.
 // Returns unique_ptr because DatabaseHelper has no default constructor.
 std::unique_ptr<TestHelperContext> CreateContext(bool sendRealEmail);
+
+// The same, on a database the caller has already opened (the tests' one).
+std::unique_ptr<TestHelperContext> CreateContext(
+    DatabaseHelper databaseHelper, TransactionProviderPtr transactionProvider,
+    bool sendRealEmail);
+
+// The mail a command sends through. Real mail is set up here, when a command
+// asks for it, and throws if mail_app_password is empty: a new database has no
+// password, and the commands that send nothing (set_secret, which sets it, among
+// them) must still run there.
+Mail::MailHelperPtr MailFor(const TestHelperContext& ctx, Transaction& transaction);
 
 // Register all commands into the context's registry.
 void RegisterAllCommands(CommandRegistry& registry);
