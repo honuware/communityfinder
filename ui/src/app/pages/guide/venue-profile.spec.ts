@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { GuideMockAccess } from '../../core/guide-access/guide-access.mock';
-import { link, openGuide, text, texts, useGuideTestClock } from './guide-testing';
+import { AuthService } from '@honuware/ui/auth';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { configureGuide, link, openGuide, text, texts, useGuideTestClock } from './guide-testing';
 
 describe('VenueProfilePage', () => {
   useGuideTestClock();
@@ -98,7 +100,10 @@ describe('/guide/venues/by-id/:venueId', () => {
     vi.spyOn(GuideMockAccess.prototype, 'getVenueEvents').mockReturnValue(
       of({ items: [], adult_hidden: true }),
     );
-    const { element } = await openGuide('/guide/venues/the-lantern-room');
+    configureGuide([{ provide: AuthService, useValue: { authData$: of({ isAuth: false }) } }]);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/guide/venues/the-lantern-room');
+    const element = harness.routeNativeElement as HTMLElement;
     const strip = element.querySelector('.guide-upcoming')!;
     expect(strip.textContent).toContain('18+ events are hidden.');
     expect(strip.textContent).not.toContain('Nothing on the calendar here');

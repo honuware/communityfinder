@@ -16,6 +16,8 @@ target_sources(communityfinder_core PRIVATE
     event_ical.cpp
     event_visibility.h
     event_visibility.cpp
+    event_preferences.h
+    event_preferences.cpp
     events_key_value_table.h
     events_key_value_table.cpp
     gallery_settings.h

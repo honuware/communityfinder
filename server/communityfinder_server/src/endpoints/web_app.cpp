@@ -38,6 +38,7 @@
 // EV4 — the app's scheduled jobs (POSTed by communityfinder_helper). The
 // cleanups and the admin-alerts digest are honuware's, anchored there.
 #include "admin_adult_event_settings.h"
+#include "event_preferences.h"
 #include "admin_archive_past_events.h"
 #include "admin_expire_unreviewed_events.h"
 
@@ -131,6 +132,8 @@ void RegisterAllEndpoints() {
 
     // EV7 — the 18+ switch's two admin routes.
     anchor = reinterpret_cast<AnchorFunc>(&Endpoints::GetAdminAdultEventSettings);
+    // And each member's own choice, GET and PUT.
+    anchor = reinterpret_cast<AnchorFunc>(&Endpoints::GetEventPreferences);
 
     // CM3 — the gallery-row add, and the cap's two admin routes on one anchor.
     // The flyer route rides PostEventSubmission's.

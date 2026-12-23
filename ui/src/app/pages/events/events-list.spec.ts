@@ -1,3 +1,4 @@
+import { AuthService } from '@honuware/ui/auth';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { normalizeEvent } from '../../core/types/events.types';
 import { DOCUMENT } from '@angular/core';
@@ -23,6 +24,7 @@ function configure() {
       provideRouter([{ path: 'events', children: routes }]),
       provideNoopAnimations(),
       provideCommunityAccess(true),
+      { provide: AuthService, useValue: { authData$: of({ isAuth: false }) } },
       { provide: HONUWARE_API_BASE, useValue: '/api' },
     ],
   });
@@ -261,8 +263,12 @@ describe('EventsListPage', () => {
     TestBed.resetTestingModule();
     configure();
     TestBed.inject(AdultEventsMockStore).listed = true;
-    const { element } = await open('/events');
+    const { element } = await open('/events?category=bar');
     expect(element.textContent).toContain('18+ events are hidden.');
+    expect(element.textContent).toContain('Members can turn them on.');
+    expect(element.querySelector('.adult-hidden-note a')?.getAttribute('href')).toBe(
+      '/login?returnUrl=%2Fevents%3Fcategory%3Dbar',
+    );
     expect(titles(element)).not.toContain('Rope Basics Workshop');
     TestBed.resetTestingModule();
     configure();

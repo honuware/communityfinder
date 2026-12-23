@@ -1,3 +1,4 @@
+import { AuthService } from '@honuware/ui/auth';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -24,6 +25,7 @@ function configure(): void {
       provideRouter([{ path: 'events', children: routes }]),
       provideNoopAnimations(),
       provideCommunityAccess(true),
+      { provide: AuthService, useValue: { authData$: of({ isAuth: false }) } },
       { provide: HONUWARE_API_BASE, useValue: '/api' },
     ],
   });

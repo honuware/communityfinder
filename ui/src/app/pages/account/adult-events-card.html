@@ -1,0 +1,20 @@
+@if (shown()) {
+  <mat-card #card id="adult-events" class="adult-events-card">
+    <h2 class="adult-events-card__title">18+ events</h2>
+    <mat-checkbox [checked]="on()" [disabled]="saving()" (change)="choose($event)">
+      I'm 18 or older and want to see 18+ events
+    </mat-checkbox>
+    <p class="adult-events-card__hint">
+      This is saved on your account so you don't have to say it again. We store only that you turned
+      it on. Turn it off and it's deleted.
+    </p>
+    <p role="status" class="adult-events-card__status">
+      @if (saved()) {
+        Saved
+      }
+      @if (problem()) {
+        <span class="adult-events-card__error">{{ problem() }}</span>
+      }
+    </p>
+  </mat-card>
+}

@@ -5,6 +5,7 @@
 
 #include "business_logic/app_ical_config.h"
 #include "business_logic/events/event_helper.h"
+#include "business_logic/events/event_preferences.h"
 #include "business_logic/events/event_ical.h"
 #include "db_schema/events.h"
 #include "endpoints/endpoint_auth_helper.h"
@@ -57,8 +58,9 @@ void GetEventICal(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
-            Events::EventPlace::kOwnPage, {}, helper.VisibilitySettings(transaction));
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kOwnPage, helper.VisibilitySettings(transaction));
         std::optional<Events::EventDetail> detail =
             helper.GetEventDetail(transaction, eventId, visibility);
         if (!detail || !detail->isPublic) {

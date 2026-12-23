@@ -21,6 +21,7 @@ import { PastEventSettingsMockStore } from '../mock/past-event-settings-mock-sto
 import {
   Category,
   EventDetail,
+  EventPreferences,
   EventSeries,
   EventSeriesIndex,
   EventSeriesDetail,
@@ -152,7 +153,8 @@ function matchesQuery(event: PublicEvent, query: UpcomingEventsQuery | PastEvent
 // the admin mock saves to; a spec that builds the mock by hand gets its own.
 // 18+ events (EV7) follow the server's rule too: with the switch off they
 // aren't public at all; with it on, a list leaves them out and says so, and
-// one's own page is served, gated.
+// one's own page is served, gated; a member who turned them on gets them in both,
+// with no gate.
 @Injectable()
 export class CommunityMockAccess implements CommunityAccess {
   private readonly data = buildEventsMockData(nowUs());
@@ -244,6 +246,28 @@ export class CommunityMockAccess implements CommunityAccess {
     });
   }
 
+  getEventPreferences(): Observable<EventPreferences> {
+    return of({
+      show_adult_events: this.adultEvents.optedIn,
+      available: this.adultEvents.listed,
+    });
+  }
+
+  saveShowAdultEvents(show: boolean): Observable<EventPreferences> {
+    if (show && !this.adultEvents.listed) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            statusText: 'Conflict',
+            error: { status: 409, detail: "18+ events aren't listed here right now." },
+          }),
+      );
+    }
+    this.adultEvents.optedIn = show;
+    return this.getEventPreferences();
+  }
+
   // With its gallery (CM3): its own, else its series'. Only public events
   // are served here, so the gallery is always the visible one.
   getEvent(id: number): Observable<EventDetail> {
@@ -321,7 +345,7 @@ export class CommunityMockAccess implements CommunityAccess {
   }
 
   private isGated(item: { adult: boolean }): boolean {
-    return item.adult;
+    return item.adult && !this.adultEvents.shownToVisitor;
   }
 
   // What the public can see (EventHelper's IsPublicEvent): a public status,

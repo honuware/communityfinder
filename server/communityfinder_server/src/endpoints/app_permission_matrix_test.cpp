@@ -120,13 +120,16 @@ const RouteCensus::MatrixRowRegistrar g_appMatrixRows({
     Row("POST", "/api/listing_reports", kPublicAccess),
     Row("POST", "/api/photo_removal_requests", kPublicAccess),
 
-    // Any signed-in member, about their own submissions, claims and reports.
+    // Any signed-in member, about their own submissions, claims, reports and
+    // event settings.
+    Row("GET", "/api/event_preferences", kSignedInAccess),
     Row("GET", "/api/event_submissions/mine", kSignedInAccess),
     Row("GET", "/api/listing_claims/mine", kSignedInAccess),
     Row("GET", "/api/listing_reports/mine", kSignedInAccess),
     Row("POST", "/api/event_submissions", kSignedInAccess),
     Row("POST", "/api/listing_claims", kSignedInAccess),
     Row("POST", "/api/listing_reports/mine", kSignedInAccess),
+    Row("PUT", "/api/event_preferences", kSignedInAccess),
 
     // Curators (staff) and admins.
     Row("GET", "/api/admin/event_gallery_settings", kStaffAccess),

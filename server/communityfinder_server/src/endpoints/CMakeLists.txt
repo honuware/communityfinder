@@ -96,17 +96,20 @@ target_sources(communityfinder_test_cases PUBLIC
     get_past_events_test.cpp
 )
 
-# EV7 — 18+ events: the site's switch, and the quiet manage_events check both
+# EV7 — 18+ events: the site's switch, each member's own choice, and the quiet manage_events check both
 # detail endpoints use for a curator's preview.
 target_sources(communityfinder_core PRIVATE
     admin_adult_event_settings.h
     admin_adult_event_settings.cpp
+    event_preferences.h
+    event_preferences.cpp
     events_reviewer.h
     events_reviewer.cpp
 )
 
 target_sources(communityfinder_test_cases PUBLIC
     admin_adult_event_settings_test.cpp
+    event_preferences_test.cpp
 )
 
 # CM3 — event photos and video: the curator's gallery-row add (consent stamp

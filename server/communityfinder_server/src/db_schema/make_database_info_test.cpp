@@ -16,6 +16,7 @@
 #include "event_submissions.h"
 #include "events.h"
 #include "feedback_email_paces.h"
+#include "adult_event_opt_ins.h"
 #include "guide_links.h"
 #include "guide_page_scene_tag_assignments.h"
 #include "guide_pages.h"
@@ -214,7 +215,8 @@ TEST(MakeDatabaseInfoTest, AppTablesFollowTheFrameworkTables) {
           kVenueProfileSceneTagAssignmentsTable,
           kOrganizationSceneTagAssignmentsTable, kPlaceSceneTagAssignmentsTable,
           kGuidePageSceneTagAssignmentsTable, kGuideLinksTable,
-          kListingReportsTable, kListingClaimsTable, kFeedbackEmailPacesTable}) {
+          kListingReportsTable, kListingClaimsTable, kFeedbackEmailPacesTable,
+          kAdultEventOptInsTable}) {
         expected.push_back(std::string(appTable));
     }
     EXPECT_EQ(MakeDatabaseInfo("test_db").GetAllTables(), expected);
@@ -873,6 +875,15 @@ TEST(MakeDatabaseInfoTest, ListingClaimsNameExactlyOneClaimableListing) {
 }
 
 // CM1 §1.3: one row per worker, hourly until they choose, starting from zero.
+// EV7: who said yes and when, and no other column to say more about them.
+TEST(MakeDatabaseInfoTest, AdultEventOptInsHoldOnlyWhoAndWhen) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+    EXPECT_EQ(ColumnNames(databaseInfo, kAdultEventOptInsTable),
+              (std::vector<std::string>{ "id", "person_id", "created_us" }));
+    EXPECT_TRUE(IsUniqueOnItsOwn(databaseInfo, kAdultEventOptInsTable,
+                                 kAdultEventOptInsPersonId));
+}
+
 TEST(MakeDatabaseInfoTest, FeedbackEmailPacesAreOnePerWorker) {
     DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
 

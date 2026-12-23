@@ -10,10 +10,14 @@
 
 #include "db_schema/event_sources.h"
 #include "db_schema/events.h"
+#include "db_schema/adult_event_opt_ins.h"
+#include "db_schema/people.h"
 #include "db_schema/series.h"
 #include "db_schema/venue_profiles.h"
 #include "db_schema/venues.h"
 #include "sql_util/table_helpers/event_sources.h"
+#include "sql_util/table_helpers/adult_event_opt_ins.h"
+#include "sql_util/table_helpers/listing_test_support.h"
 #include "sql_util/table_helpers/series.h"
 #include "sql_util/table_helpers/venue_profiles.h"
 #include "sql_util/table_helpers/venues.h"
@@ -112,6 +116,21 @@ TEST(RecordReferencesTest, RefusesATableTheSchemaDoesNotHave) {
         EXPECT_THROW(
             CountReferences(transaction, testDb.GetDatabaseInfo(), "venues; DROP TABLE venues", 1),
             std::invalid_argument);
+    });
+}
+
+// EV7: the curators' delete check says nothing about who turned on 18+ events.
+TEST(RecordReferencesTest, AnAdultEventOptInIsNeverCounted) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("OptInNotCounted", [&](Transaction& transaction) {
+        DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        const int64_t person =
+            ListingTest::AddPerson(transaction, databaseHelper, "ada@example.com");
+        TableHelpers::AdultEventOptIns(databaseHelper).Add(transaction, person);
+        const std::vector<ReferenceCount> counts =
+            CountReferences(transaction, testDb.GetDatabaseInfo(), DbSchema::kPeopleTable, person);
+        EXPECT_FALSE(counts.empty());
+        EXPECT_EQ(CountOf(counts, DbSchema::kAdultEventOptInsTable, "person_id"), -1);
     });
 }
 

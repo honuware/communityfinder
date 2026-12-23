@@ -5,6 +5,7 @@ import { AuthService } from '@honuware/ui/auth';
 import type { AuthData } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { BehaviorSubject, of } from 'rxjs';
+import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { AccountPage } from './account';
 
 // The real AuthService reads from the mock auth access, which starts logged-out.
@@ -45,6 +46,7 @@ describe('AccountPage', () => {
         provideHonuwareAccessMock(),
         provideNoopAnimations(),
         provideRouter([]),
+        provideCommunityAccess(true),
         { provide: AuthService, useValue: authStub },
       ],
     }).compileComponents();

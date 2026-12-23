@@ -344,6 +344,7 @@ describe('EventDetailPage', () => {
       expect(element.textContent).toContain('This event is for people 18 and older.');
       expect(element.textContent).not.toContain('Rope Basics Workshop');
       expect(element.querySelector('img')).toBeNull();
+      expect(element.querySelector('.adult-gate-hint')).toBeNull();
       adultHead();
 
       element.querySelector<HTMLButtonElement>('.adult-gate__accept')!.click();
@@ -363,6 +364,23 @@ describe('EventDetailPage', () => {
       configure();
       const { element } = await open('/events/122');
       expect(element.textContent).toContain('Event not found');
+    });
+
+    it('tells a member how to skip the question, and never asks one who turned them on', async () => {
+      configure(CURATOR);
+      list();
+      const { element } = await open('/events/122');
+      expect(element.querySelector('.adult-gate-hint')?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Turn on 18+ events in My Account to skip this.',
+      );
+      TestBed.resetTestingModule();
+      configure(CURATOR);
+      list();
+      TestBed.inject(AdultEventsMockStore).optedIn = true;
+      const opened = await open('/events/122');
+      expect(opened.element.querySelector('.adult-gate')).toBeNull();
+      expect(opened.element.textContent).toContain('Rope Basics Workshop');
+      expect(sessionStorage.length).toBe(0);
     });
   });
 });

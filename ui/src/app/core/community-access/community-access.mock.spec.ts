@@ -341,6 +341,26 @@ describe('CommunityMockAccess (photo-removal requests)', () => {
 
   // EV7: the server's rule for 18+ events.
   describe('18+ events', () => {
+    it('are listed, with no gate, for a member who turned them on, until they sign out', async () => {
+      const store = new AdultEventsMockStore();
+      const mock = new CommunityMockAccess(undefined, store);
+      await expect(firstValueFrom(mock.saveShowAdultEvents(true))).rejects.toMatchObject({
+        status: 409,
+      });
+      store.listed = true;
+      expect(await firstValueFrom(mock.saveShowAdultEvents(true))).toEqual({
+        show_adult_events: true,
+        available: true,
+      });
+      const upcoming = await firstValueFrom(mock.getUpcomingEvents());
+      expect(upcoming.items.some((event) => event.adult)).toBe(true);
+      expect(upcoming.adult_hidden).toBe(false);
+      expect((await firstValueFrom(mock.getEvent(122))).gated).toBe(false);
+      store.isSignedIn = () => false;
+      expect((await firstValueFrom(mock.getUpcomingEvents())).adult_hidden).toBe(true);
+      expect((await firstValueFrom(mock.getEvent(122))).gated).toBe(true);
+    });
+
     const NOW = pacificWallClockToUs(2026, 8, 12, 15);
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });

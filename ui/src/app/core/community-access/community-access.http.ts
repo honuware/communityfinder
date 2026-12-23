@@ -9,12 +9,14 @@ import {
   categoriesFromRows,
   Category,
   EventDetail,
+  EventPreferences,
   EventSeriesIndex,
   EventSeriesDetail,
   EventSettings,
   Neighborhood,
   neighborhoodsFromRows,
   normalizeEventDetail,
+  normalizeEventPreferences,
   normalizeEventSeriesDetail,
   normalizeEventSeriesList,
   normalizeEventSettings,
@@ -77,6 +79,22 @@ export class CommunityHttpAccess implements CommunityAccess {
     return this.http
       .get<unknown>(`${this.apiBase}/events/settings`, { withCredentials: true })
       .pipe(map(normalizeEventSettings));
+  }
+
+  getEventPreferences(): Observable<EventPreferences> {
+    return this.http
+      .get<unknown>(`${this.apiBase}/event_preferences`, { withCredentials: true })
+      .pipe(map(normalizeEventPreferences));
+  }
+
+  saveShowAdultEvents(show: boolean): Observable<EventPreferences> {
+    return this.http
+      .put<unknown>(
+        `${this.apiBase}/event_preferences`,
+        { show_adult_events: show },
+        { withCredentials: true },
+      )
+      .pipe(map(normalizeEventPreferences));
   }
 
   getEvent(id: number): Observable<EventDetail> {

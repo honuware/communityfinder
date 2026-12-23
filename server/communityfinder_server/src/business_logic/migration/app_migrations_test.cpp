@@ -11,6 +11,8 @@
 #include "business_logic/app_seed_test_support.h"
 #include "business_logic/migration/migration_namespace.h"
 #include "db_schema/guide_pages.h"
+#include "sql_util/table_helpers/adult_event_opt_ins.h"
+#include "sql_util/table_helpers/listing_test_support.h"
 #include "test/src/util/database_test_helper.h"
 
 namespace Migration {
@@ -157,6 +159,37 @@ TEST(AppMigrationsTest, AdultEventsMigrationAddsTheFlagsAndIsIdempotent) {
                         "AND column_name IN ('adult', 'default_adult') "
                         "AND is_nullable = 'NO' AND column_default = 'false'"),
                   "3");
+    });
+}
+
+// The table the migration makes is the one a new database gets, and running it
+// again keeps the rows.
+TEST(AppMigrationsTest, AdultEventsMigrationMakesTheOptInsTable) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventOptInsMigration", [&](Transaction& transaction) {
+        auto shape = [&] {
+            return transaction.RunSqlStatementReturningOneValue(
+                       "SELECT string_agg(column_name || ' ' || data_type || ' ' || is_nullable || "
+                       "' ' || coalesce(column_default, ''), '; ' ORDER BY ordinal_position) "
+                       "FROM information_schema.columns WHERE table_name = 'adult_event_opt_ins'")
+                + " | "
+                + transaction.RunSqlStatementReturningOneValue(
+                    "SELECT string_agg(definition, '; ' ORDER BY definition) FROM "
+                    "(SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint "
+                    "WHERE conrelid = 'adult_event_opt_ins'::regclass) AS constraints");
+        };
+        const std::string made = shape();
+        transaction.RunSqlStatement("DROP TABLE adult_event_opt_ins");
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(shape(), made);
+
+        const int64_t ada =
+            ListingTest::AddPerson(transaction, testDb.GetDatabaseHelper(), "ada@example.com");
+        TableHelpers::AdultEventOptIns(testDb.GetDatabaseHelper()).Add(transaction, ada);
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(transaction.RunSqlStatementReturningOneValue(
+                      "SELECT count(*) FROM adult_event_opt_ins"),
+                  "1");
     });
 }
 

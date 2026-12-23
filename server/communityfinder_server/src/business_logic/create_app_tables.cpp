@@ -26,6 +26,7 @@
 #include "db_schema/event_sources.h"
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
+#include "db_schema/adult_event_opt_ins.h"
 #include "db_schema/feedback_email_paces.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
@@ -198,6 +199,8 @@ void PopulateVocabularies(
 void PopulateAdminMetadata(
     Transaction& transaction, DatabaseHelper databaseHelper) {
     for (std::string_view table : AppTableCreationOrder()) {
+        // EV7: who turned on 18+ events is private, so no admin page may open it.
+        if (table == DbSchema::kAdultEventOptInsTable) continue;
         MakeAddRowLambda(
             transaction, databaseHelper, DbSchema::kAdminTopLevelTablesTable)(
             { DbPair(DbSchema::kAdminTopLevelTablesName, table) });
@@ -1184,6 +1187,9 @@ const std::vector<std::string_view>& AppTableCreationOrder() {
         DbSchema::kListingReportsTable,
         DbSchema::kListingClaimsTable,
         DbSchema::kFeedbackEmailPacesTable,
+        // EV7 — who turned on 18+ events. On no admin list, on purpose: only the
+        // person may read or change it (db_schema/adult_event_opt_ins.h).
+        DbSchema::kAdultEventOptInsTable,
     };
     return tables;
 }

@@ -1,3 +1,4 @@
+import { AuthService } from '@honuware/ui/auth';
 import { of } from 'rxjs';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { normalizeEventSeriesList } from '../../core/types/events.types';
@@ -56,6 +57,7 @@ describe('SeriesIndexPage', () => {
         provideRouter([{ path: 'events', children: routes }]),
         provideNoopAnimations(),
         provideCommunityAccess(true),
+        { provide: AuthService, useValue: { authData$: of({ isAuth: true }) } },
       ],
     });
     const series = normalizeEventSeriesList({
@@ -67,6 +69,9 @@ describe('SeriesIndexPage', () => {
     await harness.navigateByUrl('/events/series', SeriesIndexPage);
     const element = harness.routeNativeElement as HTMLElement;
     expect(text(element.querySelector('.series-index__item .adult-badge')!)).toBe('18+');
-    expect(text(element)).toContain('18+ events are hidden.');
+    expect(text(element)).toContain('18+ events are hidden. Show them');
+    expect(element.querySelector('.adult-hidden-note a')?.getAttribute('href')).toBe(
+      '/account#adult-events',
+    );
   });
 });

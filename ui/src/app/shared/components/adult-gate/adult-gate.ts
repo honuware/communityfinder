@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
+import { AdultGateHint } from './adult-gate-hint';
 
 // The answer lives in sessionStorage: it lasts until the tab closes, and it's
 // never stored anywhere lasting or sent to the server (GD3 OQ1; the MHMDA-
@@ -39,7 +40,7 @@ export const ADULT_OK_STORAGE_KEY = 'cf_adult_ok';
 // (PageMeta.setAdultPage).
 @Component({
   selector: 'app-adult-gate',
-  imports: [NgTemplateOutlet, MatButtonModule],
+  imports: [NgTemplateOutlet, MatButtonModule, AdultGateHint],
   templateUrl: './adult-gate.html',
   styleUrl: './adult-gate.scss',
 })
@@ -54,6 +55,9 @@ export class AdultGate {
   );
   // Where "Take me back" goes.
   readonly backPath = input('/guide');
+  // Say that a member's account setting skips this gate. True of events and
+  // series; the guide's own gate always asks.
+  readonly accountHint = input(false);
   readonly body = contentChild.required(TemplateRef);
 
   private readonly accepted = signal(readAccepted(this.storage));

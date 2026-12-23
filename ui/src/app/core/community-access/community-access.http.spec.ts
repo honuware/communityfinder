@@ -250,4 +250,18 @@ describe('CommunityHttpAccess (photo-removal requests)', () => {
     sent.flush({ sent: true });
     expect(await result).toBeUndefined();
   });
+
+  // EV7.
+  it("reads and saves the member's own 18+ choice, sending nothing but the choice", async () => {
+    const { access, http } = setUp();
+    const read = firstValueFrom(access.getEventPreferences());
+    http.expectOne('/api/event_preferences').flush({ show_adult_events: false, available: true });
+    expect(await read).toEqual({ show_adult_events: false, available: true });
+    const saved = firstValueFrom(access.saveShowAdultEvents(true));
+    const put = http.expectOne('/api/event_preferences');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ show_adult_events: true });
+    put.flush({ show_adult_events: true, available: true });
+    expect((await saved).show_adult_events).toBe(true);
+  });
 });

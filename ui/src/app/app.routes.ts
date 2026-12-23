@@ -3,22 +3,23 @@ import {
   AuthGuard,
   NoAuthGuard,
   LoginComponent,
-  RegisterComponent,
   VerifyComponent,
 } from '@honuware/ui/auth';
 import { AdminAreaGuard } from './core/guards/admin-area.guard';
 import { Home } from './pages/home/home';
 import { AccountPage } from './pages/account/account';
 import { ChangePasswordPage } from './pages/account/change-password';
+import { RegisterPage } from './pages/register/register';
 import { MySubmissionsPage } from './pages/account/my-submissions';
 
 export const routes: Routes = [
   { path: '', component: Home },
 
   // Auth pages from @honuware/ui — NoAuthGuard bounces already-signed-in users
-  // back to home. /verify carries no guard (the email link lands here regardless).
+  // back to home. /register is a small page of ours around the library's (EV7).
+  // /verify carries no guard (the email link lands here regardless).
   { path: 'login', component: LoginComponent, canActivate: [NoAuthGuard] },
-  { path: 'register', component: RegisterComponent, canActivate: [NoAuthGuard] },
+  { path: 'register', component: RegisterPage, canActivate: [NoAuthGuard] },
   { path: 'verify', component: VerifyComponent },
 
   // The signed-in user portal. AuthGuard forwards anonymous visitors to /login;

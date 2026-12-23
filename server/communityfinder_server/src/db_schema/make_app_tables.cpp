@@ -8,6 +8,7 @@
 #include "event_submissions.h"
 #include "events.h"
 #include "feedback_email_paces.h"
+#include "adult_event_opt_ins.h"
 #include "guide_links.h"
 #include "guide_page_scene_tag_assignments.h"
 #include "guide_pages.h"
@@ -76,6 +77,8 @@ namespace DbSchema {
 		MakeListingReportsTable(databaseInfo);
 		MakeListingClaimsTable(databaseInfo);
 		MakeFeedbackEmailPacesTable(databaseInfo);
+		// EV7 — who turned on 18+ events. Private to each person.
+		MakeAdultEventOptInsTable(databaseInfo);
 	}
 
 }  // namespace DbSchema

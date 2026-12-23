@@ -174,6 +174,21 @@ export interface EventSettings {
   adult_events_listed: boolean;
 }
 
+// GET /api/event_preferences (EV7): the signed-in member's own choice about
+// 18+ events, and whether the site lists any, so whether it's offered.
+export interface EventPreferences {
+  show_adult_events: boolean;
+  available: boolean;
+}
+
+export function normalizeEventPreferences(value: unknown): EventPreferences {
+  const raw = asRaw(value);
+  return {
+    show_adult_events: raw['show_adult_events'] === true,
+    available: raw['available'] === true,
+  };
+}
+
 // The server's defaults, for when the settings can't be read.
 export const DEFAULT_EVENT_SETTINGS: EventSettings = {
   archived_events_visible_days: 365,

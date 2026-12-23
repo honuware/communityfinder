@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "business_logic/events/event_helper.h"
+#include "business_logic/events/event_preferences.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "endpoints/events_json.h"
 #include "endpoints/events_reviewer.h"
@@ -77,8 +78,9 @@ Json::Value GetEventSeriesList(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
-            Events::EventPlace::kList, {}, helper.VisibilitySettings(transaction));
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kList, helper.VisibilitySettings(transaction));
         const Events::SeriesIndex index = helper.GetActiveSeries(transaction, visibility);
         result = Json::Value(Json::JsonObject{
             { "items", PublicSeriesListToJson(index.series) },
@@ -106,8 +108,9 @@ Json::Value GetEventSeriesDetail(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
-            Events::EventPlace::kOwnPage, {}, helper.VisibilitySettings(transaction));
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kOwnPage, helper.VisibilitySettings(transaction));
         std::optional<Events::SeriesDetail> detail =
             helper.GetSeriesDetail(transaction, slug, visibility);
         // EV7: an 18+ series isn't public while the switch is off; a curator

@@ -79,6 +79,14 @@ void AddAdultEvents(Transaction& transaction) {
     AddFlagColumn(transaction, DbSchema::kEventsTable, DbSchema::kEventsAdult);
     AddFlagColumn(transaction, DbSchema::kSeriesTable, DbSchema::kSeriesAdult);
     AddFlagColumn(transaction, DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult);
+    // Who turned on 18+ events: the table MakeAdultEventOptInsTable describes. No
+    // one has said yes yet, so it starts empty.
+    transaction.RunSqlStatement(
+        "CREATE TABLE IF NOT EXISTS adult_event_opt_ins ("
+        "id BIGSERIAL PRIMARY KEY, "
+        "person_id BIGINT NOT NULL REFERENCES people (id) ON DELETE CASCADE, "
+        "created_us BIGINT NOT NULL DEFAULT now_us(), "
+        "UNIQUE (person_id))");
 }
 
 }  // namespace

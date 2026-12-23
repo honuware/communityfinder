@@ -4,6 +4,7 @@
 #include <string>
 
 #include "business_logic/events/event_helper.h"
+#include "business_logic/events/event_preferences.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "endpoints/events_json.h"
 #include "util/error_response.h"
@@ -82,8 +83,9 @@ Json::Value GetPastEvents(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        const Events::AdultVisibility visibility = Events::AdultVisibilityFor(
-            Events::EventPlace::kList, {}, helper.VisibilitySettings(transaction));
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kList, helper.VisibilitySettings(transaction));
         Events::PastEvents past = helper.GetPastPublic(transaction, query, visibility);
         result = Json::Value(Json::JsonObject{
             { "items", PublicEventsToJson(past.events) },

@@ -1,3 +1,4 @@
+import { AuthService } from '@honuware/ui/auth';
 import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -25,6 +26,7 @@ async function open(url: string, before: () => void = () => undefined) {
       provideRouter([{ path: 'events', children: routes }]),
       provideNoopAnimations(),
       provideCommunityAccess(true),
+      { provide: AuthService, useValue: { authData$: of({ isAuth: false }) } },
     ],
   });
   before();

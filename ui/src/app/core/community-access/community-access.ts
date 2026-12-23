@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import {
   Category,
   EventDetail,
+  EventPreferences,
   EventSeriesIndex,
   EventSeriesDetail,
   EventSettings,
@@ -55,8 +56,9 @@ export const PHOTO_REMOVAL_RATE_LIMITED = 'RATE_LIMITED';
 // The CommunityFinder app-specific access seam. @honuware/ui provides the generic
 // CrudAccess / AuthAccess / PhotoAccess; this adds the framework calls the library
 // doesn't wrap — GET /api/health and GET /api/site_info — and the public events
-// domain (EV2 §2.3). All of these are anonymous; all but the photo-removal
-// request are reads.
+// domain (EV2 §2.3). All of these are anonymous but the member's own event
+// preferences (EV7); all but saving those and the photo-removal request are
+// reads.
 export interface CommunityAccess {
   getHealth(): Observable<HealthInfo>;
   getSiteInfo(): Observable<SiteInfo>;
@@ -77,6 +79,12 @@ export interface CommunityAccess {
   // GET /api/events/settings — the past-events window and the calendar's
   // default; the defaults when the call fails is the caller's choice.
   getEventSettings(): Observable<EventSettings>;
+  // GET /api/event_preferences — the signed-in member's own 18+ choice; a 401
+  // signed out.
+  getEventPreferences(): Observable<EventPreferences>;
+  // PUT /api/event_preferences — saves it, and answers with what's stored.
+  // Turning them on while the site lists none is a 409.
+  saveShowAdultEvents(show: boolean): Observable<EventPreferences>;
   // GET /api/events/<id> — one public event, past ones within the window
   // included (a curator also gets pending ones, and older ones, with
   // `status`), with its gallery (CM3); errors with a 404 HttpErrorResponse
