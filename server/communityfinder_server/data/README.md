@@ -177,7 +177,7 @@ Every page and profile with a row also keeps these. A problem's message starts w
 | Name | The rule |
 |---|---|
 | `allow_words` | It doesn't say newest, recently, currently, best, notorious, vibrant, "hidden gem", "must-visit" or iconic, unless the row's `allow_words` lists the word. A page's title counts |
-| `date` | A paragraph, list item or table row with a dollar amount, a percentage or a clock time has a date: `January 2027`, `1/2027` or `1/15/2027`. The date can instead be in the paragraph or heading right above its list, in the item it's nested in, or in its table's heading row |
+| `date` | A paragraph, list item or table row with a dollar amount, a percentage or a clock time (`9 PM`, `noon`, `half past nine`) has a date: `January 2027`, `1/2027` or `1/15/2027`. The date can instead be in the paragraph or heading right above its list, in the item it's nested in, or in its table's heading row |
 | `images`, `html` | It has neither |
 | `links` | Each is written `[text](address)`, and an outside address starts with `https://` or `http://` |
 | `adult` | If it isn't 18+, it links to no 18+ page or listing. It may link `/guide/sections/adult`, in a paragraph with no other link |
@@ -195,7 +195,7 @@ One file for each page with a rules row, and `venue-{slug}.json` for a profile w
 | `excerpt` | What the source says, 1 to 40 words. This repo is public, and the text is someone else's |
 | `needs_a_person` | What only a person can confirm. Each has `what`, `who` and `how` |
 
-- Every paragraph, list item or table row with a dollar amount, a percentage, a clock time, a phone number or a year holds the `text` of at least one claim. A four-digit number that looks like a year (`2014 E Pike St`) counts as one.
+- Every paragraph, list item or table row with a dollar amount, a percentage, a clock time, a phone number or a year holds the `text` of at least one claim. A four-digit number that looks like a year (`2014 E Pike St`) counts as one. So does a short phone number: `555-0100`, a help line's three digits (`988`, `911`, `211`) wherever they stand, and any number the text says to call or text (`text HOME to 741741`).
 - `verified_on` is the latest `read_on`, and no `read_on` is more than 14 days before it.
 
 An unknown key in either folder is an error.

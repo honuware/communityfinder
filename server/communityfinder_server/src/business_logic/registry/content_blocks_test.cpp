@@ -96,23 +96,33 @@ TEST(ContentTextBlocksTest, FactsThatChangeAreFound) {
         EXPECT_EQ(ChangingFacts(text), Facts{ "a dollar amount" }) << text;
     }
     EXPECT_EQ(ChangingFacts("12 percent"), Facts{ "a percentage" });
-    for (const char* text : { "9pm", "9:30 a.m. daily", "21:00", "9 am - noon", "7 o'clock" }) {
+    for (const char* text : { "9pm", "9:30 a.m. daily", "21:00", "9 am - noon", "7 o'clock",
+                              "Doors open at noon and close at midnight.", "Midnight", "nine o'clock",
+                              "ten PM", "nine-thirty p.m.", "half past nine", "a quarter to 10" }) {
         EXPECT_EQ(ChangingFacts(text), Facts{ "a clock time" }) << text;
     }
-    for (const char* text : { "$$", "9 amps", "three nights", "1983" }) {
+    for (const char* text : { "$$", "9 amps", "three nights", "1983", "this afternoon", "half to charity",
+                              "ten amps" }) {
         EXPECT_EQ(ChangingFacts(text), Facts{}) << text;
     }
 }
 
 TEST(ContentTextBlocksTest, PhonesAndYearsNeedSupportToo) {
-    for (const char* text : { "206-555-0100", "(206) 555-0100", "206.555.0100", "2065550100" }) {
+    for (const char* text : { "206-555-0100", "(206) 555-0100", "206.555.0100", "2065550100",
+                              "Call or text 988 at any hour.", "The 988 Lifeline", "Dial 2-1-1", "call 911.",
+                              "Call 555-0100.", "555 0100", "+44 20 7946 0958", "1-800-555-TALK",
+                              "Text HOME to 741741", "Call us at 5550100" }) {
         EXPECT_EQ(FactsToSupport(text), Facts{ "a phone number" }) << text;
     }
     for (const char* text : { "est. 1983", "the 1980s", "in 2026." }) {
         EXPECT_EQ(FactsToSupport(text), Facts{ "a year" }) << text;
     }
     EXPECT_EQ(FactsToSupport("$2000"), Facts{ "a dollar amount" });
-    EXPECT_EQ(FactsToSupport("12000 people"), Facts{});
+    for (const char* text : { "12000 people", "1,988 people", "988,000 people", "300 people", "Bus 49",
+                              "an 800-page book", "call it 3 times", "98122-1234" }) {
+        EXPECT_EQ(FactsToSupport(text), Facts{}) << text;
+    }
+    EXPECT_EQ(FactsToSupport("$988"), Facts{ "a dollar amount" });
 }
 
 TEST(ContentTextBlocksTest, ADateHasItsYear) {

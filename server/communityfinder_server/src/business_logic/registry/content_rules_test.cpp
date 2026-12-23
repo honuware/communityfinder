@@ -295,7 +295,8 @@ TEST(ContentRulesTest, WhatChangesHasADate) {
         return dates;
     };
     for (const auto& [text, fact] : { std::pair<std::string, std::string>{ "Cover is $5.", "a dollar amount" },
-                                      { "Half is 50%.", "a percentage" }, { "Go at 9 PM.", "a clock time" } }) {
+                                      { "Half is 50%.", "a percentage" }, { "Go at 9 PM.", "a clock time" },
+                                      { "Doors open at noon and close at midnight.", "a clock time" } }) {
         EXPECT_EQ(dateProblem(AfterLast(text)),
                   One(kPage + ":22", "date: \"" + text + "\" has " + fact + " and no date. Add one (January 2027, "
                                      "1/2027 or 1/15/2027) there, in the line above its list, or in its "
@@ -381,6 +382,9 @@ TEST(ContentRulesTest, AClaimIsOnThePageFromItsSourceInAShortExcerpt) {
 
 TEST(ContentRulesTest, EveryFactHasAClaim) {
     for (const auto& [text, fact] : { std::pair<std::string, std::string>{ "Call 206-555-0100.", "a phone number" },
+                                      { "Call or text 988 at any hour.", "a phone number" },
+                                      { "Call 555-0100.", "a phone number" },
+                                      { "Doors open at noon, 12/2026.", "a clock time, a year" },
                                       { "Open since 1983.", "a year" },
                                       { "Half is 50%, 12/2026.", "a percentage, a year" },
                                       { "Go at 9 PM, 12/2026.", "a clock time, a year" } }) {

@@ -93,6 +93,27 @@ bool HasYear(std::string_view text) {
     return false;
 }
 
+bool HasPhone(std::string_view text) {
+    // Seven digits or ten, one from abroad (+44 ...), and one that ends in a word
+    // (1-800-555-TALK).
+    static const std::regex number(
+        R"(\b\d{3}(?: - |[ .-])\d{4}\b|\b\d{6}(?: - |[ .-])\d{4}\b|\b\d{10}\b)"
+        R"(|\+\d[\d .()-]{6,18}\d|\b\d{3}[.-][A-Z\d]{3}[ .-]?[A-Z\d]{4}\b)");
+    // Any number a reader is told to call or text: "text HOME to 741741".
+    static const std::regex told(
+        R"(\b(?:call|text|dial|phone)(?:[^.!?]{0,40} (?:at|to|on))? \d{3,8}\b(?![,.]\d| ?%))",
+        std::regex::ECMAScript | std::regex::icase);
+    if (Matches(text, number) || Matches(text, told)) return true;
+    // A help line's three digits, on their own: not in $988 or 1,988.
+    static const std::regex helpLine(R"(\b(?:988|9-8-8|[2-9]11|[2-9]-1-1)\b(?![,.]\d| ?%))");
+    for (std::regex_iterator<std::string_view::const_iterator> found(text.begin(), text.end(), helpLine), end;
+         found != end; ++found) {
+        const auto at = static_cast<std::size_t>(found->position());
+        if (at == 0 || std::string_view("$,.").find(text[at - 1]) == std::string_view::npos) return true;
+    }
+    return false;
+}
+
 struct Marker {
     std::size_t indent = 0;
     std::size_t length = 0;  // up to the item's text
@@ -339,8 +360,13 @@ std::vector<std::string> ChangingFacts(std::string_view text) {
     constexpr auto kFlags = std::regex::ECMAScript | std::regex::icase;
     static const std::regex money(R"(\$ ?\d|\d ?(?:dollars|bucks)\b)", kFlags);
     static const std::regex percentage(R"(\d ?(?:%|percent\b))", kFlags);
+    static const std::string hour =
+        "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
     static const std::regex time(
-        R"(\b\d{1,2}(?::\d{2})? ?(?:am|pm|a\.m|p\.m|o'clock)\b|\b\d{1,2}:\d{2}\b)", kFlags);
+        R"(\b\d{1,2}(?::\d{2})? ?(?:am|pm|a\.m|p\.m|o'clock)\b|\b\d{1,2}:\d{2}\b)"
+        R"(|\b(?:noon|midday|midnight|o'clock)\b)"
+        R"(|\b)" + hour + R"((?:[ -](?:fifteen|thirty|forty-five))? (?:am|pm|a\.m|p\.m)\b)"
+        R"(|\b(?:half|quarter)[ -](?:past|after|to|till) (?:\d{1,2}|)" + hour + R"()\b)", kFlags);
     std::vector<std::string> facts;
     if (Matches(text, money)) facts.emplace_back("a dollar amount");
     if (Matches(text, percentage)) facts.emplace_back("a percentage");
@@ -349,9 +375,8 @@ std::vector<std::string> ChangingFacts(std::string_view text) {
 }
 
 std::vector<std::string> FactsToSupport(std::string_view text) {
-    static const std::regex phone(R"(\b\d{3}\)?(?: - |[ .-])?\d{3}(?: - |[ .-])\d{4}\b|\b\d{10}\b)");
     std::vector<std::string> facts = ChangingFacts(text);
-    if (Matches(text, phone)) facts.emplace_back("a phone number");
+    if (HasPhone(text)) facts.emplace_back("a phone number");
     if (HasYear(text)) facts.emplace_back("a year");
     return facts;
 }
