@@ -5,6 +5,7 @@ import { CrudAccess, FilterPair } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { HONUWARE_MOCK_OPTIONS } from '../mock/honuware-mock';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { SubmissionSettingsMockStore } from '../mock/submission-settings-mock-store';
 import { dataResultsToRecords } from '../types/events.types';
 import { pacificWallClockToUs } from '../utils/events-date.utils';
@@ -298,6 +299,24 @@ describe('EventSubmissionsMockAccess', () => {
         [202, 'not_listed'],
       ]);
       expect(mine[0].dates.map((date) => date.state)).toEqual(['waiting']);
+    });
+
+    // Break-it B1.
+    it("reads an approved 18+ date as not shown while the site doesn't list them", async () => {
+      const { access, crud } = setUp(GRACE);
+      await firstValueFrom(
+        crud.updateItem({
+          table_name: 'events',
+          column_name: 'id',
+          column_value: String(GRACES_LEATHER_NIGHT),
+          value: { status: 'approved', adult: 't' },
+        }),
+      );
+      const states = async () =>
+        (await firstValueFrom(access.getMine()))[0].dates.map((date) => date.state);
+      expect(await states()).toEqual(['not_shown']);
+      TestBed.inject(AdultEventsMockStore).listed = true;
+      expect(await states()).toEqual(['listed']);
     });
 
     it('reads an archived date as past', async () => {

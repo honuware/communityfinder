@@ -6,6 +6,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/events/event_visibility.h"
 #include "business_logic/events/video_link.h"
 #include "business_logic/images/image_helper.h"
@@ -488,7 +489,7 @@ SubmitResult SubmissionHelper::Submit(
 }
 
 std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
-    Transaction& transaction, int64_t personId) {
+    Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) {
     const KeyValueTableArray rows = submissions_.GetSubmissionsForPerson(transaction, personId);
     std::vector<int64_t> ids;
     for (const KeyValueTable& row : rows) {
@@ -522,6 +523,10 @@ std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
             adultSeries.insert(std::stoll(Column(series, DbSchema::kSeriesId)));
         }
     }
+    EventVisibilitySettings visibility;
+    visibility.adultEventsListed = LoadAdultEventSettings(secrets, transaction).listed;
+    const bool adultHidden =
+        AdultVisibilityFor(EventPlace::kOwnPage, {}, visibility) == AdultVisibility::kHide;
     std::map<int64_t, std::vector<SubmissionDateView>> datesBySubmission;
     for (const KeyValueTable& event : events) {
         SubmissionDateView date;
@@ -535,6 +540,9 @@ std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
         const std::optional<int64_t> seriesId = OptionalIdColumn(event, DbSchema::kEventsSeriesId);
         date.adult = Column(event, DbSchema::kEventsAdult) == "t"
             || (seriesId && adultSeries.count(*seriesId) > 0);
+        if (date.adult && adultHidden && date.state == kSubmissionDateListed) {
+            date.state = std::string(kSubmissionDateNotShown);
+        }
         datesBySubmission[std::stoll(Column(event, DbSchema::kEventsSubmissionId))].push_back(
             std::move(date));
     }

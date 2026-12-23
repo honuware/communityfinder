@@ -91,7 +91,7 @@ TEST(SubmissionCommandsTest, SubmitEventCreatesTheSubmitterAndPendingDates) {
         const int64_t personId = std::stoll(person.at(std::string(DbSchema::kPeopleId)));
 
         std::vector<Events::SubmissionView> mine =
-            Events::SubmissionHelper(databaseHelper).GetMySubmissions(transaction, personId);
+            Events::SubmissionHelper(databaseHelper).GetMySubmissions(transaction, *ctx.secretsHelper, personId);
         ASSERT_EQ(mine.size(), 1u);
         ASSERT_EQ(mine[0].dates.size(), 3u);
         TableHelpers::Events events(databaseHelper);
@@ -122,7 +122,7 @@ TEST(SubmissionCommandsTest, SubmitEventReusesAnExistingSubmitter) {
         ASSERT_EQ(RunCommand(ctx, transaction, "submit-event", again), 0);
         EXPECT_EQ(PersonId(transaction, databaseHelper, kSubmitterEmail), personId);
         std::vector<Events::SubmissionView> mine =
-            Events::SubmissionHelper(databaseHelper).GetMySubmissions(transaction, personId);
+            Events::SubmissionHelper(databaseHelper).GetMySubmissions(transaction, *ctx.secretsHelper, personId);
         ASSERT_EQ(mine.size(), 2u);
         bool foundTrivia = false;
         for (const Events::SubmissionView& submission : mine) {
@@ -242,7 +242,7 @@ TEST(SubmissionCommandsTest, ListSubmissionsShowsEachDatesState) {
         ASSERT_EQ(RunCommand(ctx, transaction, "se", SubmitArgs("Sample Dance Night", "2")), 0);
         const int64_t personId = PersonId(transaction, databaseHelper, kSubmitterEmail);
         Events::SubmissionHelper helper(databaseHelper);
-        std::vector<Events::SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<Events::SubmissionView> mine = helper.GetMySubmissions(transaction, *ctx.secretsHelper, personId);
         ASSERT_EQ(mine.size(), 1u);
         ASSERT_TRUE(helper.ReviewDate(transaction, mine[0].dates[0].eventId, Events::ReviewAction::Approve,
                                       kCuratorId, "", {}).review.ok);

@@ -155,6 +155,13 @@ describe('MySubmissionsPage', () => {
     expect(card(element, 3).querySelector('.my-submissions__date a')).toBeNull();
   });
 
+  // Break-it B1: its page would say the event wasn't found.
+  it("doesn't call an approved 18+ date listed, or link it, while the site doesn't show it", () => {
+    const { element } = render([submission(6, [date(61, 'not_shown', 0, { adult: true })])]);
+    expect(states(element, 6)).toEqual(["Approved. 18+ events aren't listed here right now"]);
+    expect(card(element, 6).querySelector('.my-submissions__date a')).toBeNull();
+  });
+
   it('says why one was not listed, with the curator’s message', () => {
     const { element } = render();
     expect(text(card(element, 3).querySelector('.my-submissions__reason'))).toBe(

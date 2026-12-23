@@ -413,7 +413,7 @@ TEST(SubmissionHelperTest, TheHoneypotWritesNothing) {
         EXPECT_EQ(result.submissionId, 0);
         EXPECT_TRUE(result.eventIds.empty());
         EXPECT_EQ(TableHelpers::EventSubmissions(db).CountSubmissionsSince(transaction, personId, 0), 0);
-        EXPECT_TRUE(helper.GetMySubmissions(transaction, personId).empty());
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, *secrets, personId).empty());
     });
 }
 
@@ -570,7 +570,7 @@ TEST(SubmissionHelperTest, APausedSubmitWritesNothing) {
         bad.title = "x";
         EXPECT_EQ(helper.Submit(transaction, *secrets, bad, personId).errorCode, kSubmissionErrorPaused);
 
-        EXPECT_EQ(helper.GetMySubmissions(transaction, personId).size(), 1u);
+        EXPECT_EQ(helper.GetMySubmissions(transaction, *secrets, personId).size(), 1u);
         EXPECT_TRUE(helper.Withdraw(transaction, before.submissionId, personId).ok);
 
         pause.submissionsPaused = false;
@@ -643,7 +643,7 @@ TEST(SubmissionHelperTest, MySubmissionsAreNewestFirstWithEachDatesState) {
                                       kCuratorId, "curator-only note", decision).review.ok);
         ASSERT_TRUE(helper.Withdraw(transaction, newer.submissionId, personId).ok);
 
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 2u);
         EXPECT_EQ(mine[0].id, newer.submissionId);
         EXPECT_EQ(mine[1].id, older.submissionId);
@@ -724,7 +724,7 @@ TEST(SubmissionHelperTest, WithdrawKeepsACuratorsReason) {
         EXPECT_EQ(Column(SubmissionRow(transaction, db, submitted.submissionId),
                          DbSchema::kEventSubmissionsRejectReason),
                   DbSchema::kEventSubmissionsRejectReasonDuplicate);
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 1u);
         EXPECT_EQ(mine[0].dates[0].state, kSubmissionDateNotListed);
         EXPECT_EQ(mine[0].dates[1].state, kSubmissionDateWithdrawn);
@@ -798,7 +798,7 @@ TEST(SubmissionHelperTest, ABadVideoLinkNamesTheField) {
             EXPECT_FALSE(result.errorMessage.empty()) << link;
         }
         // Nothing was written.
-        EXPECT_TRUE(helper.GetMySubmissions(transaction, personId).empty());
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, *secrets, personId).empty());
     });
 }
 
@@ -852,7 +852,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
         SubmitResult submitted = helper.Submit(transaction, *secrets, request, personId);
         ASSERT_TRUE(submitted.ok) << submitted.errorCode;
         // Before the flyer: the venue has a photo, the dates don't.
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 1u);
         ASSERT_EQ(mine[0].dates.size(), 2u);
         for (const SubmissionDateView& date : mine[0].dates) {
@@ -867,7 +867,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
                                       kCuratorId, "", {}).review.ok);
         ASSERT_TRUE(helper.AttachFlyer(transaction, secrets, submitted.submissionId, personId,
                                        "jpeg", TableHelpers::PhotoTest::MakeTestJpeg(64, 48)).ok);
-        mine = helper.GetMySubmissions(transaction, personId);
+        mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine[0].dates.size(), 2u);
         EXPECT_EQ(mine[0].dates[0].eventId, submitted.eventIds[0]);
         EXPECT_FALSE(mine[0].dates[0].hasPhoto);
@@ -875,7 +875,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
 
         // No link, no video.
         ASSERT_TRUE(helper.Submit(transaction, *secrets, MakeRequest(NowUs(transaction) + kUsPerHour), personId).ok);
-        mine = helper.GetMySubmissions(transaction, personId);
+        mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 2u);
         EXPECT_FALSE(mine[0].dates[0].video.has_value());
         EXPECT_FALSE(mine[0].dates[0].hasPhoto);
@@ -1259,10 +1259,63 @@ TEST(SubmissionHelperTest, AdultIsTheBoxOrTheVenueOnEveryDate) {
         TableHelpers::Events(db).UpdateEvent(transaction, plain.eventIds[0], {
             { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
         int adultDates = 0;
-        for (const SubmissionView& view : helper.GetMySubmissions(transaction, personId)) {
+        for (const SubmissionView& view : helper.GetMySubmissions(transaction, *secrets, personId)) {
             for (const SubmissionDateView& date : view.dates) adultDates += date.adult ? 1 : 0;
         }
         EXPECT_EQ(adultDates, 5);
+    });
+}
+
+// Break-it B1: an approved 18+ date has no page while the site doesn't list 18+
+// events, so "My submissions" doesn't call it listed.
+TEST(SubmissionHelperTest, AnApprovedAdultDateIsNotShownWhileAdultEventsAreOff) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultDateNotShown", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        SaveAdultEventSettings(*secrets, transaction, { false });
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionHelper helper(db);
+        // Three dates: 18+ and approved, approved in an 18+ series, 18+ and waiting.
+        SubmissionRequest request = MakeRequest(NowUs(transaction), 3);
+        request.adult = true;
+        const SubmitResult sent = helper.Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(sent.ok) << sent.errorCode;
+        const int64_t seriesId = TableHelpers::Series(db).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        TableHelpers::Events events(db);
+        events.UpdateEvent(transaction, sent.eventIds[0], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) } });
+        events.UpdateEvent(transaction, sent.eventIds[1], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) },
+            { std::string(DbSchema::kEventsAdult), "false" },
+            { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
+        // And one that isn't 18+, which the setting never touches.
+        const SubmitResult plain = helper.Submit(
+            transaction, *secrets, MakeRequest(NowUs(transaction)), personId);
+        ASSERT_TRUE(plain.ok) << plain.errorCode;
+        events.UpdateEvent(transaction, plain.eventIds[0], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) } });
+
+        auto stateOf = [&](int64_t eventId) {
+            for (const SubmissionView& view : helper.GetMySubmissions(transaction, *secrets, personId)) {
+                for (const SubmissionDateView& date : view.dates) {
+                    if (date.eventId == eventId) return date.state;
+                }
+            }
+            return std::string();
+        };
+        EXPECT_EQ(stateOf(sent.eventIds[0]), kSubmissionDateNotShown);
+        EXPECT_EQ(stateOf(sent.eventIds[1]), kSubmissionDateNotShown);
+        EXPECT_EQ(stateOf(sent.eventIds[2]), kSubmissionDateWaiting);
+        EXPECT_EQ(stateOf(plain.eventIds[0]), kSubmissionDateListed);
+
+        SaveAdultEventSettings(*secrets, transaction, { true });
+        EXPECT_EQ(stateOf(sent.eventIds[0]), kSubmissionDateListed);
+        EXPECT_EQ(stateOf(sent.eventIds[1]), kSubmissionDateListed);
     });
 }
 

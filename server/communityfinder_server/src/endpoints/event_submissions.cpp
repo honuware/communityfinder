@@ -351,7 +351,8 @@ Json::Value GetMyEventSubmissions(
         Events::SubmissionHelper helper(endpointAuthHelper.GetDatabaseHelper());
         Json::JsonArray items;
         for (const Events::SubmissionView& view :
-             helper.GetMySubmissions(transaction, session.GetPersonId())) {
+             helper.GetMySubmissions(
+                 transaction, *endpointAuthHelper.GetSecretsHelper(), session.GetPersonId())) {
             Json::JsonArray dates;
             for (const Events::SubmissionDateView& date : view.dates) {
                 dates.push_back(Json::Value(Json::JsonObject{

@@ -97,6 +97,8 @@ inline constexpr std::string_view kReviewNoteWithdrawnBySubmitter = "withdrawn b
 // A date's state as "My submissions" shows it.
 inline constexpr std::string_view kSubmissionDateWaiting = "waiting";      // pending
 inline constexpr std::string_view kSubmissionDateListed = "listed";        // approved
+// EV7: approved, but 18+ while the site doesn't list 18+ events, so it has no page.
+inline constexpr std::string_view kSubmissionDateNotShown = "not_shown";
 inline constexpr std::string_view kSubmissionDateNotListed = "not_listed"; // rejected by a curator
 inline constexpr std::string_view kSubmissionDateWithdrawn = "withdrawn";  // rejected by Withdraw
 inline constexpr std::string_view kSubmissionDatePast = "past";            // archived (EV4)
@@ -267,7 +269,8 @@ public:
         int64_t personId);
 
     // The person's submissions, newest first, each with its dates.
-    std::vector<SubmissionView> GetMySubmissions(Transaction& transaction, int64_t personId);
+    std::vector<SubmissionView> GetMySubmissions(
+        Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId);
 
     // Every pending date of the submission becomes rejected, with the
     // submitter as reviewer and kReviewNoteWithdrawnBySubmitter. Decided dates

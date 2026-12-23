@@ -68,8 +68,16 @@ export interface SubmissionResult {
 }
 
 // waiting = pending · listed = approved · not_listed = a curator turned it
-// down · withdrawn = the submitter took it back · past = archived (EV4).
-export type SubmissionDateState = 'waiting' | 'listed' | 'not_listed' | 'withdrawn' | 'past';
+// down · withdrawn = the submitter took it back · past = archived (EV4) ·
+// not_shown = approved, but 18+ while the site doesn't list 18+ events (EV7),
+// so it has no page to open.
+export type SubmissionDateState =
+  | 'waiting'
+  | 'listed'
+  | 'not_listed'
+  | 'withdrawn'
+  | 'past'
+  | 'not_shown';
 
 export interface MySubmissionDate {
   event_id: number;
