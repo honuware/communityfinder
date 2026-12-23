@@ -238,6 +238,33 @@ TEST(FeedbackQueueHelperTest, LetThemKnowGoesWhereTheSenderCanBeReached) {
 // Found in the 12/5 live walkthrough: a member's report about a health
 // listing is from a member but tied to no one, so "Let them know" was offered
 // with no one to tell. The queue now says, by the same rule Resolve uses.
+// EV7: the curator sees which event it was; the email doesn't say.
+TEST(FeedbackQueueHelperTest, TheEmailDoesNotNameAHiddenAdultEvent) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("TheEmailDoesNotNameAHiddenAdultEvent", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        FeedbackTest::SetSiteAddress(transaction, *secrets);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        transaction.RunSqlStatement("UPDATE events SET adult = TRUE WHERE id = $1", StringFromInt(listings.eventId));
+        const FeedbackWorker curator{ FeedbackTest::AddConfirmedPerson(transaction, db, "curator@example.com"), kBoth };
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+        FeedbackQueueHelper queue(db);
+        const int64_t report = AddReport(transaction, db, "out_of_date", kListingReportsEventId, listings.eventId,
+            { { std::string(DbSchema::kListingReportsReplyEmail), "visitor@example.com" } });
+        const KeyValueTableArray waiting = queue.ListReports(transaction, curator, "", false, 50, 0);
+        ASSERT_EQ(waiting.size(), 1u);
+        EXPECT_EQ(waiting[0].at("target_name"), "Board Game Night");
+        ResolveRequest resolve;
+        resolve.outcome = "resolved";
+        resolve.notify = true;
+        ASSERT_TRUE(queue.Resolve(transaction, *secrets, mail, report, resolve, curator, 5).emailed);
+        ASSERT_EQ(mail->GetMessages().size(), 1u);
+        EXPECT_EQ(mail->GetMessages()[0].GetSubject(), "About your note on a listing");
+        EXPECT_EQ(mail->GetMessages()[0].GetBodyHtml().find("Board Game Night"), std::string::npos);
+    });
+}
+
 TEST(FeedbackQueueHelperTest, TheQueueSaysWhetherThereIsSomeoneToTell) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("TheQueueSaysWhetherThereIsSomeoneToTell", [&](Transaction& transaction) {

@@ -166,8 +166,12 @@ FeedbackResult FeedbackQueueHelper::Resolve(
     }
     const SiteBranding site = LoadSiteBranding(transaction, secrets);
     const bool isTip = Column(report, DbSchema::kListingReportsKind) == DbSchema::kListingReportsKindTip;
+    const std::string senderId = Column(report, DbSchema::kListingReportsPersonId);
+    const bool named = target && MayBeNamedTo(
+        transaction, databaseHelper_, secrets,
+        senderId.empty() ? std::nullopt : std::optional<int64_t>(std::stoll(senderId)), *target);
     const LookedEmail email = RenderLookedEmail(
-        isTip, request.outcome, target ? targets.Name(transaction, *target) : std::string(),
+        isTip, request.outcome, named ? targets.Name(transaction, *target) : std::string(),
         request.notes, site.name);
     const std::string error =
         SendFeedbackEmail(transaction, secrets, mailHelper, to, email.subject, email.bodyHtml);

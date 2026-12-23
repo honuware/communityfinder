@@ -3,10 +3,12 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "business_logic/events/past_event_settings.h"
 #include "sql_util/database_access/database_helper.h"
 #include "sql_util/table_helpers/adult_visibility.h"
+#include "util/secrets/secrets_helper.h"
 
 namespace Events {
 
@@ -83,5 +85,12 @@ bool SeriesMayAppear(const SeriesFacts& series, AdultVisibility visibility,
 // False without a venue or a profile.
 bool IsAdultVenue(const DatabaseHelper& databaseHelper, Transaction& transaction,
                   std::optional<int64_t> venueId);
+
+// Whether this row of `events` or `series` is 18+ (an event's own mark or its
+// series') while AdultVisibilityFor hides those even on their own pages. For
+// whatever names or serves one by its id: its photos, and what a member's own
+// reports and claims say. False for a missing row or any other table.
+bool IsHiddenAdultListing(const DatabaseHelper& databaseHelper, Secrets::SecretsHelper& secrets,
+                          Transaction& transaction, std::string_view tableName, int64_t id);
 
 }  // namespace Events

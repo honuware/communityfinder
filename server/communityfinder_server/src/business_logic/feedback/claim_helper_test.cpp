@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include "business_logic/app_secret_keys.h"
 #include "business_logic/feedback/feedback_test_support.h"
 #include "db_schema/listing_claims.h"
 #include "sql_util/table_helpers/listing_claims.h"
@@ -157,12 +158,47 @@ TEST(ClaimHelperTest, ListingsYouManageNamesEachListing) {
         ASSERT_TRUE(series.ok);
         ASSERT_TRUE(helper.Submit(transaction, otherId, MakeClaim("venue", listings.venueId)).ok);
 
-        KeyValueTableArray own = helper.ListOwn(transaction, ownerId);
+        KeyValueTableArray own = helper.ListOwn(transaction, *Secrets::MakeSecretsHelper(db), ownerId);
         ASSERT_EQ(own.size(), 1u);
         EXPECT_EQ(own[0].at("id"), StringFromInt(series.id));
         EXPECT_EQ(own[0].at("target_type"), "series");
         EXPECT_EQ(own[0].at("target_name"), "Board Game Night");
         EXPECT_EQ(own[0].at("target_path"), "/events/series/board-game-night");
+    });
+}
+
+// EV7: anyone can claim a series by its id, so claiming an 18+ one the site
+// isn't showing tells them nothing about it until a curator approves them.
+TEST(ClaimHelperTest, AHiddenAdultSeriesIsNamedOnlyToItsApprovedOwner) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AHiddenAdultSeriesIsNamedOnlyToItsApprovedOwner", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        FeedbackTest::SetSiteAddress(transaction, *secrets);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        transaction.RunSqlStatement("UPDATE series SET adult = TRUE WHERE id = $1", StringFromInt(listings.seriesId));
+        const int64_t ownerId = FeedbackTest::AddConfirmedPerson(transaction, db, "owner@example.com");
+        const int64_t guesserId = FeedbackTest::AddConfirmedPerson(transaction, db, "guesser@example.com");
+        const FeedbackWorker curator{ FeedbackTest::AddConfirmedPerson(transaction, db, "curator@example.com"), kBoth };
+        ClaimHelper helper(db);
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+        const int64_t owners = helper.Submit(transaction, ownerId, MakeClaim("series", listings.seriesId)).id;
+        const int64_t guessers = helper.Submit(transaction, guesserId, MakeClaim("series", listings.seriesId)).id;
+        EXPECT_EQ(helper.ListOwn(transaction, *secrets, ownerId).at(0).at("target_name"), "");
+
+        ASSERT_TRUE(helper.Review(transaction, *secrets, mail, owners, "approve", "", curator).ok);
+        ASSERT_TRUE(helper.Review(transaction, *secrets, mail, guessers, "reject", "", curator).ok);
+        ASSERT_EQ(mail->GetMessages().size(), 2u);
+        EXPECT_EQ(mail->GetMessages()[0].GetSubject(), "Your claim on Board Game Night is approved");
+        EXPECT_EQ(mail->GetMessages()[1].GetSubject(), "We couldn't confirm your claim on your listing");
+        EXPECT_EQ(mail->GetMessages()[1].GetBodyHtml().find("board-game-night"), std::string::npos);
+        EXPECT_EQ(helper.ListOwn(transaction, *secrets, ownerId).at(0).at("target_name"), "Board Game Night");
+        const KeyValueTable guessed = helper.ListOwn(transaction, *secrets, guesserId).at(0);
+        EXPECT_EQ(guessed.at("target_name"), "");
+        EXPECT_EQ(guessed.at("target_path"), "");
+
+        secrets->AddSecret(transaction, Secrets::kAdultEventsListed, "true");
+        EXPECT_EQ(helper.ListOwn(transaction, *secrets, guesserId).at(0).at("target_name"), "Board Game Night");
     });
 }
 

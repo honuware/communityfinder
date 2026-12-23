@@ -1,9 +1,12 @@
 #include "business_logic/feedback/report_helper.h"
 
+#include "business_logic/events/event_visibility.h"
 #include "business_logic/feedback/feedback_settings.h"
 #include "business_logic/feedback/feedback_text.h"
+#include "db_schema/events.h"
 #include "db_schema/listing_reports.h"
 #include "db_schema/people.h"
+#include "db_schema/series.h"
 #include "sql_util/database_access/transaction.h"
 #include "sql_util/table_helpers/listing_claims.h"
 #include "sql_util/table_helpers/listing_reports.h"
@@ -289,11 +292,13 @@ FeedbackResult ReportHelper::DeleteOwn(Transaction& transaction, int64_t personI
     return result;
 }
 
-KeyValueTableArray ReportHelper::ListOwn(Transaction& transaction, int64_t personId) const {
+KeyValueTableArray ReportHelper::ListOwn(
+    Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) const {
     KeyValueTableArray rows;
     for (KeyValueTable& row :
          TableHelpers::ListingReports(databaseHelper_).ListForPerson(transaction, personId)) {
-        rows.push_back(WithTargetFields(transaction, databaseHelper_, std::move(row)));
+        rows.push_back(
+            WithTargetFieldsFor(transaction, databaseHelper_, secrets, personId, std::move(row)));
     }
     return rows;
 }
@@ -313,6 +318,33 @@ KeyValueTable WithTargetFields(
     row["target_id"] = StringFromInt(target->id);
     row["target_name"] = targets.Name(transaction, *target);
     row["target_path"] = targets.PublicPath(transaction, *target);
+    return row;
+}
+
+bool MayBeNamedTo(
+    Transaction& transaction, DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets,
+    std::optional<int64_t> personId, const ListingTarget& target) {
+    std::string_view table;
+    if (target.type == ListingTargetType::kEvent) {
+        table = DbSchema::kEventsTable;
+    } else if (target.type == ListingTargetType::kSeries) {
+        table = DbSchema::kSeriesTable;
+    } else {
+        return true;
+    }
+    return !Events::IsHiddenAdultListing(databaseHelper, secrets, transaction, table, target.id) ||
+           (personId && ReportHelper(databaseHelper).IsOwner(transaction, *personId, target));
+}
+
+KeyValueTable WithTargetFieldsFor(
+    Transaction& transaction, DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets,
+    int64_t personId, KeyValueTable row) {
+    const std::optional<ListingTarget> target = TargetOfRow(row);
+    row = WithTargetFields(transaction, databaseHelper, std::move(row));
+    if (target && !MayBeNamedTo(transaction, databaseHelper, secrets, personId, *target)) {
+        row["target_name"] = "";
+        row["target_path"] = "";
+    }
     return row;
 }
 

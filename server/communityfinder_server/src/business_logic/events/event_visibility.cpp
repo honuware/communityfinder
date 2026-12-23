@@ -1,8 +1,13 @@
 #include "business_logic/events/event_visibility.h"
 
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/events/event_helper.h"
+#include "db_schema/events.h"
 #include "db_schema/freshness.h"
+#include "db_schema/series.h"
 #include "db_schema/venue_profiles.h"
+#include "sql_util/table_helpers/events.h"
+#include "sql_util/table_helpers/series.h"
 #include "sql_util/table_helpers/venue_profiles.h"
 
 namespace Events {
@@ -70,6 +75,33 @@ bool IsAdultVenue(const DatabaseHelper& databaseHelper, Transaction& transaction
         TableHelpers::VenueProfiles(databaseHelper).GetProfileByVenueId(transaction, *venueId);
     auto it = profile.find(std::string(DbSchema::kVenueProfilesAdult));
     return it != profile.end() && it->second == "t";
+}
+
+bool IsHiddenAdultListing(const DatabaseHelper& databaseHelper, Secrets::SecretsHelper& secrets,
+                          Transaction& transaction, std::string_view tableName, int64_t id) {
+    bool adult = false;
+    std::string seriesId;
+    if (tableName == DbSchema::kEventsTable) {
+        const KeyValueTable event = TableHelpers::Events(databaseHelper).GetEvent(transaction, id);
+        if (event.empty()) {
+            return false;
+        }
+        adult = event.at(std::string(DbSchema::kEventsAdult)) == "t";
+        seriesId = event.at(std::string(DbSchema::kEventsSeriesId));  // NULL reads back as ""
+    } else if (tableName == DbSchema::kSeriesTable) {
+        seriesId = std::to_string(id);
+    }
+    if (!adult && !seriesId.empty()) {
+        const KeyValueTable series =
+            TableHelpers::Series(databaseHelper).GetSeries(transaction, std::stoll(seriesId));
+        adult = !series.empty() && series.at(std::string(DbSchema::kSeriesAdult)) == "t";
+    }
+    if (!adult) {
+        return false;
+    }
+    EventVisibilitySettings settings;
+    settings.adultEventsListed = LoadAdultEventSettings(secrets, transaction).listed;
+    return AdultVisibilityFor(EventPlace::kOwnPage, {}, settings) == AdultVisibility::kHide;
 }
 
 }  // namespace Events

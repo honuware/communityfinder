@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include "business_logic/app_secret_keys.h"
 #include "business_logic/feedback/feedback_settings.h"
 #include "business_logic/feedback/feedback_test_support.h"
 #include "db_schema/listing_reports.h"
@@ -233,7 +234,7 @@ TEST(ReportHelperTest, AMembersReportIsTheirsExceptAboutHealthCare) {
         EXPECT_EQ(ReportColumn(transaction, db, barber.id, DbSchema::kListingReportsPersonId), StringFromInt(personId));
 
         // "Your contributions": theirs, with what the page shows about each.
-        KeyValueTableArray own = helper.ListOwn(transaction, personId);
+        KeyValueTableArray own = helper.ListOwn(transaction, *secrets, personId);
         ASSERT_EQ(own.size(), 2u);
         for (const KeyValueTable& row : own) {
             if (row.at("id") == StringFromInt(org.id)) {
@@ -247,6 +248,42 @@ TEST(ReportHelperTest, AMembersReportIsTheirsExceptAboutHealthCare) {
                 EXPECT_EQ(row.at("target_path"), "/guide/services");
             }
         }
+    });
+}
+
+// EV7: a report can be sent about any id, so it mustn't read back the title or
+// address of an 18+ event the site isn't showing.
+TEST(ReportHelperTest, AReportDoesNotNameAHiddenAdultEvent) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AReportDoesNotNameAHiddenAdultEvent", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, db);
+        const int64_t personId = ListingTest::AddPerson(transaction, db, "member@example.com");
+        const int64_t ownerId = FeedbackTest::AddConfirmedPerson(transaction, db, "owner@example.com");
+        Limiters limiters;
+        ReportHelper helper(db);
+        for (int64_t sender : { personId, ownerId }) {
+            ASSERT_TRUE(helper.Submit(transaction, *secrets,
+                MakeRequest("out_of_date", "event", listings.eventId), Member(sender), limiters.Get(), 0).ok);
+        }
+        const std::string path = "/events/" + StringFromInt(listings.eventId);
+        auto expectNamed = [&](int64_t sender, bool named, const char* when) {
+            const KeyValueTable row = helper.ListOwn(transaction, *secrets, sender).at(0);
+            EXPECT_EQ(row.at("target_id"), StringFromInt(listings.eventId)) << when;
+            EXPECT_EQ(row.at("target_name"), named ? "Board Game Night" : "") << when;
+            EXPECT_EQ(row.at("target_path"), named ? path : "") << when;
+        };
+        expectNamed(personId, true, "not 18+");
+        transaction.RunSqlStatement("UPDATE events SET adult = TRUE WHERE id = $1", StringFromInt(listings.eventId));
+        expectNamed(personId, false, "18+ itself");
+        transaction.RunSqlStatement("UPDATE events SET adult = FALSE WHERE id = $1", StringFromInt(listings.eventId));
+        transaction.RunSqlStatement("UPDATE series SET adult = TRUE WHERE id = $1", StringFromInt(listings.seriesId));
+        expectNamed(personId, false, "18+ by its series");
+        FeedbackTest::AddClaim(transaction, db, ownerId, { ListingTargetType::kSeries, listings.seriesId });
+        expectNamed(ownerId, true, "its approved owner");
+        secrets->AddSecret(transaction, Secrets::kAdultEventsListed, "true");
+        expectNamed(personId, true, "listed");
     });
 }
 

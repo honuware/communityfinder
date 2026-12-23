@@ -61,8 +61,10 @@ public:
     FeedbackResult DeleteOwn(Transaction& transaction, int64_t personId, int64_t claimId);
 
     // "Listings you manage": every claim of theirs, newest first, with
-    // target_type, target_id, target_name and target_path added.
-    KeyValueTableArray ListOwn(Transaction& transaction, int64_t personId) const;
+    // target_type, target_id, target_name and target_path added; the last two
+    // are "" for a listing MayBeNamedTo (report_helper.h) withholds.
+    KeyValueTableArray ListOwn(
+        Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) const;
 
     // A curator approves or rejects a pending claim, or revokes an approved
     // one, with notes, and the claimant is emailed. NOT_FOUND outside the
