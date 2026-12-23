@@ -88,10 +88,10 @@ describe('CommunityHttpAccess (events)', () => {
 
     it('filters by venue or series', async () => {
       const { access, http } = setUp();
-      const { url } = await answer(http, access.getUpcomingEvents({ venue_id: 7, series_id: 3 }), {
+      const { url } = await answer(http, access.getUpcomingEvents({ venue_id: 7, series_id: 3, not_over: 1 }), {
         items: [],
       });
-      expect(url).toBe('/api/events/upcoming?venue_id=7&series_id=3');
+      expect(url).toBe('/api/events/upcoming?venue_id=7&series_id=3&not_over=1');
     });
   });
 

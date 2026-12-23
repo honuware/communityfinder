@@ -172,6 +172,7 @@ struct EventFilters {
 struct UpcomingQuery : EventFilters {
     int64_t fromUs = 0;  // 0 = now
     int64_t toUs = 0;    // 0 = from + the default window
+    bool notOver = false;  // leave out events that have ended
 };
 
 // EV4 §10's past-events list, newest first.

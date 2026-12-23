@@ -586,7 +586,8 @@ UpcomingEvents EventHelper::ReadUpcoming(
     // AssemblePublicEvents only cover events that can still be returned. A
     // window reaching into the past can start before the cutoff, and anything
     // that ended before it is hidden.
-    const int64_t cutoffUs = PastEventCutoffUs(nowUs, pastEventVisibleDays_);
+    const int64_t cutoffUs =
+        query.notOver ? nowUs : PastEventCutoffUs(nowUs, pastEventVisibleDays_);
     auto read = [&](AdultVisibility rowVisibility) {
         KeyValueTableArray rows;
         for (KeyValueTable& row : events_.GetEventsStartingBetween(

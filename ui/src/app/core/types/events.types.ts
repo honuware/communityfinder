@@ -131,6 +131,9 @@ export interface UpcomingEventsQuery {
   neighborhood?: string;
   venue_id?: number;
   series_id?: number;
+  // 1 leaves out events that have ended, and doesn't count them in
+  // `adult_hidden`.
+  not_over?: 1;
 }
 
 // The server's window pins (EV1 behavior pin), for clients that page by month.
@@ -571,6 +574,7 @@ export function buildEventsQueryString(query: UpcomingEventsQuery): string {
     ['neighborhood', query.neighborhood],
     ['venue_id', query.venue_id],
     ['series_id', query.series_id],
+    ['not_over', query.not_over],
   ]);
 }
 

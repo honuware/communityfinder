@@ -15,6 +15,7 @@ import {
   formatMonthYear,
   nowUs,
   pacificWallClockToUs,
+  UsRange,
 } from '../../core/utils/events-date.utils';
 import { PageMeta } from '../../core/utils/page-meta';
 import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
@@ -67,6 +68,7 @@ export class EventsCalendarPage implements OnInit {
   private destroyRef = inject(DestroyRef);
   private storage = localStorageOf(inject(DOCUMENT));
   private fetch?: Subscription;
+  private hiddenFetch?: Subscription;
   private settingsApplied = false;
 
   readonly weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -76,9 +78,14 @@ export class EventsCalendarPage implements OnInit {
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly events = signal<PublicEvent[]>([]);
-  // EV7: whether this month's 18+ events were left out.
-  readonly adultHidden = signal(false);
   readonly showPast = signal(false);
+  // EV7: whether 18+ events were left out of the month, and whether any of
+  // those aren't over yet. The note is about what the grid would show.
+  private readonly monthHidesAdult = signal(false);
+  private readonly aheadHidesAdult = signal(false);
+  readonly adultHidden = computed(() =>
+    this.showPast() ? this.monthHidesAdult() : this.aheadHidesAdult(),
+  );
   // The month the past-events window starts in; this month until the
   // settings arrive.
   private readonly earliestMonth = signal<CalendarMonth>(this.currentMonth);
@@ -185,21 +192,41 @@ export class EventsCalendarPage implements OnInit {
       canonicalPath: `/events/calendar?month=${monthParam(this.month())}`,
     });
     this.fetch?.unsubscribe();
+    this.hiddenFetch?.unsubscribe();
     this.fetch = this.access
       .getUpcomingEvents({ from_us: range.fromUs, to_us: range.toUs })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (upcoming) => {
           this.events.set(upcoming.items);
-          this.adultHidden.set(upcoming.adult_hidden);
+          this.setAdultHidden(upcoming.adult_hidden, range);
           this.loading.set(false);
         },
         error: () => {
           this.events.set([]);
-          this.adultHidden.set(false);
+          this.setAdultHidden(false, range);
           this.failed.set(true);
           this.loading.set(false);
         },
+      });
+  }
+
+  // The browser can't tell whether an event it was never sent is over, so for a
+  // month that has started the server says whether any hidden one isn't. Until
+  // it answers, or if it can't, the page says nothing.
+  private setAdultHidden(hidden: boolean, range: UsRange): void {
+    const started = range.fromUs < nowUs();
+    this.monthHidesAdult.set(hidden);
+    this.aheadHidesAdult.set(hidden && !started);
+    if (!hidden || !started) {
+      return;
+    }
+    this.hiddenFetch = this.access
+      .getUpcomingEvents({ from_us: range.fromUs, to_us: range.toUs, not_over: 1 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ahead) => this.aheadHidesAdult.set(ahead.adult_hidden),
+        error: () => this.aheadHidesAdult.set(false),
       });
   }
 }

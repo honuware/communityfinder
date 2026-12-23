@@ -42,7 +42,7 @@ import {
   US_PER_DAY,
   VenueChoice,
 } from '../types/events.types';
-import { CALENDAR_DEFAULT_DURATION_US } from '../utils/event-links';
+import { CALENDAR_DEFAULT_DURATION_US, eventHasEnded } from '../utils/event-links';
 import { nowUs } from '../utils/events-date.utils';
 
 // The server's window clamp (EV1's EventHelper ClampUpcomingWindow), so the
@@ -211,7 +211,10 @@ export class CommunityMockAccess implements CommunityAccess {
       query.to_us ?? 0,
       this.pastEventSettings.visibleDays,
     );
-    const matches = this.upcoming(window.fromUs, window.toUs, query);
+    const now = nowUs();
+    const matches = this.upcoming(window.fromUs, window.toUs, query).filter(
+      (event) => !query.not_over || !eventHasEnded(event, now),
+    );
     const items = this.listable(matches);
     return of({
       items,

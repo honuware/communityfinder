@@ -210,6 +210,29 @@ describe('EventsCalendarPage', () => {
   });
 
   // EV7.
+  it('counts an 18+ event that is over as hidden only while past events show', async () => {
+    const { harness, element } = await open('/events/calendar', () => {
+      TestBed.inject(AdultEventsMockStore).listed = true;
+    });
+    const says = () => {
+      harness.detectChanges();
+      return element.textContent?.includes('18+ events are hidden.');
+    };
+    // Rope Basics Workshop, the only one, is Aug 26, 7 to 9 PM.
+    const reopenAt = async (day: number, hour: number) => {
+      vi.setSystemTime(new Date(pacificWallClockToUs(2026, 8, day, hour) / 1000));
+      await harness.navigateByUrl('/events/calendar?month=2026-09');
+      await harness.navigateByUrl('/events/calendar');
+    };
+    expect(says()).toBe(true);
+    await reopenAt(26, 20);
+    expect(says()).toBe(true);
+    await reopenAt(28, 12);
+    expect(says()).toBe(false);
+    showPastToggle(element).click();
+    expect(says()).toBe(true);
+  });
+
   it('says when 18+ events were left out, and marks one that is shown', async () => {
     const { harness, element, fetch } = await open('/events/calendar', () => {
       TestBed.inject(AdultEventsMockStore).listed = true;

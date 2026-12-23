@@ -190,6 +190,38 @@ TEST(GetUpcomingEventsTest, ItemsCarryThePublicShapeOnly) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetUpcomingEventsTest, NotOverLeavesOutEndedEventsAndTheirHiddenMark) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("NotOverLeavesOutEndedEventsAndTheirHiddenMark", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+        ListAdultEvents(transaction, helper, true);
+
+        const int64_t ended = AddEvent(transaction, db, world, { "ended", nowUs - 6 * kUsPerHour });
+        const int64_t started = AddEvent(transaction, db, world, { "started", nowUs - kUsPerHour });
+        MarkAdult(transaction, db,
+                  AddEvent(transaction, db, world, { "rope", nowUs - 5 * kUsPerHour }));
+        const std::string window = "from_us=" + StringFromInt(nowUs - 10 * kUsPerHour);
+
+        Json::Value body = GetUpcoming(helper, window);
+        EXPECT_EQ(IdSet(body), (std::set<int64_t>{ ended, started }));
+        EXPECT_TRUE(body["adult_hidden"].Get<bool>());
+        body = GetUpcoming(helper, window + "&not_over=1");
+        EXPECT_EQ(IdSet(body), std::set<int64_t>{ started });
+        EXPECT_FALSE(body["adult_hidden"].Get<bool>());
+
+        // One that has started and isn't over still counts.
+        MarkAdult(transaction, db,
+                  AddEvent(transaction, db, world, { "rope-now", nowUs - kUsPerHour }));
+        EXPECT_TRUE(GetUpcoming(helper, window + "&not_over=1")["adult_hidden"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 TEST(GetUpcomingEventsTest, AdultEventsAreLeftOutAndTheListSaysSo) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();

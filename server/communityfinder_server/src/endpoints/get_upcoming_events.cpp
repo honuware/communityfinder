@@ -72,6 +72,7 @@ Json::Value GetUpcomingEvents(
     Events::UpcomingQuery query;
     query.fromUs = ParseIntParam(req, "from_us", 0);
     query.toUs = ParseIntParam(req, "to_us", 0);
+    query.notOver = ParseIntParam(req, "not_over", 0) == 1;
     query.categorySlug = StringParam(req, "category");
     query.sceneTagSlug = StringParam(req, "scene");
     query.neighborhoodSlug = StringParam(req, "neighborhood");
