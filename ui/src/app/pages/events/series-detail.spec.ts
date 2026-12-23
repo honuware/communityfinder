@@ -179,6 +179,19 @@ describe('SeriesDetailPage', () => {
     TestBed.tick();
     expect(text(element.querySelector('.series-detail__title'))).toBe('Bear Happy Hour 18+');
   });
+  it("says when a plain series' 18+ dates were left out", async () => {
+    configure();
+    const access = TestBed.inject(COMMUNITY_ACCESS);
+    const detail = await firstValueFrom(access.getEventSeries('bear-happy-hour'));
+    expect(detail.adult_hidden).toBe(false);
+    vi.spyOn(access, 'getEventSeries').mockReturnValue(
+      of({ ...detail, upcoming: [], adult_hidden: true }),
+    );
+    const element = await open('/events/series/bear-happy-hour', true);
+    expect(text(element)).toContain('No upcoming dates are listed.');
+    expect(text(element.querySelector('.adult-hidden-note'))).toContain('18+ events are hidden.');
+  });
+
   // EV7: what the series page hands the 18+ gate.
   async function adultSeries(isAuth: boolean, gated: boolean) {
     configure();

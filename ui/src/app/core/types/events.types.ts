@@ -237,6 +237,8 @@ export interface EventSeriesIndex {
 export interface EventSeriesDetail {
   series: EventSeries;
   upcoming: PublicEvent[];
+  // EV7: a plain series' 18+ dates were left out of `upcoming`.
+  adult_hidden: boolean;
   gallery: GalleryPhoto[];
   // EV7: as on EventDetail.
   gated: boolean;
@@ -483,6 +485,7 @@ export function normalizeEventSeriesDetail(value: unknown): EventSeriesDetail {
   return {
     series,
     upcoming: normalizeEvents(raw['upcoming']),
+    adult_hidden: raw['adult_hidden'] === true,
     gallery: normalizeGallery(raw['gallery']),
     gated: isGated(raw, series.adult),
   };

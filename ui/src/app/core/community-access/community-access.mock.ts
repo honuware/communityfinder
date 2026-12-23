@@ -299,12 +299,13 @@ export class CommunityMockAccess implements CommunityAccess {
       return notFound('Series not found');
     }
     const window = clampUpcomingWindow(nowUs(), 0, 0, this.pastEventSettings.visibleDays);
+    const dates = this.upcoming(window.fromUs, window.toUs, { series_id: series.id });
+    // An 18+ series' own page lists its dates: they're behind its gate.
+    const upcoming = series.adult ? dates : this.listable(dates);
     return of({
       series: structuredClone(series),
-      // An 18+ series' own page lists its dates: they're behind its gate.
-      upcoming: this.upcoming(window.fromUs, window.toUs, { series_id: series.id }).filter(
-        (event) => series.adult || !this.isGated(event),
-      ),
+      upcoming,
+      adult_hidden: upcoming.length < dates.length,
       gallery: mockSeriesGallery(series.id),
       gated: this.isGated(series),
     });

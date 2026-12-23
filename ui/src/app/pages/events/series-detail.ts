@@ -18,6 +18,7 @@ import { absoluteUrl, EventsFeedFilters, seriesPagePath } from '../../core/utils
 import { PageMeta } from '../../core/utils/page-meta';
 import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
 import { AdultGate } from '../../shared/components/adult-gate/adult-gate';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 import { FreshnessFooter } from '../../shared/components/freshness-footer/freshness-footer';
 import { PhotoGallery } from '../../shared/components/photo-gallery/photo-gallery';
 import { VideoEmbed } from '../../shared/components/video-embed/video-embed';
@@ -40,6 +41,7 @@ import { SubscribeLink } from './subscribe-link';
     MatProgressSpinnerModule,
     AdultBadge,
     AdultGate,
+    AdultHiddenNote,
     EventRow,
     FreshnessFooter,
     PhotoGallery,

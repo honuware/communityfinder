@@ -87,6 +87,9 @@
         } @else {
           <p class="series-detail__none">No upcoming dates are listed.</p>
         }
+        @if (detail.adult_hidden) {
+          <app-adult-hidden-note />
+        }
         @if (!ended()) {
           <app-subscribe-link
             class="series-detail__subscribe"

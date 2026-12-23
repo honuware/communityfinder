@@ -375,6 +375,8 @@ describe('events.types', () => {
 
   it('reads what the server says about hidden, listed and chosen 18+ events', () => {
     expect(normalizePastEvents({ items: [], adult_hidden: true }).adult_hidden).toBe(true);
+    expect(normalizeEventSeriesDetail({ series: {}, adult_hidden: true }).adult_hidden).toBe(true);
+    expect(normalizeEventSeriesDetail({ series: {} }).adult_hidden).toBe(false);
     expect(normalizeEventSettings({ adult_events_listed: true }).adult_events_listed).toBe(true);
     expect(normalizeEventPreferences({ show_adult_events: true, available: true })).toEqual({
       show_adult_events: true,
