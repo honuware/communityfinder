@@ -66,3 +66,10 @@
     text-decoration: underline;
   }
 }
+
+// Phones: the date takes its own line in every row, so the names line up.
+@media (max-width: 600px) {
+  .upcoming-strip__when {
+    flex-basis: 100%;
+  }
+}
