@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 
 namespace Registry {
 
@@ -33,13 +34,41 @@ std::string ReadTarget(std::string_view line, std::size_t at) {
     return std::string(line.substr(at, end - at));
 }
 
+// The [ that the ] at `close` ends, in the same paragraph.
+std::optional<std::size_t> OpeningBracket(std::string_view text, std::size_t close) {
+    int depth = 0;
+    for (std::size_t at = close; at > 0;) {
+        --at;
+        if (text[at] == ']') ++depth;
+        if (text[at] == '[' && depth-- == 0) return at;
+        if (text[at] == '\n') {
+            const std::size_t before = at == 0 ? std::string_view::npos
+                                               : text.find_last_not_of(" \t\r", at - 1);
+            if (before == std::string_view::npos || text[before] == '\n') return std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 std::vector<TextLink> FindLinks(std::string_view text) {
     std::vector<TextLink> links;
+    // The words of each [text](target), which can run over lines. An address in
+    // them is only what the reader sees: the link goes to its target.
+    std::vector<bool> linkText(text.size(), false);
+    for (std::size_t at = text.find("]("); at != std::string_view::npos; at = text.find("](", at + 2)) {
+        if (const auto open = OpeningBracket(text, at)) {
+            std::fill(linkText.begin() + static_cast<std::ptrdiff_t>(*open),
+                      linkText.begin() + static_cast<std::ptrdiff_t>(at), true);
+        }
+    }
     int number = 0;
+    std::size_t nextStart = 0;
     for (const std::string& whole : LinesOf(text)) {
         ++number;
+        const std::size_t lineStart = nextStart;
+        nextStart += whole.size() + 1;
         const std::string_view line = whole;
         const std::string lowered = Lowered(line);
         std::vector<bool> taken(line.size() + 1, false);
@@ -55,14 +84,8 @@ std::vector<TextLink> FindLinks(std::string_view text) {
         for (std::size_t at = line.find("]("); at != std::string_view::npos;
              at = line.find("](", at + 2)) {
             // The bracket this one closes says whether it's an image.
-            int depth = 0;
-            std::size_t open = at;
-            while (open > 0) {
-                --open;
-                if (line[open] == ']') ++depth;
-                if (line[open] == '[' && depth-- == 0) break;
-            }
-            add(at + 2, open > 0 && line[open] == '[' && line[open - 1] == '!');
+            const auto open = OpeningBracket(text, lineStart + at);
+            add(at + 2, open && *open > 0 && text[*open - 1] == '!');
         }
         // "[name]: target"
         const std::size_t start = line.find_first_not_of(' ');
@@ -81,7 +104,8 @@ std::vector<TextLink> FindLinks(std::string_view text) {
         for (std::string_view scheme : { "http://", "https://", "www." }) {
             for (std::size_t at = lowered.find(scheme); at != std::string::npos;
                  at = lowered.find(scheme, at + 1)) {
-                if (taken[at] || (at > 0 && (IsHostCharacter(line[at - 1]) || line[at - 1] == '/'))) {
+                if (taken[at] || linkText[lineStart + at]
+                    || (at > 0 && (IsHostCharacter(line[at - 1]) || line[at - 1] == '/'))) {
                     continue;
                 }
                 std::string target = ReadTarget(line, at);

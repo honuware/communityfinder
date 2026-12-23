@@ -26,6 +26,24 @@ TEST(ContentTextTest, FindsEveryKindOfLink) {
     EXPECT_EQ(Targets("no links [here] (at all)"), Strings{});
 }
 
+TEST(ContentTextTest, AnAddressInALinksTextIsNotAnotherLink) {
+    using Strings = std::vector<std::string>;
+    const Strings site{ "https://www.example.org" };
+    for (const char* text : { "See [www.example.org](https://www.example.org).",
+                              "[https://www.example.org](https://www.example.org)",
+                              "[the [big] site, www.example.org/a](https://www.example.org)",
+                              "[the site at\nwww.example.org](https://www.example.org)",
+                              "[www.example.org\nis the site](https://www.example.org)" }) {
+        EXPECT_EQ(Targets(text), site) << text;
+    }
+    EXPECT_EQ(Targets("[![www.example.org](/a.png)](https://www.example.org)"),
+              (Strings{ "/a.png", "https://www.example.org" }));
+    // Beside a link, or with no [ in its paragraph, it's a link of its own.
+    EXPECT_EQ(Targets("https://example.org/a [b](/tips) https://example.org/c"),
+              (Strings{ "/tips", "https://example.org/a", "https://example.org/c" }));
+    EXPECT_EQ(Targets("[a\n\nhttps://example.org/b c](/tips)"), (Strings{ "/tips", "https://example.org/b" }));
+}
+
 TEST(ContentTextTest, ALinkKnowsItsLineAndWhetherItIsAnImage) {
     const std::vector<TextLink> links = FindLinks("a\n[b](/guide)\n![c](/photo.png)");
     ASSERT_EQ(links.size(), 2u);

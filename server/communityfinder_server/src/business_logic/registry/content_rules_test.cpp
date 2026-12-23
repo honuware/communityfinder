@@ -255,6 +255,18 @@ TEST(ContentRulesTest, NoImageHtmlOrOddLink) {
               One(kPage + ":22", "links: has a link's address on a line of its own. Write each link as [text](address)"));
 }
 
+TEST(ContentRulesTest, ALinksTextCanBeAnAddress) {
+    for (const char* text : { "See [www.example.org](https://www.example.org).",
+                              "[https://example.org](https://example.org)",
+                              "See [the site,\nwww.example.org](https://www.example.org)." }) {
+        EXPECT_EQ(AfterLast(text), Lines{}) << text;
+    }
+    // Where it goes is still checked, on its own line.
+    EXPECT_EQ(AfterLast("See [the site,\nwww.example.org](www.example.org)."),
+              One(kPage + ":23", "links: \"www.example.org\" must start with https:// or http://, or with / "
+                                 "for this site"));
+}
+
 TEST(ContentRulesTest, WordsThatDateOrRankNeedAReason) {
     for (const std::string word : { "newest", "recently", "currently", "best", "notorious", "vibrant",
                                     "hidden gem", "must-visit", "iconic" }) {

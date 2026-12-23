@@ -16,7 +16,7 @@ struct TextLink {
 };
 
 // Every link: [text](target), [text][name]'s "[name]: target" line, <address>,
-// href="target", and an address on its own.
+// href="target", and an address on its own. An address in a link's text isn't one.
 std::vector<TextLink> FindLinks(std::string_view text);
 
 // The target without its ?query and #fragment.

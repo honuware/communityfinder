@@ -654,9 +654,11 @@ private:
     }
 
     void Markup(const TextBlock& block, const Part& part) {
-        int line = block.line - 1;
+        // Read from the whole block: a link's text can run over lines.
+        const std::vector<TextLink> links = FindLinks(block.raw);
+        int line = 0;  // of the block, from 1
         for (const std::string& text : LinesOf(block.raw)) {
-            const std::string where = part.where(++line);
+            const std::string where = part.where(block.line + line++);
             if (text.find("![") != std::string::npos) Problem(where, "images: has an image");
             for (std::size_t at = text.find('<'); at != std::string::npos; at = text.find('<', at + 1)) {
                 const std::string_view tag = std::string_view(text).substr(at + 1);
@@ -674,9 +676,9 @@ private:
                 Problem(where, "links: has a link's address on a line of its own. Write each link "
                                "as [text](address)");
             }
-            for (const TextLink& link : FindLinks(text)) {
+            for (const TextLink& link : links) {
                 // A bare www. address is given an http:// it wasn't written with.
-                if (IsOwnAddress(link.target) || link.target.starts_with("#")
+                if (link.line != line || IsOwnAddress(link.target) || link.target.starts_with("#")
                     || (IsHttpAddress(link.target) && text.find(link.target) != std::string::npos)) {
                     continue;
                 }
