@@ -296,6 +296,9 @@ public:
     std::vector<RegistryProblem> Run() {
         for (const ContentCheckFile& file : files_.rules) RulesShape(file);
         for (const ContentCheckFile& file : files_.evidence) EvidenceShape(file);
+        for (const auto* folder : { &files_.rules, &files_.evidence }) {
+            for (const ContentCheckFile& file : *folder) Emails(Json::Value(file.values), "", file.file);
+        }
 
         std::map<std::string, std::string> rowOf;  // evidence name to its row's place
         for (const ContentRulesRow& row : ContentRulesRows(files_)) {
@@ -350,6 +353,24 @@ private:
         const Json::JsonArray* list = claims->second.TryGetArray();
         if (list != nullptr && list->empty()) {
             Problem(file.file, "claims: is empty. List each fact the text states, with its source");
+        }
+    }
+
+    // In any text, an unknown field's too. It never repeats the address.
+    void Emails(const Json::Value& value, const std::string& name, const std::string& where) {
+        if (const auto* text = value.TryGet<std::string>()) {
+            if (HasEmailAddress(*text)) Problem(where, name + ": has an email address");
+        } else if (const Json::JsonArray* items = value.TryGetArray()) {
+            int index = 0;
+            for (const Json::Value& item : *items) {
+                const bool object = item.TryGet<Json::JsonObject>() != nullptr;
+                Emails(item, object ? "" : name, object ? Item(where, name, index) : where);
+                ++index;
+            }
+        } else if (const auto* object = value.TryGet<Json::JsonObject>()) {
+            for (const auto& [key, child] : *object) {
+                Emails(child, name.empty() ? key : name + "." + key, where);
+            }
         }
     }
 

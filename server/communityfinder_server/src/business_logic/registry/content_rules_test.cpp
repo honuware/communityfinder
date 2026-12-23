@@ -408,6 +408,22 @@ TEST(ContentRulesTest, WhatNeedsAPersonSaysWhatWhoAndHow) {
     }
 }
 
+TEST(ContentRulesTest, NoEmailAddressInTheRulesOrTheEvidence) {
+    EXPECT_EQ(After(kEvidence, "\"$5 cover\"", "\"$5 cover, ask door@example.org\""),
+              One(kEvidence + " claims[0]", "excerpt: has an email address"));
+    EXPECT_EQ(After(kEvidence, "\"claims\"",
+                    R"("needs_a_person": [{ "what": "Open?", "who": "A curator", "how": "Write to a.person@example.org" }], "claims")"),
+              One(kEvidence + " needs_a_person[0]", "how: has an email address"));
+    EXPECT_EQ(After(kRules, "\"slug\": \"example\"",
+                    R"("slug": "example", "refresh_first": "Ask a.person@example.org")"),
+              One(kRules + " pages[0]", "refresh_first: has an email address"));
+    EXPECT_EQ(After(kRules, "[\"outside Seattle\"", "[\"door@example.org\", \"outside Seattle\""),
+              One(kRules + " pages[0]", "must_not_say: has an email address"));
+    // Not only in the fields there are.
+    EXPECT_EQ(After(kEvidence, "\"claims\"", "\"by\": \"a.person@example.org\", \"claims\""),
+              (Lines{ kEvidence + ": by: unknown field", kEvidence + ": by: has an email address" }));
+}
+
 TEST(ContentRulesTest, EveryFailureIsReportedAtOnce) {
     Files files = GoodFiles();
     files.at(kPage) += "\n<b>The best</b> bar has [a map](/events) for $9.\n";
