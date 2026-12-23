@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { GuideMockAccess } from '../../core/guide-access/guide-access.mock';
 import { AuthService } from '@honuware/ui/auth';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { normalizeGuideEvent } from '../../core/types/guide.types';
 import { configureGuide, link, openGuide, text, texts, useGuideTestClock } from './guide-testing';
 
 describe('VenueProfilePage', () => {
@@ -107,5 +108,19 @@ describe('/guide/venues/by-id/:venueId', () => {
     const strip = element.querySelector('.guide-upcoming')!;
     expect(strip.textContent).toContain('18+ events are hidden.');
     expect(strip.textContent).not.toContain('Nothing on the calendar here');
+  });
+
+  it('marks an 18+ event in the strip', async () => {
+    const event = (id: number, adult: boolean) =>
+      normalizeGuideEvent({ id, title: `Event ${id}`, starts_at_us: 1_786_600_000_000_000, adult });
+    vi.spyOn(GuideMockAccess.prototype, 'getVenueEvents').mockReturnValue(
+      of({ items: [event(1, true), event(2, false)], adult_hidden: false }),
+    );
+    const { element } = await openGuide('/guide/venues/the-lantern-room');
+    const items = element.querySelectorAll('.guide-upcoming__item');
+    expect(items.length).toBe(2);
+    expect(items[0].querySelector('.adult-badge')?.textContent).toBe('18+');
+    expect(items[1].querySelector('.adult-badge')).toBeNull();
+    expect(element.querySelector('.guide-upcoming')?.textContent).not.toContain('are hidden');
   });
 });

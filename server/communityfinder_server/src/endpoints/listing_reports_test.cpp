@@ -72,6 +72,46 @@ TEST(ListingReportsEndpointTest, ThePublicRouteSendsAsNoOneEvenWhenSignedIn) {
     Auth::ServerConfig::Shutdown();
 }
 
+// EV7: reporting an 18+ event by its id doesn't tell the sender what it is
+// while the site isn't listing them.
+TEST(ListingReportsEndpointTest, AHiddenAdultEventIsNotNamedToTheSender) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    ClearLimiters();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AHiddenAdultEventIsNotNamedToTheSender", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, testDb.GetDatabaseHelper());
+        transaction.RunSqlStatement("UPDATE events SET adult = TRUE WHERE id = $1", StringFromInt(listings.eventId));
+        SignIn(transaction, testDb, helper, "member@example.com", false);
+        crow::response sent = Request(helper, crow::HTTPMethod::Post, "/api/listing_reports/mine",
+            R"({"kind": "out_of_date", "target_type": "event", "target_id": )" + StringFromInt(listings.eventId) +
+            R"(, "page_path": "/events", "page_title": "Events", "message": "What is this?"})");
+        ASSERT_EQ(sent.code, 200) << sent.body;
+
+        crow::response mine = Request(helper, crow::HTTPMethod::Get, "/api/listing_reports/mine");
+        ASSERT_EQ(mine.code, 200) << mine.body;
+        EXPECT_EQ(mine.body.find("Board Game Night"), std::string::npos) << mine.body;
+        const Json::Value list = Json::Value::FromText(mine.body);
+        const Json::Value& report = list["items"].GetArray().at(0);
+        EXPECT_EQ(report["target_name"].Get<std::string>(), "");
+        EXPECT_EQ(report["target_path"].Get<std::string>(), "");
+
+        const std::string url = "/api/listing_reports/" + StringFromInt(report["id"].Get<int64_t>());
+        const std::string edit = R"({"kind": "out_of_date", "message": "Still asking."})";
+        crow::response changed = Request(helper, crow::HTTPMethod::Patch, url, edit);
+        ASSERT_EQ(changed.code, 200) << changed.body;
+        EXPECT_EQ(Json::Value::FromText(changed.body)["target_name"].Get<std::string>(), "");
+
+        // Listed, it's named like any other.
+        ListAdultEvents(transaction, helper, true);
+        changed = Request(helper, crow::HTTPMethod::Patch, url, edit);
+        EXPECT_EQ(Json::Value::FromText(changed.body)["target_name"].Get<std::string>(), "Board Game Night");
+    });
+    ClearLimiters();
+    Auth::ServerConfig::Shutdown();
+}
+
 TEST(ListingReportsEndpointTest, AMemberSendsChangesAndWithdrawsTheirOwn) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();
