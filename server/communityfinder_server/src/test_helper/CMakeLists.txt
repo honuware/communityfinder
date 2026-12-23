@@ -39,14 +39,17 @@ add_executable(communityfinder_test_helper
 # test_helper-relative path.
 target_include_directories(communityfinder_test_helper PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
-# The registry (its command-line parser) and the command files also build into
-# the app test bag, so their tests run each command against the test database.
-# Nothing else executes the helper's code. The REPL, dashboard, runner and main
-# stay exe-only: the tests build a TestHelperContext themselves.
+# The registry (its command-line parser), the runner and the command
+# files also build into the app test bag, so their tests run each command against
+# the test database. Nothing else executes the helper's code. The REPL, dashboard
+# and main stay exe-only.
 target_sources(communityfinder_test_cases PUBLIC
     command_registry.h
     command_registry.cpp
     command_registry_test.cpp
+    command_runner.h
+    command_runner.cpp
+    command_runner_test.cpp
     commands/events_commands.h
     commands/events_commands.cpp
     commands/events_commands_test.cpp

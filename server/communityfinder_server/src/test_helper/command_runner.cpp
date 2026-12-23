@@ -28,6 +28,12 @@ std::unique_ptr<TestHelperContext> CreateContext(bool sendRealEmail) {
     DatabaseHelper databaseHelper = MakeProductionDatabaseHelper(App::kDatabaseName);
     TransactionProviderPtr transactionProvider =
         MakeProductionTransactionProvider(databaseHelper);
+    return CreateContext(databaseHelper, std::move(transactionProvider), sendRealEmail);
+}
+
+std::unique_ptr<TestHelperContext> CreateContext(
+        DatabaseHelper databaseHelper, TransactionProviderPtr transactionProvider,
+        bool sendRealEmail) {
     // Phase 8.1 of the security review encrypted config_secrets.value at
     // rest, so the helper must mirror the server's bootstrap (main.cpp):
     // a plain SecretsHelper first to resolve production mode, then the
@@ -45,25 +51,19 @@ std::unique_ptr<TestHelperContext> CreateContext(bool sendRealEmail) {
     Secrets::SecretsAtRestPtr secretsAtRest = Secrets::MakeSecretsAtRest(isProd);
     secretsHelper = Secrets::MakeSecretsHelper(databaseHelper, secretsAtRest);
 
-    Mail::MailHelperPtr mailHelper;
-
-    transactionProvider->RunInTransaction([&](Transaction& transaction) {
-        if (sendRealEmail) {
-            mailHelper = Mail::MakeMailHelper(transaction, secretsHelper);
-        } else {
-            mailHelper = Mail::Test::MakeTestMailHelper();
-        }
-    });
-
     auto ctx = std::make_unique<TestHelperContext>(databaseHelper);
     ctx->transactionProvider = std::move(transactionProvider);
     ctx->secretsHelper = std::move(secretsHelper);
-    ctx->mailHelper = std::move(mailHelper);
+    if (!sendRealEmail) ctx->mailHelper = Mail::Test::MakeTestMailHelper();
     ctx->sendRealEmail = sendRealEmail;
 
     RegisterAllCommands(ctx->registry);
 
     return ctx;
+}
+
+Mail::MailHelperPtr MailFor(const TestHelperContext& ctx, Transaction& transaction) {
+    return ctx.sendRealEmail ? Mail::MakeMailHelper(transaction, ctx.secretsHelper) : ctx.mailHelper;
 }
 
 void RegisterAllCommands(CommandRegistry& registry) {
