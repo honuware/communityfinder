@@ -83,11 +83,13 @@ TEST(ListingClaimsEndpointTest, AHiddenAdultSeriesIsNotNamedToAClaimant) {
                                           list["items"].GetArray().at(0) }) {
             EXPECT_EQ(claim["target_name"].Get<std::string>(), "");
             EXPECT_EQ(claim["target_path"].Get<std::string>(), "");
+            EXPECT_TRUE(claim["target_withheld"].Get<bool>());
         }
 
         transaction.RunSqlStatement("UPDATE listing_claims SET status = 'approved' WHERE id = $1", claimId);
         mine = Request(helper, crow::HTTPMethod::Get, "/api/listing_claims/mine");
         EXPECT_NE(mine.body.find("Board Game Night"), std::string::npos) << mine.body;
+        EXPECT_EQ(mine.body.find("target_withheld"), std::string::npos) << mine.body;
     });
     Auth::ServerConfig::Shutdown();
 }

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { ReportRequest } from './feedback-access';
-import { FeedbackHttpAccess, normalizeReport, queueQueryString } from './feedback-access.http';
+import { FeedbackHttpAccess, normalizeClaim, normalizeReport, queueQueryString } from './feedback-access.http';
 
 function setUp() {
   TestBed.configureTestingModule({
@@ -156,6 +156,8 @@ describe('FeedbackHttpAccess', () => {
     post.flush(claimRow);
     const claim = await claimed;
     expect(claim.target_path).toBe('/guide/orgs/rain-city-league');
+    expect(claim.target_withheld).toBeUndefined();
+    expect(normalizeClaim({ id: 1, target_withheld: true }).target_withheld).toBe(true);
     expect(claim.claimant_email).toBeUndefined();
 
     const edited = firstValueFrom(access.updateMyClaim(3, 'organizer', ''));

@@ -35,6 +35,11 @@ void AddTarget(Json::JsonObject& object, const KeyValueTable& row) {
     object["target_id"] = IntOrNull(row, "target_id");
     object["target_name"] = Text(row, "target_name");
     object["target_path"] = Text(row, "target_path");
+    // Only in a member's own lists, for a listing that's still there but isn't
+    // named to them (WithTargetFieldsFor).
+    if (row.contains("target_withheld")) {
+        object["target_withheld"] = Flag(row, "target_withheld");
+    }
 }
 
 }  // namespace

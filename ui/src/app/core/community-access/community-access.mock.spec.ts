@@ -424,8 +424,10 @@ describe('CommunityMockAccess (photo-removal requests)', () => {
       const page = await bears();
       expect(page.gated).toBe(false);
       expect(page.upcoming.map((event) => event.id)).toEqual(before.slice(1));
+      expect(page.adult_hidden).toBe(true);
       store.optedIn = true;
       expect((await bears()).upcoming.map((event) => event.id)).toEqual(before);
+      expect((await bears()).adult_hidden).toBe(false);
     });
 
     it('leave an 18+ event out of the past ones, and say so', async () => {

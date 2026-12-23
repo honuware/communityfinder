@@ -123,7 +123,8 @@ bool MayBeNamedTo(
     std::optional<int64_t> personId, const ListingTarget& target);
 
 // WithTargetFields for the person's own list: target_name and target_path are
-// "" when MayBeNamedTo says no.
+// "" when MayBeNamedTo says no, and target_withheld is "t", since a listing
+// that has been removed has neither.
 KeyValueTable WithTargetFieldsFor(
     Transaction& transaction, DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets,
     int64_t personId, KeyValueTable row);

@@ -15,7 +15,7 @@
           @if (claim.target_path) {
             <a [routerLink]="claim.target_path">{{ claim.target_name }}</a>
           } @else {
-            {{ claim.target_name || 'A listing that has been removed' }}
+            {{ claim.target_name || unnamed(claim) }}
           }
         </h2>
         <span class="contributions__status contributions__status--{{ claim.status }}">
@@ -36,10 +36,10 @@
       @if (confirmingId() === claim.id) {
         <div class="contributions__confirm" role="alertdialog">
           @if (claim.status === 'approved') {
-            <p>Stop managing {{ claim.target_name }}? You can claim it again later.</p>
+            <p>Stop managing {{ claim.target_name || 'this listing' }}? You can claim it again later.</p>
             <button mat-flat-button type="button" (click)="remove(claim)">Stop managing it</button>
           } @else {
-            <p>Withdraw your claim on {{ claim.target_name }}?</p>
+            <p>Withdraw your claim on {{ claim.target_name || 'this listing' }}?</p>
             <button mat-flat-button type="button" (click)="remove(claim)">Withdraw it</button>
           }
           <button mat-button type="button" (click)="cancelRemove()">Keep it</button>

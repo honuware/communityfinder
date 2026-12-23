@@ -344,6 +344,7 @@ KeyValueTable WithTargetFieldsFor(
     if (target && !MayBeNamedTo(transaction, databaseHelper, secrets, personId, *target)) {
         row["target_name"] = "";
         row["target_path"] = "";
+        row["target_withheld"] = "t";
     }
     return row;
 }

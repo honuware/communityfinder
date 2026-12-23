@@ -196,9 +196,12 @@ TEST(ClaimHelperTest, AHiddenAdultSeriesIsNamedOnlyToItsApprovedOwner) {
         const KeyValueTable guessed = helper.ListOwn(transaction, *secrets, guesserId).at(0);
         EXPECT_EQ(guessed.at("target_name"), "");
         EXPECT_EQ(guessed.at("target_path"), "");
+        EXPECT_EQ(guessed.at("target_withheld"), "t");
 
         secrets->AddSecret(transaction, Secrets::kAdultEventsListed, "true");
-        EXPECT_EQ(helper.ListOwn(transaction, *secrets, guesserId).at(0).at("target_name"), "Board Game Night");
+        const KeyValueTable listed = helper.ListOwn(transaction, *secrets, guesserId).at(0);
+        EXPECT_EQ(listed.at("target_name"), "Board Game Night");
+        EXPECT_FALSE(listed.contains("target_withheld"));
     });
 }
 
