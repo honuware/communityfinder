@@ -1,6 +1,11 @@
 .guide-page {
   max-width: 760px;
 
+  // The guide's home is tiles, not text to read: they fill the page's width.
+  &:has(> app-guide-home) {
+    max-width: none;
+  }
+
   .guide-page__back {
     margin-bottom: 4px;
   }
