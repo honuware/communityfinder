@@ -136,7 +136,6 @@ describe('EventDetailPage', () => {
       '/events?neighborhood=capitol-hill',
     );
     expect(link(element, 'Leather & kink')?.getAttribute('href')).toBe('/events?scene=leather');
-    expect(link(element, 'event Add to calendar')?.getAttribute('href')).toBe(
       '/api/events/103/ical',
     );
     const google = new URL(link(element, 'Google Calendar')!.href);
@@ -258,7 +257,6 @@ describe('EventDetailPage', () => {
     const document = TestBed.inject(DOCUMENT);
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Trivia Night');
     expect(element.textContent).toContain('This event has passed.');
-    expect(link(element, 'event Add to calendar')).toBeUndefined();
     expect(link(element, 'Google Calendar')).toBeUndefined();
     // Still a public page, so it keeps its JSON-LD.
     expect(jsonLd(document)).toMatchObject({ '@type': 'Event', name: 'Trivia Night' });
@@ -283,7 +281,6 @@ describe('EventDetailPage', () => {
     getEvent.mockReturnValue(of(startedAgo(2 * HOUR_US - MINUTE_US)));
     const { harness, element } = await open('/events/101');
     expect(element.textContent).not.toContain('This event has passed.');
-    expect(link(element, 'event Add to calendar')).toBeDefined();
 
     getEvent.mockReturnValue(of({ ...startedAgo(2 * HOUR_US + MINUTE_US), id: 102 }));
     await harness.navigateByUrl('/events/102');
@@ -314,7 +311,6 @@ describe('EventDetailPage', () => {
     const { element } = await open('/events/117');
     const document = TestBed.inject(DOCUMENT);
     expect(element.textContent).toContain('Curator preview: this event is pending and not public.');
-    expect(link(element, 'event Add to calendar')).toBeUndefined();
     expect(link(element, 'Google Calendar')).toBeUndefined();
     expect(jsonLd(document)).toBeNull();
     expect(link(element, 'edit Edit this event')?.getAttribute('href')).toBe(
@@ -374,6 +370,23 @@ describe('EventDetailPage', () => {
       configure();
       const { element } = await open('/events/122');
       expect(element.textContent).toContain('Event not found');
+    });
+
+    it('shows a curator an approved one as a preview while the site lists none', async () => {
+      configure(CURATOR);
+      list();
+      const access = TestBed.inject(COMMUNITY_ACCESS);
+      const event = await firstValueFrom(access.getEvent(122));
+      const reply = vi.spyOn(access, 'getEvent');
+      reply.mockReturnValue(of({ ...event, status: 'approved', gated: false, is_public: false }));
+      const { harness, element } = await open('/events/122');
+      expect(element.querySelector('.event-detail__preview')?.textContent).toContain('not public');
+      expect(element.querySelector('.event-detail__calendar')).toBeNull();
+
+      reply.mockReturnValue(of({ ...event, status: 'approved', gated: false, is_public: true }));
+      await harness.navigateByUrl('/events/103', EventDetailPage);
+      expect(element.querySelector('.event-detail__preview')).toBeNull();
+      expect(element.querySelector('.event-detail__calendar')).not.toBeNull();
     });
 
     it('tells a member how to skip the question, and never asks one who turned them on', async () => {

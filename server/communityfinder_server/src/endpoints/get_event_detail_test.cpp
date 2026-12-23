@@ -288,6 +288,13 @@ TEST(GetEventDetailTest, AnAdultEventIsNotFoundThenGated) {
         body = Json::Value::FromText(preview.body);
         EXPECT_TRUE(body["adult"].Get<bool>());
         EXPECT_FALSE(body["gated"].Get<bool>());
+        // Approved, and still not public: the page needs to be told.
+        EXPECT_EQ(body["status"].Get<std::string>(), "approved");
+        EXPECT_FALSE(body["is_public"].Get<bool>());
+
+        ListAdultEvents(transaction, helper, true);
+        body = Json::Value::FromText(Request(helper, crow::HTTPMethod::Get, url).body);
+        EXPECT_TRUE(body["is_public"].Get<bool>());
     });
     Auth::ServerConfig::Shutdown();
 }

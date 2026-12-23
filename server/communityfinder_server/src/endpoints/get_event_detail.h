@@ -14,7 +14,7 @@ namespace Endpoints {
 // callers see approved events only; anything else is 404, the same answer as a
 // missing id, so the URL says nothing about pending or rejected events. A caller
 // holding `manage_events` sees any status — the reviewer's preview — and gets
-// `status` and `review_notes` too. EV7: an 18+ event is a 404 while the site
+// `status`, `review_notes` and `is_public` too. EV7: an 18+ event is a 404 while the site
 // lists none; `gated` says whether the page asks "18 or older?" first.
 Json::Value GetEventDetail(
     EndpointAuthHelper& endpointAuthHelper,

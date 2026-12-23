@@ -92,6 +92,9 @@ export interface EventDetail extends PublicEvent {
   // 18+ event, unless this member turned 18+ events on or a curator is
   // previewing it.
   gated: boolean;
+  // Sent to a curator only: whether the public can open this page. An approved
+  // 18+ event isn't public while the site lists none.
+  is_public?: boolean;
 }
 
 // EV7: what counts as 18+, said beside every "18+" checkbox.
@@ -390,7 +393,15 @@ function isGated(raw: Raw, adult: boolean): boolean {
 export function normalizeEventDetail(value: unknown): EventDetail {
   const raw = asRaw(value);
   const event = normalizeEvent(value);
-  return { ...event, gallery: normalizeGallery(raw['gallery']), gated: isGated(raw, event.adult) };
+  const detail: EventDetail = {
+    ...event,
+    gallery: normalizeGallery(raw['gallery']),
+    gated: isGated(raw, event.adult),
+  };
+  if (typeof raw['is_public'] === 'boolean') {
+    detail.is_public = raw['is_public'];
+  }
+  return detail;
 }
 
 export function normalizeEvents(value: unknown): PublicEvent[] {

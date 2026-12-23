@@ -79,6 +79,9 @@ Json::Value GetEventDetail(
         // EV7: whether the page asks the 18+ question first.
         result["gated"] = Json::Value(detail->gated);
         if (reviewer) {
+            // The status alone doesn't say: an approved 18+ event isn't public
+            // while the switch is off.
+            result["is_public"] = Json::Value(detail->isPublic);
             result["status"] = detail->status;
             result["review_notes"] = detail->reviewNotes;
         }

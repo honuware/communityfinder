@@ -94,7 +94,7 @@ export class EventDetailPage implements OnInit {
 
   readonly isPublic = computed(() => {
     const event = this.event();
-    return event ? isPublicEvent(event) : true;
+    return event ? (event.is_public ?? isPublicEvent(event)) : true;
   });
   // EV4 §3.3: an old event's page still loads, so say it's over and stop
   // offering it for a calendar. Read when the event arrives.

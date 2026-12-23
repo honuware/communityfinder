@@ -356,6 +356,8 @@ describe('events.types', () => {
     expect(normalizeEventDetail({ ...adult, gated: true }).gated).toBe(true);
     expect(normalizeEventDetail({ ...adult, gated: false }).gated).toBe(false);
     expect(normalizeEventDetail(adult).gated).toBe(true);
+    expect(normalizeEventDetail({ ...adult, is_public: false }).is_public).toBe(false);
+    expect(normalizeEventDetail(adult).is_public).toBeUndefined();
     expect(normalizeEventDetail(WIRE_EVENT).gated).toBe(false);
     expect(normalizeUpcomingEvents({ items: [], adult_hidden: true }).adult_hidden).toBe(true);
     expect(normalizeUpcomingEvents({ items: [] }).adult_hidden).toBe(false);
