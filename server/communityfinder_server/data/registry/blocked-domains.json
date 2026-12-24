@@ -1,0 +1,8 @@
+{
+  "blocked_domains": [
+    { "domain": "neighboursnightclub.com", "reason": "Redirects to a gambling site (seen 11/1/2026). Neighbours has only its Instagram and Facebook pages." },
+    { "domain": "clubzseattle.com", "reason": "Parked. Club Z's site is thezclub.com." },
+    { "domain": "comettavern.com", "reason": "Parked and for sale (seen 11/1/2026)." },
+    { "domain": "thegayagenda.fyi", "reason": "The Gay Agenda shut down." }
+  ]
+}

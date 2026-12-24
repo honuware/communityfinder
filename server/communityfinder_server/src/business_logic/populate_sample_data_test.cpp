@@ -137,6 +137,26 @@ TEST(PopulateSampleDataTest, PutsTheSeriesOnTheirSeattleDaysAndTimes) {
     });
 }
 
+TEST(PopulateSampleDataTest, HasSampleDataSeesItsFeedOrAnyOfItsVenues) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("HasSampleData", [&](Transaction& transaction) {
+        AppSeedTest::SeedAsRecreateDatabaseDoes(transaction, testDb);
+        EXPECT_FALSE(HasSampleData(transaction));
+        PopulateSampleData(transaction, testDb.GetDatabaseHelper(), 1);
+        EXPECT_TRUE(HasSampleData(transaction));
+
+        // Its feed switched off is still its feed.
+        transaction.RunSqlStatement("UPDATE event_sources SET enabled = false");
+        EXPECT_TRUE(HasSampleData(transaction));
+        // One of its venues is enough.
+        transaction.RunSqlStatement("DELETE FROM event_sources");
+        transaction.RunSqlStatement("DELETE FROM venue_profiles WHERE slug <> 'the-wren'");
+        EXPECT_TRUE(HasSampleData(transaction));
+        transaction.RunSqlStatement("DELETE FROM venue_profiles");
+        EXPECT_FALSE(HasSampleData(transaction));
+    });
+}
+
 TEST(PopulateSampleDataTest, ARerunTheSameDayAddsNothing) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("Rerun", [&](Transaction& transaction) {

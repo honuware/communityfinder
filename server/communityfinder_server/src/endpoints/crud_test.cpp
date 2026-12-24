@@ -1,6 +1,8 @@
+#include <functional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -425,6 +427,55 @@ TEST(CommunityFinderCrudTest, OnlyTheDeveloperRoleGetsTheDbSchema) {
         // The tables a developer edits appear in the metadata.
         EXPECT_NE(developer.body.find(std::string(DbSchema::kPeopleTable)), std::string::npos);
         EXPECT_NE(developer.body.find(std::string(DbSchema::kRolesTable)), std::string::npos);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
+// GD4: Manage Data draws a dropdown for a column whose schema has enum_values.
+// The test above holds that a curator is still refused the schema.
+TEST(CommunityFinderCrudTest, TheDbSchemaOffersAFixedListsValues) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("CFSchemaEnumValues", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        // An admin reaches every table; the Developer role opens the schema.
+        const int64_t personId = SignInWithSeededRole(
+            transaction, testDb, helper, "developer@example.com", DbSchema::kRoleNameAdmin);
+        AssignSeededRole(transaction, testDb, personId, DbSchema::kRoleNameDeveloper);
+
+        crow::response response = Handle(helper, crow::HTTPMethod::Get, "/api/get_db_schema");
+        ASSERT_EQ(response.code, 200) << response.body;
+
+        // organizations' org_kind column, wherever the schema nests it.
+        const Json::Value* orgKind = nullptr;
+        std::function<void(const Json::Value&)> find = [&](const Json::Value& value) {
+            const Json::Value* name = nullptr;
+            if (value.HasChild("column_name", &name)
+                && name->Get<std::string>() == DbSchema::kOrganizationsOrgKind) {
+                orgKind = &value;
+            }
+            if (const Json::JsonArray* items = value.TryGetArray()) {
+                for (const Json::Value& item : *items) find(item);
+            } else if (const auto* children = value.TryGet<Json::JsonObject>()) {
+                for (const auto& child : *children) find(child.second);
+            }
+        };
+        const Json::Value schema =
+            Json::detail::FromCrow(crow::json::load(response.body));
+        find(schema);
+
+        ASSERT_NE(orgKind, nullptr);
+        EXPECT_EQ((*orgKind)["html_input_type"].Get<std::string>(), "enum");
+        std::vector<std::string> offered;
+        for (const Json::Value& value : (*orgKind)["enum_values"].GetArray()) {
+            offered.push_back(value.Get<std::string>());
+        }
+        EXPECT_EQ(offered,
+                  (std::vector<std::string>{
+                      "sports-league", "chorus-performance", "club-hobby", "recovery", "faith",
+                      "professional", "community-support", "social-meetup" }));
     });
     Auth::ServerConfig::Shutdown();
 }

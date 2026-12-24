@@ -68,6 +68,27 @@ TEST(VenuesTest, AddAndGet) {
     });
 }
 
+TEST(VenuesTest, GetVenueByNameAndCityIgnoresCaseAndTakesTheFirst) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("VenueByNameAndCity", [&](Transaction& transaction) {
+        Venues venues(testDb.GetDatabaseHelper());
+        auto add = [&](std::string_view name, std::string_view city) {
+            KeyValueTable values = MakeVenue(name);
+            values[std::string(DbSchema::kVenuesCity)] = std::string(city);
+            return venues.AddVenue(transaction, values);
+        };
+        add("Example Tavern", "Tacoma");
+        const int64_t first = add("Example Tavern", "Seattle");
+        add("EXAMPLE TAVERN", "Seattle");
+
+        EXPECT_EQ(venues.GetVenueByNameAndCity(transaction, "example tavern", "SEATTLE")
+                      .at(std::string(DbSchema::kVenuesId)),
+                  std::to_string(first));
+        EXPECT_TRUE(venues.GetVenueByNameAndCity(transaction, "Example Tavern", "Renton").empty());
+        EXPECT_TRUE(venues.GetVenueByNameAndCity(transaction, "Example", "Seattle").empty());
+    });
+}
+
 TEST(VenuesTest, GetVenueNotFoundIsEmpty) {
     TestDatabaseUtil testDb;
     testDb.RunInTransaction("GetVenueNotFoundIsEmpty", [&](Transaction& transaction) {

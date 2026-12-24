@@ -59,6 +59,12 @@ ABSL_FLAG(std::string, description, "", "What the alert says (for create-alert)"
 ABSL_FLAG(std::string, id, "", "Event id (for age-event)");
 ABSL_FLAG(std::string, hours_ago, "", "Hours ago the event now starts (for age-event)");
 
+// GD2 publish-page.
+ABSL_FLAG(std::string, slug, "", "Guide page slug (for publish-page)");
+
+// GD4 registry commands (check_registry / load_registry).
+ABSL_FLAG(std::string, folder, "", "Folder of content files (for check_registry, load_registry)");
+
 namespace TestHelper {
 
 Args ArgsFromFlags() {
@@ -94,6 +100,8 @@ Args ArgsFromFlags() {
     addStr("description", absl::GetFlag(FLAGS_description));
     addStr("id", absl::GetFlag(FLAGS_id));
     addStr("hours_ago", absl::GetFlag(FLAGS_hours_ago));
+    addStr("slug", absl::GetFlag(FLAGS_slug));
+    addStr("folder", absl::GetFlag(FLAGS_folder));
     return args;
 }
 

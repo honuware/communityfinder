@@ -11,6 +11,9 @@ namespace {
 constexpr std::string_view kSqlGetEnabled =
     "SELECT * FROM event_sources WHERE enabled = true ORDER BY name ASC, id ASC";
 
+constexpr std::string_view kSqlGetByName =
+    "SELECT * FROM event_sources WHERE lower(name) = lower($1) ORDER BY id ASC LIMIT 1";
+
 }  // namespace
 
 EventSources::EventSources(DatabaseHelper databaseHelper)
@@ -33,6 +36,13 @@ KeyValueTable EventSources::GetSource(Transaction& transaction, int64_t id) cons
         DbSchema::kEventSourcesTable,
         DbSchema::kEventSourcesId,
         StringFromInt(id));
+}
+
+KeyValueTable EventSources::GetSourceByName(
+    Transaction& transaction, std::string_view name) const {
+    const KeyValueTableArray rows = transaction.RunSqlStatementReturningKeyValueTableArray(
+        std::string(kSqlGetByName), std::string(name));
+    return rows.empty() ? KeyValueTable() : rows.front();
 }
 
 KeyValueTableArray EventSources::GetEnabledSources(Transaction& transaction) const {

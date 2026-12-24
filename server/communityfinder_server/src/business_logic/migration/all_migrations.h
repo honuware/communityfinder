@@ -29,6 +29,6 @@ namespace Migration {
 //   1. Pick the next local id in that stream ("0002_xxx", "0003_xxx", …).
 //   2. Append `{ NamespacedMigrationId(<namespace>, "000N_xxx"), apply }`.
 //   3. Add a test in that stream's test coverage verifying the new id.
-std::vector<Migration> BuildAllMigrations();
+std::vector<Migration> BuildAllMigrations(DatabaseHelper databaseHelper);
 
 }  // namespace Migration

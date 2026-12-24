@@ -139,6 +139,40 @@ target_include_directories(communityfinder_test_cases PUBLIC ${CMAKE_CURRENT_LIS
 add_subdirectory(src)
 add_subdirectory(test)
 
+# GD4: the guide's content files (data/) and the tests' made-up ones
+# (test/registry_fixture), beside each program that reads them. The build container
+# sees only server/, and a slot's programs only the build volume, so a program can't
+# read them from the source tree.
+#
+# A target of its own, not a post-build step: that would run only when a program
+# relinks, and an edited page changes no source. Each folder is removed first, so a
+# deleted file doesn't live on in the copy. The fixture never goes beside the
+# database helper, the one of the three that ships.
+add_custom_target(communityfinder_data
+    COMMENT "Copying the registry and content files beside the programs that read them")
+foreach(program
+        communityfinder_database_helper communityfinder_test_helper communityfinder_tests)
+    add_custom_command(TARGET communityfinder_data POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:${program}>/data"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/data" "$<TARGET_FILE_DIR:${program}>/data"
+        VERBATIM)
+    add_dependencies(${program} communityfinder_data)
+endforeach()
+foreach(program communityfinder_test_helper communityfinder_tests)
+    add_custom_command(TARGET communityfinder_data POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:${program}>/registry_fixture"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/test/registry_fixture"
+            "$<TARGET_FILE_DIR:${program}>/registry_fixture"
+        VERBATIM)
+endforeach()
+# Where the tests find their copies. PUBLIC, as the test sources are: they compile
+# into the test program too.
+target_compile_definitions(communityfinder_test_cases PUBLIC
+    COMMUNITYFINDER_DATA_FOLDER="$<TARGET_FILE_DIR:communityfinder_tests>/data"
+    COMMUNITYFINDER_REGISTRY_FIXTURE_FOLDER="$<TARGET_FILE_DIR:communityfinder_tests>/registry_fixture")
+
 # Now that every component's link edges are declared, enforce the layer DAG against
 # the fully-resolved link graph.
 honuware_validate_layering()

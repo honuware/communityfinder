@@ -63,7 +63,7 @@ TEST(InstallSchemaTest, InstallsIntoAnEmptyDatabaseThenEveryMigrationRuns) {
         // --migrate straight after it, and again: a seeded database has every
         // change already and an empty schema_migrations, so each one runs.
         auto transactionProvider = MakeTestTransactionProvider(transaction);
-        const auto migrations = Migration::BuildAllMigrations();
+        const auto migrations = Migration::BuildAllMigrations(databaseHelper);
         EXPECT_EQ(Migration::RunMigrateCommand(*transactionProvider, databaseHelper, migrations), 0);
         EXPECT_EQ(Count(transaction, "schema_migrations"), std::to_string(migrations.size()));
         EXPECT_EQ(Migration::RunMigrateCommand(*transactionProvider, databaseHelper, migrations), 0);

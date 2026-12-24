@@ -16,6 +16,10 @@ constexpr std::string_view kSqlGetByIds =
 constexpr std::string_view kSqlGetByNeighborhood =
     "SELECT * FROM venues WHERE neighborhood_id = $1 ORDER BY name ASC, id ASC";
 
+constexpr std::string_view kSqlGetByNameAndCity =
+    "SELECT * FROM venues WHERE lower(name) = lower($1) AND lower(city) = lower($2) "
+    "ORDER BY id ASC LIMIT 1";
+
 }  // namespace
 
 Venues::Venues(DatabaseHelper databaseHelper)
@@ -47,6 +51,13 @@ KeyValueTableArray Venues::GetVenuesByIds(
     }
     return transaction.RunSqlStatementReturningKeyValueTableArray(
         std::string(kSqlGetByIds), BigintArrayLiteral(ids));
+}
+
+KeyValueTable Venues::GetVenueByNameAndCity(
+    Transaction& transaction, std::string_view name, std::string_view city) const {
+    const KeyValueTableArray rows = transaction.RunSqlStatementReturningKeyValueTableArray(
+        std::string(kSqlGetByNameAndCity), std::string(name), std::string(city));
+    return rows.empty() ? KeyValueTable() : rows.front();
 }
 
 KeyValueTableArray Venues::GetVenuesByNeighborhood(

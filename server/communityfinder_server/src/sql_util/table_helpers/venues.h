@@ -29,6 +29,11 @@ public:
     KeyValueTableArray GetVenuesByIds(
         Transaction& transaction, const std::vector<int64_t>& ids) const;
 
+    // READ — the venue with this name in this city, ignoring case; empty when
+    // there is none, and the one with the lowest id when there are several.
+    KeyValueTable GetVenueByNameAndCity(
+        Transaction& transaction, std::string_view name, std::string_view city) const;
+
     // READ — the venues in a neighborhood, any status, ordered by name then id.
     KeyValueTableArray GetVenuesByNeighborhood(
         Transaction& transaction, int64_t neighborhoodId) const;

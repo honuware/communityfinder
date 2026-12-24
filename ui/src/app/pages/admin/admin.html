@@ -34,5 +34,12 @@
     }
   </div>
 
-  <router-outlet />
+  <div [appRequiredDropdowns]="requiredDropdowns()">
+    <router-outlet />
+  </div>
+
+  <!-- Under the form, beside the Create button that was just pressed. -->
+  @if (createProblem()) {
+    <p class="admin__problem" role="alert">{{ createProblem() }}</p>
+  }
 </div>

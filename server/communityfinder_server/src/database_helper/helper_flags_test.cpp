@@ -64,4 +64,39 @@ TEST(InstallSchemaFlagsTest, ForceGoesOnlyWithInstallSchema) {
     EXPECT_EQ(HelperFlagsError(migrate), "--force only goes with --install_schema.\n");
 }
 
+TEST(RegistryFlagsTest, CheckRunsAlone) {
+    HelperFlags check;
+    check.checkRegistry = true;
+    EXPECT_EQ(HelperFlagsError(check), "");
+    for (bool HelperFlags::*other : { &HelperFlags::recreateDatabase, &HelperFlags::installSchema,
+                                      &HelperFlags::migrate, &HelperFlags::populateSampleData,
+                                      &HelperFlags::force, &HelperFlags::loadRegistry }) {
+        HelperFlags flags = check;
+        flags.*other = true;
+        EXPECT_EQ(HelperFlagsError(flags), "--check_registry runs alone.\n");
+    }
+}
+
+TEST(RegistryFlagsTest, LoadIsFineAloneOrAfterAModeButNotWithSampleData) {
+    HelperFlags load;
+    load.loadRegistry = true;
+    EXPECT_EQ(HelperFlagsError(load), "");
+    for (bool HelperFlags::*mode : { &HelperFlags::recreateDatabase, &HelperFlags::installSchema,
+                                     &HelperFlags::migrate }) {
+        HelperFlags flags = load;
+        flags.*mode = true;
+        EXPECT_EQ(HelperFlagsError(flags), "");
+        flags.populateSampleData = true;
+        EXPECT_NE(HelperFlagsError(flags), "");
+    }
+    load.populateSampleData = true;
+    EXPECT_NE(HelperFlagsError(load).find("--load_registry"), std::string::npos);
+}
+
+TEST(RegistryFlagsTest, TheUsageListsBoth) {
+    const std::string usage = HelperFlagsError(HelperFlags());
+    EXPECT_NE(usage.find("\n  --check_registry=<folder>"), std::string::npos);
+    EXPECT_NE(usage.find("\n  --load_registry=<folder>"), std::string::npos);
+}
+
 }  // namespace

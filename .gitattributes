@@ -19,6 +19,12 @@ Dockerfile  text eol=lf
 *.yaml      text eol=lf
 *.cmake     text eol=lf
 
+# The guide's content: a page's body is stored in the database as it is written.
+server/communityfinder_server/data/**/*.json                  text eol=lf
+server/communityfinder_server/data/**/*.md                    text eol=lf
+server/communityfinder_server/test/registry_fixture/**/*.json text eol=lf
+server/communityfinder_server/test/registry_fixture/**/*.md   text eol=lf
+
 # Must be CRLF — cmd.exe is the only consumer.
 *.cmd       text eol=crlf
 *.bat       text eol=crlf

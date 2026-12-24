@@ -79,6 +79,9 @@
 # Actual count 2026-12-23: 3018 with EV7 Phase 1 (18+ events: the marks, the one
 # visibility rule, and each member's own choice), pinned to honuware 6a252e5
 # (Linux); floor raised to 3008.
+# Actual count 2026-12-23: 3087 with GD4 Phase 1 (the fixed-list dropdowns, the
+# registry loader and the page checker), pinned to honuware 6a252e5 (Linux); floor
+# raised to 3077.
 
 set -euo pipefail
 

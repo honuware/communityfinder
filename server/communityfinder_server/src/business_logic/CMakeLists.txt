@@ -18,6 +18,8 @@ target_sources(communityfinder_core PRIVATE
     populate_sample_data.cpp
     record_references.h
     record_references.cpp
+    seeded_vocabulary.h
+    seeded_vocabulary.cpp
 )
 
 target_sources(communityfinder_test_cases PUBLIC
@@ -35,3 +37,4 @@ add_subdirectory(feedback)
 add_subdirectory(guide)
 add_subdirectory(jobs)
 add_subdirectory(migration)
+add_subdirectory(registry)

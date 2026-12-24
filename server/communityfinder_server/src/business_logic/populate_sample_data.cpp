@@ -1500,6 +1500,20 @@ SampleDataReport PopulateSampleData(
     return report;
 }
 
+bool HasSampleData(Transaction& transaction) {
+    if (transaction.RunSqlStatementReturningOneValue(
+            "SELECT EXISTS (SELECT 1 FROM event_sources WHERE name = $1)",
+            std::string(kSampleSourceName)) == "t") {
+        return true;
+    }
+    const std::vector<VenueSpec>& venues = SampleVenues();
+    return std::any_of(venues.begin(), venues.end(), [&](const VenueSpec& venue) {
+        return transaction.RunSqlStatementReturningOneValue(
+                   "SELECT EXISTS (SELECT 1 FROM venue_profiles WHERE slug = $1)",
+                   std::string(venue.slug)) == "t";
+    });
+}
+
 int64_t FirstAdministratorPersonId(Transaction& transaction) {
     const std::string personId = transaction.RunSqlStatementReturningOneValue(
         std::string("SELECT COALESCE(MIN(ra.") + std::string(DbSchema::kRoleAssignmentsPersonId)

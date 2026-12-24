@@ -1,0 +1,5 @@
+{
+  "blocked_domains": [
+    { "domain": "blocked.example.net", "reason": "Example of a domain that went bad" }
+  ]
+}
