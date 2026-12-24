@@ -314,7 +314,11 @@ private:
             Problem(at, key + " is " + std::to_string(CharacterCount(*text))
                         + " characters; the most is " + std::to_string(kDescriptionMaxCharacters));
         }
-        if (rule.key == "description" || rule.key == "crowd_vibe") {
+        // The site shows these as plain text, so a Markdown link would be read as typed.
+        const bool plain = rule.key == "description" || rule.key == "crowd_vibe" || rule.key == "closure_note";
+        if (plain && text->find("](") != std::string::npos) {
+            Problem(at, key + " has a Markdown link, which the site would show as typed; name the page instead");
+        } else if (rule.key == "description" || rule.key == "crowd_vibe") {
             for (const TextLink& link : FindLinks(*text)) InternalLink(link.target, at, key + " ");
         }
     }

@@ -319,9 +319,15 @@ TEST(RegistryCheckerTest, LinksToTheSiteGoSomewhere) {
              "/admin", "/guide/venue/example-tavern", "//example.org", "/events/12" }) {
         EXPECT_EQ(problems(bad).size(), 1u) << bad;
     }
-    // Listings' words link too.
-    EXPECT_EQ(RowProblems("venues", Venue(R"J("description": "[x](/nowhere)", "profile": {"crowd_vibe": "[y](/tips)"})J")),
-              Lines{ "venues[0] example-tavern: description links to /nowhere, which isn't a page on the site" });
+}
+
+TEST(RegistryCheckerTest, AListingsWordsArePlainText) {
+    const std::string why = " has a Markdown link, which the site would show as typed; name the page instead";
+    EXPECT_EQ(RowProblems("venues", Venue(R"J("description": "[x](/tips)", )J"
+                                          R"J("profile": {"crowd_vibe": "[y](/tips)", "closure_note": "[z](https://example.org)"})J")),
+              (Lines{ "venues[0] example-tavern: description" + why,
+                      "venues[0] example-tavern: profile.closure_note" + why,
+                      "venues[0] example-tavern: profile.crowd_vibe" + why }));
 }
 
 TEST(RegistryCheckerTest, TheVocabularyCanBeCheckedAlone) {

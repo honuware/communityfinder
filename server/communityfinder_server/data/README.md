@@ -62,6 +62,7 @@ Leave an optional key out rather than giving it an empty value: the database's d
 - **`is_health`** must be `false` for `everyday-service`, and `true` (or left out) for every other kind.
 - **A closed** venue with a profile, or a closed organization, needs its `closure_note`.
 - **`description`** is at most 600 characters.
+- **`description`, `crowd_vibe` and `closure_note` are plain text.** The site shows them as typed, so a Markdown link (`[text](address)`) is refused. Name the page instead.
 - **`video_url`** is `https://www.youtube.com/watch?v=…` or `https://vimeo.com/…`.
 - **Feed settings** are loaded only when the database has columns for them. Otherwise the load says it left them out.
 
@@ -231,7 +232,7 @@ An unknown key in either folder is an error.
 
 ## Links
 
-In a page's body, a `description` or a `crowd_vibe`, a link to the site itself must go somewhere:
+In a page's body, a link to the site itself must go somewhere:
 
 - `/guide/venues/{slug}` (a venue with a profile), `/guide/orgs/{slug}`, `/guide/places/{slug}`, `/guide/pages/{slug}` and `/events/series/{slug}` must name a row or page in these files.
 - `/guide/scenes/{slug}`, `/guide/neighborhoods/{slug}` and `/guide/sections/{section}` must name a real one.

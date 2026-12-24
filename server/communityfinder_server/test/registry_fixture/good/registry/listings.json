@@ -5,7 +5,7 @@
       "address": "100 Example St", "city": "Seattle", "zip": "98122",
       "url": "https://example.org/tavern", "neighborhood": "capitol-hill",
       "latitude": 47.6145, "longitude": -122.3205,
-      "description": "Example of a neighborhood bar. See [the example league](/guide/orgs/example-league).",
+      "description": "Example of a neighborhood bar. Home of the example league.",
       "verified_on": "2026-12-22", "sources": ["https://example.org/tavern"],
       "note": "Home page lists hours and a 12/19 event.",
       "profile": {
