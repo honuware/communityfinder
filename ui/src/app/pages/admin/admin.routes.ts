@@ -13,6 +13,7 @@ import { CurationEditPage } from './curation/curation-edit';
 import { CurationGuard } from './curation/curation.guard';
 import { CurationListPage } from './curation/curation-list';
 import { MANAGE_DATA_CRUD_ACCESS } from './manage-data-create';
+import { MANAGE_DATA_UPDATE_ACCESS } from './manage-data-update';
 import { ManageEventsPage } from './manage-events';
 import { ManageRolesPage } from './manage-roles';
 import { ManageUsersPage } from './manage-users';
@@ -71,7 +72,12 @@ const routes: Routes = [
     providers: [MANAGE_DATA_CRUD_ACCESS],
     children: [
       { path: ':tableName/view/:pageSize/:pageOffset', component: TableViewPageComponent },
-      { path: ':tableName/edit/:id', component: TableEditPageComponent },
+      {
+        path: ':tableName/edit/:id',
+        component: TableEditPageComponent,
+        // Its updates are watched as well, so a refused Update says why.
+        providers: [MANAGE_DATA_UPDATE_ACCESS],
+      },
       { path: ':tableName/new', component: TableNewPageComponent },
     ],
   },

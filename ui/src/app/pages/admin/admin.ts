@@ -12,6 +12,7 @@ import { DatabaseSchema } from '@honuware/ui/access';
 import { DatabaseSchemaService, DeveloperToolBannerComponent } from '@honuware/ui/crud';
 import { RequiredDropdownsDirective } from '../../shared/directives/required-dropdowns.directive';
 import { createProblem, ManageDataCreates, requiredDropdownLabels } from './manage-data-create';
+import { ManageDataUpdates, updateProblem } from './manage-data-update';
 
 // "Manage Data" — the table-picker shell (mounted at /admin/tables): a root-table
 // picker over the live get_db_schema, with the selected table's CRUD editor
@@ -44,6 +45,7 @@ export class AdminPage implements OnInit {
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
   private creates = inject(ManageDataCreates);
+  private updates = inject(ManageDataUpdates);
 
   readonly schema = signal<DatabaseSchema>({
     root_tables: [],
@@ -76,8 +78,15 @@ export class AdminPage implements OnInit {
     return failed ? createProblem(failed, this.schema()) : '';
   });
 
+  // Why the last Update saved nothing; '' when there's nothing to say.
+  readonly updateProblem = computed(() => {
+    const failed = this.updates.failed();
+    return failed ? updateProblem(failed, this.schema()) : '';
+  });
+
   ngOnInit(): void {
     this.creates.clear();
+    this.updates.clear();
     this.loadSchema();
     this.syncSelectionFromRoute();
     // Keep the picker in sync when navigation lands on a table (deep link / back).
@@ -88,6 +97,7 @@ export class AdminPage implements OnInit {
       )
       .subscribe(() => {
         this.creates.clear();
+        this.updates.clear();
         this.syncSelectionFromRoute();
       });
     // Picking a table opens its CRUD view page.
