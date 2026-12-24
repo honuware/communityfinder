@@ -8,8 +8,12 @@
           <mat-icon class="admin-dashboard__icon">{{ tile.icon }}</mat-icon>
           <span class="admin-dashboard__label">{{ tile.title }}</span>
           <span class="admin-dashboard__desc">{{ tile.description }}</span>
-          @if (tile.count) {
-            <span class="admin-dashboard__count">{{ tile.count }} waiting</span>
+          @if (tile.counted) {
+            <span class="admin-dashboard__count-line">
+              @if (tile.count) {
+                <span class="admin-dashboard__count">{{ tile.count }} waiting</span>
+              }
+            </span>
           }
         </mat-card>
       </a>

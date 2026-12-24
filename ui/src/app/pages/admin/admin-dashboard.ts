@@ -153,6 +153,7 @@ export class AdminDashboard implements OnInit {
     const waiting = this.waiting();
     return TILES.filter((tile) => canSee(tile, authData)).map((tile) => ({
       ...tile,
+      counted: tile.link === FEEDBACK_LINK,
       count: tile.link === FEEDBACK_LINK && waiting ? waiting : null,
     }));
   });
