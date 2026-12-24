@@ -82,6 +82,8 @@
 # Actual count 2026-12-23: 3087 with GD4 Phase 1 (the fixed-list dropdowns, the
 # registry loader and the page checker), pinned to honuware 6a252e5 (Linux); floor
 # raised to 3077.
+# Actual count 2026-12-23: 4407 with EV7 Phase 1, PL5 Phase 3 and GD4 Phase 1
+# merged together (Linux); floor raised to 4397.
 
 set -euo pipefail
 
@@ -101,7 +103,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # accumulate; never lower it to make a broken endpoint anchor pass -- a silent drop
 # in the count (routes/tests vanishing at -O2 while the exit code stays 0) is
 # exactly what it guards.
-MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-3808}
+MIN_EXPECTED_TESTS=${MIN_EXPECTED_TESTS:-4397}
 
 cf_build communityfinder_tests
 
