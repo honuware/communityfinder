@@ -54,8 +54,9 @@
 .calendar__day--outside {
   background: var(--mat-sys-surface-container-low);
 
+  // Quieter by color, not opacity: a faded number is too faint to read.
   .calendar__day-digit {
-    opacity: 0.5;
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 
