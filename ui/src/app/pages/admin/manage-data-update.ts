@@ -53,11 +53,20 @@ export const MANAGE_DATA_UPDATE_ACCESS: FactoryProvider = {
   useFactory: (): CrudAccess => {
     const access = inject(HONUWARE_CRUD_ACCESS, { skipSelf: true });
     const updates = inject(ManageDataUpdates);
-    const watched: Pick<CrudAccess, 'updateItem'> = {
-      updateItem: (body) => updates.watch(body, access.updateItem(body)),
-    };
-    // Everything else is the access above itself.
-    return Object.assign(Object.create(access) as CrudAccess, watched);
+    const updateItem: CrudAccess['updateItem'] = (body) =>
+      updates.watch(body, access.updateItem(body));
+    // Everything else is the access above, called as itself. An object made
+    // from it (Object.create) would run its methods as the new object, and the
+    // app's access keeps "a request is out" on whoever runs them: the edit form
+    // would then stop waiting for the table view's requests, and the server
+    // refuses two at once.
+    return new Proxy(access, {
+      get: (above, name) => {
+        if (name === 'updateItem') return updateItem;
+        const value: unknown = Reflect.get(above, name, above);
+        return typeof value === 'function' ? value.bind(above) : value;
+      },
+    });
   },
 };
 

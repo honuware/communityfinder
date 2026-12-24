@@ -1,19 +1,22 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import {
   ColumnDataInfo,
   CrudAccess,
   DatabaseSchema,
   HONUWARE_CRUD_ACCESS,
+  HonuwareAccessProxy,
 } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { ADMIN_MOCK_SCHEMA, HONUWARE_MOCK_OPTIONS } from '../../core/mock/honuware-mock';
 import routes from './admin.routes';
-import { updateProblem } from './manage-data-update';
+import { MANAGE_DATA_CRUD_ACCESS } from './manage-data-create';
+import { MANAGE_DATA_UPDATE_ACCESS, updateProblem } from './manage-data-update';
 
 const DEVELOPER = {
   isAuth: true,
@@ -200,6 +203,77 @@ describe('Update on Manage Data', () => {
     expect(page.sent.length).toBe(1);
     expect(page.sent[0]['name']).toBe('Renamed Org');
     expect(page.alert()).toBe('');
+  });
+});
+
+// The server takes one request at a time for a session, so the app's access
+// sends them one after another. The edit route's access must stay in that line.
+describe("Manage Data's edit access", () => {
+  // The app's real queueing access over a server whose answers the test gives.
+  function accesses() {
+    const asked: string[] = [];
+    const answers: Subject<unknown>[] = [];
+    const ask = (name: string) => () => {
+      asked.push(name);
+      const answer = new Subject<unknown>();
+      answers.push(answer);
+      return answer;
+    };
+    const server = {
+      getRowByValues: ask('getRowByValues'),
+      getFilteredTableRows: ask('getFilteredTableRows'),
+      updateItem: ask('updateItem'),
+    };
+    type ProxyParts = ConstructorParameters<typeof HonuwareAccessProxy>;
+    const app = new HonuwareAccessProxy(
+      server as unknown as ProxyParts[0],
+      {} as ProxyParts[1],
+      {} as ProxyParts[2],
+    );
+    TestBed.configureTestingModule({
+      providers: [{ provide: HONUWARE_CRUD_ACCESS, useValue: app }],
+    });
+    // As the routes nest them: /admin/tables, then its edit route.
+    const tablesRoute = createEnvironmentInjector(
+      [MANAGE_DATA_CRUD_ACCESS],
+      TestBed.inject(EnvironmentInjector),
+    );
+    const editRoute = createEnvironmentInjector([MANAGE_DATA_UPDATE_ACCESS], tablesRoute);
+    const answer = (index: number) => {
+      answers[index].next({});
+      answers[index].complete();
+    };
+    return {
+      asked,
+      answer,
+      tables: tablesRoute.get(HONUWARE_CRUD_ACCESS),
+      edit: editRoute.get(HONUWARE_CRUD_ACCESS),
+    };
+  }
+
+  it("waits for the table view's request that is still out before it reads the row", () => {
+    const { asked, answer, tables, edit } = accesses();
+    // An edit form opened once before, and its read answered.
+    edit.getRowByValues('organizations', []).subscribe();
+    answer(0);
+    // The table view's rows are still loading when a row's edit is clicked.
+    tables.getFilteredTableRows('organizations', 'id', true, 10, 0, []).subscribe();
+    let row: unknown;
+    edit.getRowByValues('organizations', []).subscribe((value) => (row = value));
+    expect(asked).toEqual(['getRowByValues', 'getFilteredTableRows']);
+    answer(1);
+    expect(asked).toEqual(['getRowByValues', 'getFilteredTableRows', 'getRowByValues']);
+    answer(2);
+    expect(row).toEqual({});
+  });
+
+  it("holds the table view's request while the form's update is out", () => {
+    const { asked, answer, tables, edit } = accesses();
+    edit.updateItem({ table_name: 'organizations', column_name: 'id', column_value: '7', value: { id: '7' } }).subscribe();
+    tables.getFilteredTableRows('organizations', 'id', true, 10, 0, []).subscribe();
+    expect(asked).toEqual(['updateItem']);
+    answer(0);
+    expect(asked).toEqual(['updateItem', 'getFilteredTableRows']);
   });
 });
 
