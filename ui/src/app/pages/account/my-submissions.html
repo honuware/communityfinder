@@ -5,7 +5,7 @@
   </p>
 
   @if (loading()) {
-    <mat-progress-spinner mode="indeterminate" diameter="36" />
+    <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
   } @else if (failed()) {
     <p class="my-submissions__empty">Your submissions couldn't be loaded. Please try again.</p>
   } @else if (submissions().length === 0) {

@@ -6,7 +6,7 @@
   </p>
 
   @if (state() === 'loading') {
-    <mat-progress-spinner mode="indeterminate" diameter="36" />
+    <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
   } @else if (state() === 'paused') {
     <div class="submit-event__notice submit-event__paused" role="status">
       <p>We're not taking event submissions right now. Please check back soon.</p>

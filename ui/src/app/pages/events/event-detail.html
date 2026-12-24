@@ -5,7 +5,7 @@
   </a>
 
   @if (loading()) {
-    <mat-progress-spinner mode="indeterminate" diameter="36" />
+    <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
   } @else if (notFound()) {
     <h1 class="event-detail__title">Event not found</h1>
     <p>This event isn't listed, or is no longer listed.</p>

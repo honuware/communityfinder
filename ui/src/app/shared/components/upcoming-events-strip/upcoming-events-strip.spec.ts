@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../../core/community-access/community-access.providers';
@@ -75,6 +75,16 @@ describe('UpcomingEventsStrip', () => {
       throwError(() => new Error('offline')),
     );
     expect(render().children.length).toBe(0);
+  });
+
+  // The footer waits for it, or it'd jump down when the events came in.
+  it('is marked as loading until the events are in, or have failed', () => {
+    const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents');
+    expect(render().classList).not.toContain('page-loading');
+    fetch.mockReturnValue(throwError(() => new Error('offline')));
+    expect(render().classList).not.toContain('page-loading');
+    fetch.mockReturnValue(NEVER);
+    expect(render().classList).toContain('page-loading');
   });
 
   // EV7.

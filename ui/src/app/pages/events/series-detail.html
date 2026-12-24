@@ -5,7 +5,7 @@
   </a>
 
   @if (loading()) {
-    <mat-progress-spinner mode="indeterminate" diameter="36" />
+    <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
   } @else if (notFound()) {
     <h1 class="series-detail__title">Series not found</h1>
     <p>This series isn't listed.</p>

@@ -17,6 +17,8 @@ import { AdultBadge } from '../adult-badge/adult-badge';
   imports: [RouterLink, AdultBadge],
   templateUrl: './upcoming-events-strip.html',
   styleUrl: './upcoming-events-strip.scss',
+  // The footer waits for the events (app.scss), as it does for a page's own.
+  host: { '[class.page-loading]': 'loading()' },
 })
 export class UpcomingEventsStrip implements OnInit {
   private access = inject(COMMUNITY_ACCESS);
@@ -24,14 +26,21 @@ export class UpcomingEventsStrip implements OnInit {
 
   readonly limit = 5;
   readonly events = signal<PublicEvent[]>([]);
+  readonly loading = signal(true);
 
   ngOnInit(): void {
     this.access
       .getUpcomingEvents()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (upcoming) => this.events.set(upcoming.items.slice(0, this.limit)),
-        error: () => this.events.set([]),
+        next: (upcoming) => {
+          this.events.set(upcoming.items.slice(0, this.limit));
+          this.loading.set(false);
+        },
+        error: () => {
+          this.events.set([]);
+          this.loading.set(false);
+        },
       });
   }
 

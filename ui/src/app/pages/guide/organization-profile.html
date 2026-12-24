@@ -4,7 +4,7 @@
 </a>
 
 @if (load().loading) {
-  <mat-progress-spinner mode="indeterminate" diameter="36" />
+  <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
 } @else if (load().notFound) {
   <h1 class="guide-page__title">Organization not found</h1>
   <p>This organization isn't in the guide.</p>

@@ -1,7 +1,9 @@
 <app-header />
 <main class="app-content">
   @for (outlet of outlets(); track outlet) {
-    <router-outlet />
+    <router-outlet (activate)="routed.set(true)" />
   }
 </main>
-<app-footer />
+@if (routed()) {
+  <app-footer />
+}

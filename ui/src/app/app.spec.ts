@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -37,6 +37,31 @@ describe('App', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('CommunityFinder');
+  });
+
+  // Shown over an empty or half-loaded page, the footer jumped down the screen
+  // when the content came in.
+  it('keeps the footer back until a page has opened and has its content', async () => {
+    const loading = signal(true);
+    @Component({ template: `@if (loading()) { <p class="page-loading"></p> } @else { in }` })
+    class Page {
+      readonly loading = loading;
+    }
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', component: Page }]);
+    const fixture = TestBed.createComponent(App);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const footer = () => fixture.nativeElement.querySelector('app-footer') as HTMLElement | null;
+    expect(footer()).toBeNull();
+
+    await router.navigateByUrl('/guide');
+    fixture.detectChanges();
+    expect(getComputedStyle(footer()!).display).toBe('none');
+
+    loading.set(false);
+    fixture.detectChanges();
+    expect(getComputedStyle(footer()!).display).not.toBe('none');
   });
 
   // EV7: nothing a member was shown is left on the page after they sign out.

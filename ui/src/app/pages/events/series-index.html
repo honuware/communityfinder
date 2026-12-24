@@ -6,7 +6,7 @@
   <h1 class="series-index__title">Recurring events</h1>
 
   @if (loading()) {
-    <mat-progress-spinner mode="indeterminate" diameter="36" />
+    <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
   } @else if (failed()) {
     <p class="series-index__empty">The series couldn't be loaded. Please try again in a moment.</p>
   } @else if (series().length === 0) {

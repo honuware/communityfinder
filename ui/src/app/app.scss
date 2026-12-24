@@ -15,6 +15,13 @@
   padding: 2rem 1.5rem 3rem;
 }
 
+// While a page loads its content (it marks its spinner, or itself,
+// .page-loading), the footer waits. Shown under the spinner, it jumped down
+// the screen as soon as the content came in.
+:host:has(.page-loading) app-footer {
+  display: none;
+}
+
 @media (max-width: 600px) {
   .app-content {
     padding: 1.25rem 1rem 2rem;

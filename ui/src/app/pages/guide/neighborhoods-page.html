@@ -5,7 +5,7 @@
 <h1 class="guide-page__title">Neighborhoods</h1>
 
 @if (load().loading) {
-  <mat-progress-spinner mode="indeterminate" diameter="36" />
+  <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
 } @else if (load().failed) {
   <p class="guide-page__empty">
     The neighborhoods couldn't be loaded. Please try again in a moment.
