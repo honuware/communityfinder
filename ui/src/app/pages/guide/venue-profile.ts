@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -50,21 +50,16 @@ export class VenueProfilePage {
     return slug ? guideVocabularyLabel(this.vocabularies().neighborhoods, slug) : '';
   });
 
-  // Most venues have no photo yet: the request 404s and the image is hidden.
+  // '' when the venue has no photo. The server says so: asking for one that
+  // isn't there logs a 404 in the visitor's console.
   readonly photoUrl = computed(() => {
-    const venue = this.venue();
-    return venue ? this.photoUrls.scaledPhotoUrl('venues', venue.venue_id, 1200, 675) : '';
+    const detail = this.load().data;
+    return detail?.has_photo
+      ? this.photoUrls.scaledPhotoUrl('venues', detail.venue.venue_id, 1200, 675)
+      : '';
   });
-  private readonly failedPhotoUrl = signal('');
-  readonly showPhoto = computed(
-    () => !!this.photoUrl() && this.photoUrl() !== this.failedPhotoUrl(),
-  );
 
   constructor() {
     titleFromLoad(this.load, (detail) => detail.venue.name, 'Venue not found');
-  }
-
-  photoFailed(): void {
-    this.failedPhotoUrl.set(this.photoUrl());
   }
 }

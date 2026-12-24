@@ -40,13 +40,18 @@ describe('VenueProfilePage', () => {
     expect(TestBed.inject(DOCUMENT).title).toBe('The Lantern Room · CommunityFinder');
   });
 
-  it("shows the venue's photo, and hides it when there isn't one", async () => {
-    const { element, harness } = await openGuide('/guide/venues/the-lantern-room');
-    const photo = element.querySelector('.guide-page__photo')!;
-    expect(photo.getAttribute('src')).toMatch(/\/api\/get_scaled_photo\/venues\/1\/1200\/675$/);
-    photo.dispatchEvent(new Event('error'));
-    harness.detectChanges();
+  it("shows the venue's photo", async () => {
+    const { element } = await openGuide('/guide/venues/driftwood-hall');
+    expect(element.querySelector('.guide-page__photo')?.getAttribute('src')).toMatch(
+      /\/api\/get_scaled_photo\/venues\/2\/1200\/675$/,
+    );
+  });
+
+  it('asks for no photo when the venue has none', async () => {
+    const { element } = await openGuide('/guide/venues/the-lantern-room');
+    expect(text(element.querySelector('h1'))).toBe('The Lantern Room');
     expect(element.querySelector('.guide-page__photo')).toBeNull();
+    expect(element.innerHTML).not.toContain('get_scaled_photo/venues');
   });
 
   it('keeps a closed venue up as its graveyard entry, with the closure note', async () => {

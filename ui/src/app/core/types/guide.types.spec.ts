@@ -5,6 +5,7 @@ import {
   normalizeGuideSceneDetail,
   normalizeGuideService,
   normalizeGuideVenue,
+  normalizeGuideVenueDetail,
   normalizeGuideVenues,
 } from './guide.types';
 
@@ -71,6 +72,13 @@ describe('guide.types', () => {
       expect(venue.scene_tag_slugs).toEqual([]);
       expect(venue.last_verified_at_us).toBeNull();
     });
+  });
+
+  it('reads whether a venue has a photo, and takes a missing answer as none', () => {
+    const wire = { venue: WIRE_VENUE, links: [] };
+    expect(normalizeGuideVenueDetail({ ...wire, has_photo: true }).has_photo).toBe(true);
+    expect(normalizeGuideVenueDetail({ ...wire, has_photo: false }).has_photo).toBe(false);
+    expect(normalizeGuideVenueDetail(wire).has_photo).toBe(false);
   });
 
   it('keeps an all-digit phone and name as text, and is_health as a boolean', () => {

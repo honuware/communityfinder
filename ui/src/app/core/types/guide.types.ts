@@ -180,6 +180,8 @@ export interface GuideSceneDetail {
 
 export interface GuideVenueDetail {
   venue: GuideVenue;
+  // Whether the venue has a photo: the page asks for it only when it does.
+  has_photo: boolean;
   links: GuideLink[];
 }
 
@@ -493,6 +495,7 @@ export function normalizeGuideVenueDetail(value: unknown): GuideVenueDetail {
   const raw = asRaw(value);
   return {
     venue: normalizeGuideVenue(raw['venue']),
+    has_photo: toBoolean(raw['has_photo']),
     links: toArray(raw['links'], normalizeGuideLink),
   };
 }
