@@ -132,6 +132,33 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(honuware)
 
+# Windows only: <windows.h> renames SendMessage and GetMessage to SendMessageA and
+# GetMessageA, and honuware's helpdesk has methods with those names. The honuware
+# files below include Crow (and so <windows.h>) before the classes' headers, and so
+# call names that the files defining the methods (which never see <windows.h>) don't
+# define: two unresolved externals in every program that links honuware_platform.
+# cmake/win32_plain_method_names.h, force-included, takes the two macros away for
+# just these files. A honuware file that newly fails the same way is added here; the
+# list goes once honuware's own names no longer meet the macros.
+if(WIN32)
+    set(HONUWARE_SOURCES_CALLING_WINDOWS_MACRO_NAMES
+        components/platform/endpoints/assistant.cpp
+    )
+    foreach(source ${HONUWARE_SOURCES_CALLING_WINDOWS_MACRO_NAMES})
+        if(NOT EXISTS "${honuware_SOURCE_DIR}/${source}")
+            message(FATAL_ERROR
+                "honuware no longer has ${source}: take it out of "
+                "HONUWARE_SOURCES_CALLING_WINDOWS_MACRO_NAMES")
+        endif()
+        # TARGET_DIRECTORY: a source file's properties are read in the folder its
+        # target was made in, which is honuware's, not this one.
+        set_source_files_properties("${honuware_SOURCE_DIR}/${source}"
+            TARGET_DIRECTORY honuware_platform
+            PROPERTIES COMPILE_OPTIONS
+                "/FI${CMAKE_CURRENT_LIST_DIR}/cmake/win32_plain_method_names.h")
+    endforeach()
+endif()
+
 target_include_directories(communityfinder_test_cases PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 # Our app tree (src) + the app test exe (test) — both link the honuware_* targets
