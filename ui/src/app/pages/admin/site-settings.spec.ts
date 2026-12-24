@@ -6,6 +6,7 @@ import { HonuwareAccessMocks, provideHonuwareAccessMock } from '@honuware/ui/tes
 import { of } from 'rxjs';
 import { FEEDBACK_ACCESS } from '../../core/feedback-access/feedback-access';
 import { FeedbackMockAccess } from '../../core/feedback-access/feedback-access.mock';
+import { provideEventsAdminAccess } from '../../core/events-admin-access/events-admin-access.providers';
 import { SiteSettingsPage } from './site-settings';
 
 const MB = 1024 * 1024;
@@ -37,6 +38,7 @@ describe('SiteSettingsPage', () => {
         // The Feedback card's own specs drive it; here it just needs its seam.
         { provide: AuthService, useValue: { authData: ADMIN, authData$: of(ADMIN) } },
         { provide: FEEDBACK_ACCESS, useClass: FeedbackMockAccess },
+        provideEventsAdminAccess(true),
       ],
     });
     const fixture = TestBed.createComponent(SiteSettingsPage);
@@ -71,6 +73,13 @@ describe('SiteSettingsPage', () => {
     expect(card?.querySelector('h2')?.textContent?.trim()).toBe('Feedback');
     expect(card?.querySelector<HTMLInputElement>('[data-field="feedback_keep_days"] input')?.value).toBe(
       '365',
+    );
+  });
+
+  it('holds the 18+ events card', () => {
+    const { element } = render();
+    expect(element.querySelector('app-adult-event-settings-card')?.textContent).toContain(
+      'List 18+ events',
     );
   });
 

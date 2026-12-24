@@ -111,6 +111,7 @@ function normalizeDate(value: unknown): MySubmissionDate {
     state: toText(raw['state']) as SubmissionDateState,
     has_photo: raw['has_photo'] === true,
     video: toVideoRef(raw['video']),
+    adult: raw['adult'] === true,
   };
 }
 

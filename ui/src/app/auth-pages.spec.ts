@@ -12,6 +12,7 @@ import { MockAuthAccess, provideHonuwareAccessMock } from '@honuware/ui/testing'
 import { Observable, of, throwError } from 'rxjs';
 import { routes } from './app.routes';
 import { APP_AUTH_ROUTES } from './core/auth-routes';
+import { provideCommunityAccess } from './core/community-access/community-access.providers';
 
 // @honuware/ui's account pages as this site shows them (PL5 3.3): the
 // show-password button reads properly to a screen reader, and Google and
@@ -68,6 +69,7 @@ describe('the account pages', () => {
         { provide: HONUWARE_API_BASE, useValue: '/api' },
         { provide: AUTH_ROUTES, useValue: APP_AUTH_ROUTES },
         ...provideHonuwareAccessMock(),
+        provideCommunityAccess(true),
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -105,6 +107,7 @@ describe('the account pages', () => {
         { provide: HONUWARE_API_BASE, useValue: '/api' },
         { provide: AUTH_ROUTES, useValue: APP_AUTH_ROUTES },
         ...provideHonuwareAccessMock({}, (made) => (mocks = made)),
+        provideCommunityAccess(true),
       ],
     });
     if (verify) {

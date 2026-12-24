@@ -96,6 +96,12 @@ export interface GallerySettings {
   event_gallery_max_photos: RangedSetting;
 }
 
+// GET and PUT /api/admin/adult_event_settings (EV7): whether the site lists
+// 18+ events. Off, they aren't public anywhere. Admins only.
+export interface AdultEventSettings {
+  adult_events_listed: boolean;
+}
+
 // POST /api/admin/event_gallery_photos (CM3 §4.2): a new gallery row, on an
 // event or a series (exactly one). The server stamps who confirmed consent,
 // and when, from the curator's session. The row's photo is uploaded next.
@@ -175,6 +181,8 @@ export interface CuratorEventMatch {
   location_text: string;
   series_title: string;
   status: EventStatus;
+  // EV7: 18+, by its own mark or its series'.
+  adult: boolean;
 }
 
 // The finder's limit: 10 when none is asked for, never more than 50.
@@ -223,6 +231,10 @@ export interface EventsAdminAccess {
   getGallerySettings(): Observable<GallerySettings>;
   // PUT /api/admin/event_gallery_settings; replies with the setting as saved.
   saveGallerySettings(maxPhotos: number): Observable<GallerySettings>;
+
+  // GET / PUT /api/admin/adult_event_settings.
+  getAdultEventSettings(): Observable<AdultEventSettings>;
+  saveAdultEventSettings(settings: AdultEventSettings): Observable<AdultEventSettings>;
   // GET /api/admin/events/search. With search text: titles containing it, in
   // any case, the ones not yet over first (soonest first), then the rest
   // (latest first). Without: the next ones not yet over, soonest first.

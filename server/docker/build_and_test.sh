@@ -76,6 +76,9 @@
 # suite grew by about 850: payments, provider sign-in, person merge, the Claude
 # client; and this app's merge rules), built on honuware c574c72 (Linux); floor
 # raised to 3808.
+# Actual count 2026-12-23: 3018 with EV7 Phase 1 (18+ events: the marks, the one
+# visibility rule, and each member's own choice), pinned to honuware 6a252e5
+# (Linux); floor raised to 3008.
 
 set -euo pipefail
 

@@ -253,5 +253,51 @@ TEST(GetEventDetailTest, SignedInWithoutManageEventsGetsThePublicView) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(GetEventDetailTest, AnAdultEventIsNotFoundThenGated) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AnAdultEventIsNotFoundThenGated", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        const int64_t adult = AddEvent(transaction, db, world, { "rope", nowUs + Events::kUsPerDay });
+        MarkAdult(transaction, db, adult);
+        const std::string url = "/api/events/" + StringFromInt(adult);
+        // Off: the same answer as an id that isn't there.
+        crow::response off = Request(helper, crow::HTTPMethod::Get, url);
+        EXPECT_EQ(off.code, 404);
+        EXPECT_EQ(off.body, Request(helper, crow::HTTPMethod::Get, "/api/events/999999").body);
+        EXPECT_EQ(off.get_header_value("Cache-Control"), "private, no-cache");
+
+        ListAdultEvents(transaction, helper, true);
+        crow::response on = Request(helper, crow::HTTPMethod::Get, url);
+        ASSERT_EQ(on.code, 200) << on.body;
+        EXPECT_EQ(on.get_header_value("Cache-Control"), "private, no-cache");
+        Json::Value body = Json::Value::FromText(on.body);
+        EXPECT_TRUE(body["adult"].Get<bool>());
+        EXPECT_TRUE(body["gated"].Get<bool>());
+
+        // A curator previews it with the switch off, with no gate.
+        ListAdultEvents(transaction, helper, false);
+        SignIn(transaction, testDb, helper, "curator@example.com", true);
+        crow::response preview = Request(helper, crow::HTTPMethod::Get, url);
+        ASSERT_EQ(preview.code, 200) << preview.body;
+        body = Json::Value::FromText(preview.body);
+        EXPECT_TRUE(body["adult"].Get<bool>());
+        EXPECT_FALSE(body["gated"].Get<bool>());
+        // Approved, and still not public: the page needs to be told.
+        EXPECT_EQ(body["status"].Get<std::string>(), "approved");
+        EXPECT_FALSE(body["is_public"].Get<bool>());
+
+        ListAdultEvents(transaction, helper, true);
+        body = Json::Value::FromText(Request(helper, crow::HTTPMethod::Get, url).body);
+        EXPECT_TRUE(body["is_public"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

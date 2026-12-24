@@ -6,6 +6,8 @@
 #include <set>
 #include <stdexcept>
 
+#include "business_logic/events/adult_event_settings.h"
+#include "business_logic/events/event_visibility.h"
 #include "business_logic/events/video_link.h"
 #include "business_logic/images/image_helper.h"
 #include "db_schema/categories.h"
@@ -13,6 +15,7 @@
 #include "db_schema/events.h"
 #include "db_schema/people.h"
 #include "db_schema/scene_tags.h"
+#include "db_schema/series.h"
 #include "sql_util/table_helpers/admin_alerts.h"
 #include "util/logging.h"
 #include "util/mail/tenant_branding.h"
@@ -248,6 +251,7 @@ SubmissionHelper::SubmissionHelper(DatabaseHelper databaseHelper)
       sceneTags_(databaseHelper),
       venues_(databaseHelper),
       events_(databaseHelper),
+      series_(databaseHelper),
       submissions_(databaseHelper),
       eventCategories_(databaseHelper),
       eventSceneTags_(databaseHelper),
@@ -416,13 +420,15 @@ SubmitResult SubmissionHelper::Submit(
     }
 
     // Approved events only: these go back to the submitter, and another
-    // person's pending submission is not theirs to see.
+    // person's pending submission is not theirs to see. No 18+ ones either
+    // (EV7): this answer has no gate in front of it.
     for (size_t index = 0; index < request.dates.size(); ++index) {
         const int64_t startsAtUs = request.dates[index].startsAtUs;
         std::vector<DuplicateCandidate> candidates;
         for (const KeyValueTable& row : events_.GetEventsStartingBetween(
                  transaction, startsAtUs - kDuplicateHintWindowUs,
-                 startsAtUs + kDuplicateHintWindowUs + 1, { DbSchema::kEventsStatusApproved })) {
+                 startsAtUs + kDuplicateHintWindowUs + 1, { DbSchema::kEventsStatusApproved },
+                 AdultVisibility::kHide)) {
             candidates.push_back({ std::stoll(Column(row, DbSchema::kEventsId)),
                                    Column(row, DbSchema::kEventsTitle),
                                    std::stoll(Column(row, DbSchema::kEventsStartsAtUs)),
@@ -445,6 +451,8 @@ SubmitResult SubmissionHelper::Submit(
     }
     result.submissionId = submissions_.AddSubmission(transaction, submission);
 
+    const bool adult =
+        request.adult || IsAdultVenue(databaseHelper_, transaction, request.venueId);
     for (const SubmissionDate& date : request.dates) {
         KeyValueTable values = {
             { std::string(DbSchema::kEventsTitle), title },
@@ -453,6 +461,7 @@ SubmitResult SubmissionHelper::Submit(
             { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusPending) },
             { std::string(DbSchema::kEventsCreatedByPersonId), StringFromInt(personId) },
             { std::string(DbSchema::kEventsSubmissionId), StringFromInt(result.submissionId) },
+            { std::string(DbSchema::kEventsAdult), adult ? "true" : "false" },
         };
         if (date.endsAtUs) values[std::string(DbSchema::kEventsEndsAtUs)] = StringFromInt(*date.endsAtUs);
         if (request.venueId) values[std::string(DbSchema::kEventsVenueId)] = StringFromInt(*request.venueId);
@@ -480,7 +489,7 @@ SubmitResult SubmissionHelper::Submit(
 }
 
 std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
-    Transaction& transaction, int64_t personId) {
+    Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) {
     const KeyValueTableArray rows = submissions_.GetSubmissionsForPerson(transaction, personId);
     std::vector<int64_t> ids;
     for (const KeyValueTable& row : rows) {
@@ -501,6 +510,23 @@ std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
             withOwnPhoto.insert(std::stoll(Column(owner, DbSchema::kEventsId)));
         }
     }
+    // EV7: a date a curator put in an 18+ series is 18+ too.
+    std::vector<int64_t> seriesIds;
+    for (const KeyValueTable& event : events) {
+        if (auto seriesId = OptionalIdColumn(event, DbSchema::kEventsSeriesId)) {
+            seriesIds.push_back(*seriesId);
+        }
+    }
+    std::set<int64_t> adultSeries;
+    for (const KeyValueTable& series : series_.GetSeriesByIds(transaction, seriesIds)) {
+        if (Column(series, DbSchema::kSeriesAdult) == "t") {
+            adultSeries.insert(std::stoll(Column(series, DbSchema::kSeriesId)));
+        }
+    }
+    EventVisibilitySettings visibility;
+    visibility.adultEventsListed = LoadAdultEventSettings(secrets, transaction).listed;
+    const bool adultHidden =
+        AdultVisibilityFor(EventPlace::kOwnPage, {}, visibility) == AdultVisibility::kHide;
     std::map<int64_t, std::vector<SubmissionDateView>> datesBySubmission;
     for (const KeyValueTable& event : events) {
         SubmissionDateView date;
@@ -511,6 +537,12 @@ std::vector<SubmissionView> SubmissionHelper::GetMySubmissions(
         date.state = DateState(event);
         date.hasPhoto = withOwnPhoto.count(date.eventId) > 0;
         date.video = StoredVideoLink(Column(event, DbSchema::kEventsVideoUrl));
+        const std::optional<int64_t> seriesId = OptionalIdColumn(event, DbSchema::kEventsSeriesId);
+        date.adult = Column(event, DbSchema::kEventsAdult) == "t"
+            || (seriesId && adultSeries.count(*seriesId) > 0);
+        if (date.adult && adultHidden && date.state == kSubmissionDateListed) {
+            date.state = std::string(kSubmissionDateNotShown);
+        }
         datesBySubmission[std::stoll(Column(event, DbSchema::kEventsSubmissionId))].push_back(
             std::move(date));
     }
@@ -811,8 +843,14 @@ bool SubmissionHelper::SendDecisionNotice(
             throw std::runtime_error("no mail helper");
         }
         const ::Mail::TenantBranding branding = ::Mail::LoadTenantBranding(secrets, transaction);
+        // EV7: an approved 18+ date isn't on the site while 18+ events are off.
+        DecisionNotice shown = notice;
+        for (DecisionDate& date : shown.dates) {
+            date.hiddenAdult = IsHiddenAdultListing(
+                databaseHelper_, secrets, transaction, DbSchema::kEventsTable, date.eventId);
+        }
         const DecisionEmail email =
-            RenderDecisionEmail(notice, branding.studioName, branding.websiteUrl);
+            RenderDecisionEmail(shown, branding.studioName, branding.websiteUrl);
         std::string recipientName = notice.recipientFirstName;
         if (!notice.recipientLastName.empty()) {
             recipientName += " " + notice.recipientLastName;

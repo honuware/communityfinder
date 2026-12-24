@@ -1,5 +1,6 @@
-import { Provider } from '@angular/core';
+import { EnvironmentProviders, inject, provideAppInitializer, Provider } from '@angular/core';
 import { PhotoUrlBuilder } from '@honuware/ui/access';
+import { AuthService } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { ADMIN_USERS_ACCESS } from './admin-users-access/admin-users-access';
 import { AdminUsersMockAccess } from './admin-users-access/admin-users-access.mock';
@@ -13,6 +14,7 @@ import { EVENTS_ADMIN_ACCESS } from './events-admin-access/events-admin-access';
 import { EventsAdminMockAccess } from './events-admin-access/events-admin-access.mock';
 import { FEEDBACK_ACCESS } from './feedback-access/feedback-access';
 import { FeedbackMockAccess } from './feedback-access/feedback-access.mock';
+import { AdultEventsMockStore } from './mock/adult-events-mock-store';
 import { DemoPhotoUrlBuilder, seedDemoPhotos } from './mock/demo-photo-art';
 import { HONUWARE_MOCK_OPTIONS } from './mock/honuware-mock';
 
@@ -25,7 +27,7 @@ import { HONUWARE_MOCK_OPTIONS } from './mock/honuware-mock';
 // photo scaler offline either, so the events photos are drawn (CM3's
 // placeholder art: shapes and color fields, never people), and the photo store
 // is told which demo rows have one. Then CommunityFinder's own mocks.
-export function provideAppAccess(): Provider[] {
+export function provideAppAccess(): (Provider | EnvironmentProviders)[] {
   return [
     ...provideHonuwareAccessMock(HONUWARE_MOCK_OPTIONS, seedDemoPhotos),
     { provide: PhotoUrlBuilder, useClass: DemoPhotoUrlBuilder },
@@ -35,5 +37,10 @@ export function provideAppAccess(): Provider[] {
     { provide: EVENT_SUBMISSIONS_ACCESS, useClass: EventSubmissionsMockAccess },
     { provide: FEEDBACK_ACCESS, useClass: FeedbackMockAccess },
     { provide: CURATION_ACCESS, useClass: CurationMockAccess },
+    // EV7: a signed-out visitor never sees 18+ events in a list.
+    provideAppInitializer(() => {
+      const auth = inject(AuthService);
+      inject(AdultEventsMockStore).isSignedIn = () => auth.authData.isAuth;
+    }),
   ];
 }

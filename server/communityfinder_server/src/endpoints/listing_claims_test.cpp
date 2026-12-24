@@ -58,6 +58,42 @@ TEST(ListingClaimsEndpointTest, AnUnconfirmedEmailCannotClaim) {
     Auth::ServerConfig::Shutdown();
 }
 
+// EV7: claiming an 18+ series by its id doesn't tell the claimant what it is
+// while the site isn't listing them, until a curator approves the claim.
+TEST(ListingClaimsEndpointTest, AHiddenAdultSeriesIsNotNamedToAClaimant) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AHiddenAdultSeriesIsNotNamedToAClaimant", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        ListingTest::Listings listings = ListingTest::AddOneOfEach(transaction, testDb.GetDatabaseHelper());
+        transaction.RunSqlStatement("UPDATE series SET adult = TRUE WHERE id = $1", StringFromInt(listings.seriesId));
+        SignIn(transaction, testDb, helper, "owner@example.com", false);
+        crow::response claimed = Request(helper, crow::HTTPMethod::Post, "/api/listing_claims",
+                                         ClaimBody("series", listings.seriesId));
+        ASSERT_EQ(claimed.code, 200) << claimed.body;
+        const std::string claimId = StringFromInt(Json::Value::FromText(claimed.body)["id"].Get<int64_t>());
+        crow::response changed = Request(helper, crow::HTTPMethod::Patch, "/api/listing_claims/" + claimId,
+                                         R"({"relationship": "organizer", "how_to_verify": "Ask me."})");
+        ASSERT_EQ(changed.code, 200) << changed.body;
+        crow::response mine = Request(helper, crow::HTTPMethod::Get, "/api/listing_claims/mine");
+        ASSERT_EQ(mine.code, 200) << mine.body;
+        const Json::Value list = Json::Value::FromText(mine.body);
+        for (const Json::Value& claim : { Json::Value::FromText(claimed.body), Json::Value::FromText(changed.body),
+                                          list["items"].GetArray().at(0) }) {
+            EXPECT_EQ(claim["target_name"].Get<std::string>(), "");
+            EXPECT_EQ(claim["target_path"].Get<std::string>(), "");
+            EXPECT_TRUE(claim["target_withheld"].Get<bool>());
+        }
+
+        transaction.RunSqlStatement("UPDATE listing_claims SET status = 'approved' WHERE id = $1", claimId);
+        mine = Request(helper, crow::HTTPMethod::Get, "/api/listing_claims/mine");
+        EXPECT_NE(mine.body.find("Board Game Night"), std::string::npos) << mine.body;
+        EXPECT_EQ(mine.body.find("target_withheld"), std::string::npos) << mine.body;
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 TEST(ListingClaimsEndpointTest, AMemberClaimsChangesAndLetsGoOfTheirOwn) {
     Auth::ServerConfig::Shutdown();
     Auth::ServerConfig::InitializeTestMode();

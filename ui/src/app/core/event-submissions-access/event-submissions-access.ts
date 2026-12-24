@@ -33,6 +33,8 @@ export interface SubmissionRequest {
   // CM3: one YouTube or Vimeo link, stored canonical on every date. Refused
   // with BAD_VIDEO_URL or VIDEO_HOST_NOT_SUPPORTED on field "video_url".
   video_url?: string;
+  // EV7: for people 18 and older; goes on every date.
+  adult?: boolean;
   agreed: boolean;
   website?: string;
 }
@@ -66,8 +68,16 @@ export interface SubmissionResult {
 }
 
 // waiting = pending · listed = approved · not_listed = a curator turned it
-// down · withdrawn = the submitter took it back · past = archived (EV4).
-export type SubmissionDateState = 'waiting' | 'listed' | 'not_listed' | 'withdrawn' | 'past';
+// down · withdrawn = the submitter took it back · past = archived (EV4) ·
+// not_shown = approved, but 18+ while the site doesn't list 18+ events (EV7),
+// so it has no page to open.
+export type SubmissionDateState =
+  | 'waiting'
+  | 'listed'
+  | 'not_listed'
+  | 'withdrawn'
+  | 'past'
+  | 'not_shown';
 
 export interface MySubmissionDate {
   event_id: number;
@@ -79,6 +89,8 @@ export interface MySubmissionDate {
   // curator added; not its venue's), and its video, or null.
   has_photo: boolean;
   video: VideoRef | null;
+  // EV7: marked 18+.
+  adult: boolean;
 }
 
 // GET /api/event_submissions/mine: newest first, dates in start order. No

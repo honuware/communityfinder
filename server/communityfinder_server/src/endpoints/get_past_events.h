@@ -15,6 +15,8 @@ namespace Endpoints {
 // capped at 50; `offset` counts matching events to skip. The filters are the
 // upcoming list's. Responds {"items": […], "has_more", "since_us"}: `since_us`
 // is the window's start, the earliest end a listed event can have.
+// EV7: 18+ ones are listed only for a signed-in member who turned them on;
+// `adult_hidden` says that some matching ones were left out.
 Json::Value GetPastEvents(
     EndpointAuthHelper& endpointAuthHelper,
     const crow::request& req,

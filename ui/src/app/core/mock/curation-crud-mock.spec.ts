@@ -80,6 +80,26 @@ describe('buildCurationCrudSeedRows (AD1)', () => {
     }
   });
 
+  // EV7.
+  it('carries the 18+ marks: an event’s, a series’, and a source’s default', () => {
+    const marked = buildCurationCrudSeedRows(
+      { ...data, series: data.series.map((row) => ({ ...row, adult: row.id === 11 })) },
+      NOW_US,
+    );
+    for (const row of marked['series']) {
+      expect(row['adult'], row['title']).toBe(row['id'] === '11' ? 't' : 'f');
+    }
+    expect(rows['event_sources'].length).toBeGreaterThan(0);
+    expect(rows['event_sources'].every((row) => row['default_adult'] === 'f')).toBe(true);
+    for (const [table, column] of [
+      ['series', 'adult'],
+      ['event_sources', 'default_adult'],
+    ]) {
+      const schema = CURATION_CRUD_MOCK_TABLES.find((entry) => entry.table_name === table)!;
+      expect(schema.columns.map((entry) => entry.column_name)).toContain(column);
+    }
+  });
+
   it('stores booleans as Postgres reads them back', () => {
     for (const row of rows['guide_pages']) {
       expect(['t', 'f']).toContain(row['draft']);

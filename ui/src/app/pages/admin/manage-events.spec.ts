@@ -4,9 +4,9 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { vi } from 'vitest';
-import { CrudAccess } from '@honuware/ui/access';
+import { CrudAccess, HONUWARE_CRUD_ACCESS } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { ToastService } from '@honuware/ui/foundation';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
@@ -166,6 +166,7 @@ describe('ManageEventsPage', () => {
           description: '',
           url: '',
           costText: '',
+          adult: false,
           submissionId: null,
           possibleDuplicates: [],
           noLink: false,
@@ -178,6 +179,7 @@ describe('ManageEventsPage', () => {
           description: 'Gear night. Coat check at the door.',
           url: 'https://example.org/leather-night',
           costText: '$10 cover',
+          adult: false,
           submissionId: 2,
           possibleDuplicates: [{ id: 103, title: 'Leather Night' }],
           noLink: false,
@@ -190,6 +192,7 @@ describe('ManageEventsPage', () => {
           description: 'Bring a project, or start one with the yarn and fabric we bring.',
           url: '',
           costText: 'Free',
+          adult: false,
           submissionId: 1,
           possibleDuplicates: [],
           noLink: true,
@@ -202,12 +205,45 @@ describe('ManageEventsPage', () => {
           description: 'Bring a project, or start one with the yarn and fabric we bring.',
           url: '',
           costText: 'Free',
+          adult: false,
           submissionId: 1,
           possibleDuplicates: [],
           noLink: true,
         },
       ]);
       expect(element.textContent).toContain('Waiting for review (4)');
+    });
+
+    // EV7.
+    it('marks an 18+ event in the queue', async () => {
+      const { page, element } = await open('/admin/events', () => {
+        TestBed.inject(HONUWARE_CRUD_ACCESS)
+          .updateItem({
+            table_name: 'events',
+            column_name: 'id',
+            column_value: OPEN_MIC,
+            value: { adult: 't' },
+          })
+          .subscribe();
+      });
+      expect(page.pending().filter((item) => item.adult).map((item) => item.id)).toEqual([117]);
+      const marked = Array.from(element.querySelectorAll('.manage-events__entry-title')).filter(
+        (title) => title.querySelector('.adult-badge'),
+      );
+      expect(marked.map(text)).toEqual(['Open Mic (awaiting review) 18+']);
+    });
+
+    it('marks an event in the queue whose series is 18+', async () => {
+      const { page } = await open('/admin/events', () => {
+        const crud = TestBed.inject(HONUWARE_CRUD_ACCESS);
+        const update = (table_name: string, id: string, value: Record<string, string>) =>
+          crud
+            .updateItem({ table_name, column_name: 'id', column_value: id, value })
+            .subscribe();
+        update('series', '11', { adult: 't' });
+        update('events', OPEN_MIC, { series_id: '11' });
+      });
+      expect(page.pending().filter((item) => item.adult).map((item) => item.id)).toEqual([117]);
     });
 
     it('approves an event and takes it off the queue', async () => {
@@ -568,6 +604,40 @@ describe('ManageEventsPage', () => {
       );
       const bearRow = rows.find((row) => text(row).startsWith('Bear Happy Hour'))!;
       expect(text(bearRow.querySelector('.manage-events__match-line'))).toBe(page.matchLine(bear));
+    });
+
+    // EV7.
+    it('marks 18+ events in the finder, both coming up and found by title', async () => {
+      const { harness, page, element } = await open('/admin/events', () => {
+        const access = TestBed.inject(EVENTS_ADMIN_ACCESS);
+        const real = access.findEvents.bind(access);
+        vi.spyOn(access, 'findEvents').mockImplementation((query, limit) =>
+          real(query, limit).pipe(
+            map((found) => found.map((match, index) => ({ ...match, adult: index === 0 }))),
+          ),
+        );
+      });
+      page.selectedTab.set(EDIT_EVENT_TAB);
+      harness.detectChanges();
+      const badges = (root: ParentNode, selector: string) =>
+        Array.from(root.querySelectorAll(selector)).map((item) =>
+          text(item.querySelector('.adult-badge')),
+        );
+      const comingUp = badges(element, '.manage-events__coming-up-item');
+      expect(comingUp[0]).toBe('18+');
+      expect(comingUp.slice(1).every((badge) => badge === '')).toBe(true);
+
+      const input = element.querySelector<HTMLInputElement>('.manage-events__search input')!;
+      input.dispatchEvent(new Event('focusin'));
+      input.value = 'bear happy';
+      input.dispatchEvent(new Event('input'));
+      vi.setSystemTime(new Date(NOW_US / 1000 + 1000));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      harness.detectChanges();
+      const options = badges(document, '.manage-events__match-option');
+      expect(options[0]).toBe('18+');
+      expect(options.length).toBeGreaterThan(1);
+      expect(options.slice(1).every((badge) => badge === '')).toBe(true);
     });
 
     it('opens a coming-up event in the editor and marks it as the one open', async () => {

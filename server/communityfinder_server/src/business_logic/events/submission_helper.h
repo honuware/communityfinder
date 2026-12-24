@@ -18,6 +18,7 @@
 #include "sql_util/table_helpers/events.h"
 #include "sql_util/table_helpers/people.h"
 #include "sql_util/table_helpers/scene_tags.h"
+#include "sql_util/table_helpers/series.h"
 #include "sql_util/table_helpers/venues.h"
 #include "util/mail/mail_helper.h"
 #include "util/secrets/secrets_helper.h"
@@ -96,6 +97,8 @@ inline constexpr std::string_view kReviewNoteWithdrawnBySubmitter = "withdrawn b
 // A date's state as "My submissions" shows it.
 inline constexpr std::string_view kSubmissionDateWaiting = "waiting";      // pending
 inline constexpr std::string_view kSubmissionDateListed = "listed";        // approved
+// EV7: approved, but 18+ while the site doesn't list 18+ events, so it has no page.
+inline constexpr std::string_view kSubmissionDateNotShown = "not_shown";
 inline constexpr std::string_view kSubmissionDateNotListed = "not_listed"; // rejected by a curator
 inline constexpr std::string_view kSubmissionDateWithdrawn = "withdrawn";  // rejected by Withdraw
 inline constexpr std::string_view kSubmissionDatePast = "past";            // archived (EV4)
@@ -124,6 +127,9 @@ struct SubmissionRequest {
     std::string relationship;  // empty = other
     std::string submitterNote;
     bool agreed = false;
+    // EV7: the submitter says it's 18+. A date at an 18+ venue is marked even
+    // when they didn't.
+    bool adult = false;
     // The honeypot: the form hides it, so only a bot fills it in.
     std::string website;
 };
@@ -159,6 +165,7 @@ struct SubmitResult {
     std::vector<std::string> ignoredCategorySlugs;
     std::vector<std::string> ignoredSceneTagSlugs;
     // Approved events only: a submitter never sees another person's pending one.
+    // Nor an 18+ one (EV7), whatever the submitter's own setting.
     std::vector<DuplicateHint> possibleDuplicates;
 };
 
@@ -173,6 +180,7 @@ struct SubmissionDateView {
     // added; not one borrowed from its venue), and its video link.
     bool hasPhoto = false;
     std::optional<VideoLink> video;
+    bool adult = false;  // EV7: 18+, by its own flag or its series'
 };
 
 // One submission as its submitter sees it. Deliberately has no curator note
@@ -261,7 +269,8 @@ public:
         int64_t personId);
 
     // The person's submissions, newest first, each with its dates.
-    std::vector<SubmissionView> GetMySubmissions(Transaction& transaction, int64_t personId);
+    std::vector<SubmissionView> GetMySubmissions(
+        Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId);
 
     // Every pending date of the submission becomes rejected, with the
     // submitter as reviewer and kReviewNoteWithdrawnBySubmitter. Decided dates
@@ -339,6 +348,7 @@ private:
     TableHelpers::SceneTags sceneTags_;
     TableHelpers::Venues venues_;
     TableHelpers::Events events_;
+    TableHelpers::Series series_;
     TableHelpers::EventSubmissions submissions_;
     TableHelpers::EventCategoryAssignments eventCategories_;
     TableHelpers::EventSceneTagAssignments eventSceneTags_;

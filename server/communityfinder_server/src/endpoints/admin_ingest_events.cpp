@@ -66,6 +66,7 @@ public:
         ReadOptionalString("series_slug", item.seriesSlug);
         ReadOptionalStrings("category_slugs", item.categorySlugs);
         ReadOptionalStrings("scene_tag_slugs", item.sceneTagSlugs);
+        ReadOptionalBool("adult", item.adult);
         return problem_;
     }
 
@@ -110,6 +111,16 @@ private:
                 out = *text;
             } else {
                 Fail(name, "a string");
+            }
+        }
+    }
+
+    void ReadOptionalBool(std::string_view name, std::optional<bool>& out) {
+        if (const Json::Value* field = Field(name)) {
+            if (const bool* flag = field->TryGet<bool>()) {
+                out = *flag;
+            } else {
+                Fail(name, "true or false");
             }
         }
     }

@@ -195,4 +195,32 @@ describe('EventsAdminHttpAccess', () => {
     list.flush({ items: [] });
     expect(await comingUp).toEqual([]);
   });
+
+  // EV7.
+  it('reads and saves whether 18+ events are listed', async () => {
+    const { access, http } = setUp();
+    const read = firstValueFrom(access.getAdultEventSettings());
+    http.expectOne('/api/admin/adult_event_settings').flush({ adult_events_listed: false });
+    expect(await read).toEqual({ adult_events_listed: false });
+    const saved = firstValueFrom(access.saveAdultEventSettings({ adult_events_listed: true }));
+    const put = http.expectOne('/api/admin/adult_event_settings');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ adult_events_listed: true });
+    put.flush({ adult_events_listed: true });
+    expect((await saved).adult_events_listed).toBe(true);
+  });
+  it('passes on why the 18+ setting was not read or saved', async () => {
+    const { access, http } = setUp();
+    for (const call of [
+      () => access.getAdultEventSettings(),
+      () => access.saveAdultEventSettings({ adult_events_listed: true }),
+    ]) {
+      const result = firstValueFrom(call());
+      http
+        .expectOne('/api/admin/adult_event_settings')
+        .flush({ detail: 'Not allowed here.' }, { status: 403, statusText: 'Forbidden' });
+      await expect(result).rejects.toMatchObject({ status: 403, detail: 'Not allowed here.' });
+      await expect(result).rejects.not.toHaveProperty('error');
+    }
+  });
 });

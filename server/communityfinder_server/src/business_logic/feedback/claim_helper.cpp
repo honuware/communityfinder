@@ -187,11 +187,13 @@ FeedbackResult ClaimHelper::DeleteOwn(Transaction& transaction, int64_t personId
     return FeedbackOk(claimId);
 }
 
-KeyValueTableArray ClaimHelper::ListOwn(Transaction& transaction, int64_t personId) const {
+KeyValueTableArray ClaimHelper::ListOwn(
+    Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) const {
     KeyValueTableArray rows;
     for (KeyValueTable& row :
          TableHelpers::ListingClaims(databaseHelper_).ListForPerson(transaction, personId)) {
-        rows.push_back(WithTargetFields(transaction, databaseHelper_, std::move(row)));
+        rows.push_back(
+            WithTargetFieldsFor(transaction, databaseHelper_, secrets, personId, std::move(row)));
     }
     return rows;
 }
@@ -250,9 +252,12 @@ FeedbackResult ClaimHelper::Review(
     const KeyValueTable person = TableHelpers::People(databaseHelper_).GetPersonById(transaction, claimantId);
     ListingTargetHelper targets(databaseHelper_);
     const SiteBranding site = LoadSiteBranding(transaction, secrets);
+    // The decision is already saved, so an approved claimant reads its name.
+    const bool named = MayBeNamedTo(transaction, databaseHelper_, secrets, claimantId, *target);
     const ClaimEmail email = RenderClaimEmail(
-        decision, Column(person, DbSchema::kPeopleFirstName), targets.Name(transaction, *target),
-        targets.PublicPath(transaction, *target), notes, site.name, site.url);
+        decision, Column(person, DbSchema::kPeopleFirstName),
+        named ? targets.Name(transaction, *target) : std::string(),
+        named ? targets.PublicPath(transaction, *target) : std::string(), notes, site.name, site.url);
     const std::string name = StringTrim(Column(person, DbSchema::kPeopleFirstName) + " " +
                                         Column(person, DbSchema::kPeopleLastName));
     const std::string error = SendFeedbackEmail(

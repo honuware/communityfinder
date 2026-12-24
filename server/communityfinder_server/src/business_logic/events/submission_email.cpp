@@ -11,10 +11,17 @@ namespace Events {
 namespace {
 
 constexpr std::string_view kSubjectAllListed = "Your event is listed: {title}";
+constexpr std::string_view kSubjectAllApproved = "Your event was approved: {title}";
 constexpr std::string_view kSubjectNoneListed = "Your event wasn't listed: {title}";
 constexpr std::string_view kSubjectSomeListed = "Your event has been reviewed: {title}";
 
 constexpr std::string_view kSummaryAllListed = "It's on the calendar now.";
+// Approved, but 18+ while the site doesn't list 18+ events (EV7).
+constexpr std::string_view kSummaryAllApproved =
+    "It's approved, but 18+ events aren't listed here right now, so it won't show on the calendar.";
+constexpr std::string_view kSummarySomeApproved =
+    "Some of its dates were approved, but 18+ events aren't listed here right now, "
+    "so they won't show on the calendar.";
 constexpr std::string_view kSummaryNoneListed = "We weren't able to list it this time.";
 constexpr std::string_view kSummarySomeListed = "Some of its dates are on the calendar now.";
 
@@ -28,6 +35,7 @@ constexpr std::string_view kBodyTemplate = R"(<p>Hi {first_name},</p>
 
 constexpr std::string_view kListedRowTemplate =
     "<li>{when}: Listed (<a href=\"{event_url}\">see it</a>)</li>\n";
+constexpr std::string_view kApprovedRowTemplate = "<li>{when}: Approved, not shown</li>\n";
 constexpr std::string_view kNotListedRowTemplate = "<li>{when}: Not listed</li>\n";
 constexpr std::string_view kReasonTemplate = "<p>Why: {reason}</p>\n";
 constexpr std::string_view kMessageTemplate =
@@ -124,26 +132,43 @@ DecisionEmail RenderDecisionEmail(
     const std::string baseUrl = WithTrailingSlash(siteUrl);
     const std::string title = notice.dates.empty() ? std::string() : notice.dates.front().title;
 
-    size_t listed = 0;
+    size_t approved = 0;
+    size_t listed = 0;  // approved, and on the site
     std::string dateRows;
     for (const DecisionDate& date : notice.dates) {
-        if (date.status == DbSchema::kEventsStatusApproved) {
+        if (date.status != DbSchema::kEventsStatusApproved) {
+            dateRows += FormatString(kNotListedRowTemplate, { { "when", When(date.startsAtUs) } });
+            continue;
+        }
+        ++approved;
+        if (date.hiddenAdult) {
+            dateRows += FormatString(kApprovedRowTemplate, { { "when", When(date.startsAtUs) } });
+        } else {
             ++listed;
             dateRows += FormatString(kListedRowTemplate, {
                 { "when", When(date.startsAtUs) },
                 { "event_url", EscapeHtml(baseUrl + std::string(kEventPathPrefix)
                                           + StringFromInt(date.eventId)) },
             });
-        } else {
-            dateRows += FormatString(kNotListedRowTemplate, { { "when", When(date.startsAtUs) } });
         }
     }
-    const bool allListed = listed == notice.dates.size();
-    const bool noneListed = listed == 0;
+    const bool allApproved = approved == notice.dates.size();
+    std::string_view subject = kSubjectSomeListed;
+    std::string_view summary = kSummarySomeListed;
+    if (listed == notice.dates.size()) {
+        subject = kSubjectAllListed;
+        summary = kSummaryAllListed;
+    } else if (approved == 0) {
+        subject = kSubjectNoneListed;
+        summary = kSummaryNoneListed;
+    } else if (listed == 0) {
+        subject = allApproved ? kSubjectAllApproved : kSubjectSomeListed;
+        summary = allApproved ? kSummaryAllApproved : kSummarySomeApproved;
+    }
 
     std::string reason;
     const std::string reasonText = DescribeRejectReason(notice.rejectReason);
-    if (!allListed && !reasonText.empty()) {
+    if (!allApproved && !reasonText.empty()) {
         reason = FormatString(kReasonTemplate, { { "reason", EscapeHtml(reasonText) } });
     }
     std::string message;
@@ -153,14 +178,11 @@ DecisionEmail RenderDecisionEmail(
     }
 
     DecisionEmail email;
-    email.subject = FormatString(
-        allListed ? kSubjectAllListed : noneListed ? kSubjectNoneListed : kSubjectSomeListed,
-        { { "title", OneLine(title) } });
+    email.subject = FormatString(subject, { { "title", OneLine(title) } });
     email.bodyHtml = NormalizeCrLf(FormatString(kBodyTemplate, {
         { "first_name", EscapeHtml(notice.recipientFirstName) },
         { "title", EscapeHtml(title) },
-        { "summary", std::string(allListed ? kSummaryAllListed
-                                 : noneListed ? kSummaryNoneListed : kSummarySomeListed) },
+        { "summary", std::string(summary) },
         { "date_rows", dateRows },
         { "reason", reason },
         { "message", message },

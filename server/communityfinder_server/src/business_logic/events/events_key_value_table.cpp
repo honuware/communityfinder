@@ -46,6 +46,7 @@ KeyValueTable PublicEventToKeyValueTable(const PublicEvent& event) {
     table["series_slug"] = event.seriesSlug;
     table["series_title"] = event.seriesTitle;
     table["origin"] = event.origin;
+    table["adult"] = event.adult ? "true" : "false";
     return table;
 }
 
@@ -73,6 +74,7 @@ KeyValueTable PublicSeriesToKeyValueTable(const PublicSeries& series) {
     table["last_verified_at_us"] = OptionalIdString(series.lastVerifiedAtUs);
     table["category_slugs"] = JoinSlugs(series.categorySlugs);
     table["scene_tag_slugs"] = JoinSlugs(series.sceneTagSlugs);
+    table["adult"] = series.adult ? "true" : "false";
     return table;
 }
 

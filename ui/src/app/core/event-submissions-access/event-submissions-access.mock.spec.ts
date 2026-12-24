@@ -5,6 +5,7 @@ import { CrudAccess, FilterPair } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { HONUWARE_MOCK_OPTIONS } from '../mock/honuware-mock';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { SubmissionSettingsMockStore } from '../mock/submission-settings-mock-store';
 import { dataResultsToRecords } from '../types/events.types';
 import { pacificWallClockToUs } from '../utils/events-date.utils';
@@ -64,6 +65,33 @@ describe('EventSubmissionsMockAccess', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('submit', () => {
+    // EV7.
+    it('keeps the 18+ mark on every date, for the queue and for the sender', async () => {
+      const { access, crud } = setUp();
+      for (const adult of [true, false]) {
+        const { submission_id } = await firstValueFrom(access.submit({ ...REQUEST, adult }));
+        const [event] = await rows(crud, 'events', [
+          { column_name: 'submission_id', column_value: String(submission_id) },
+        ]);
+        expect(event['adult']).toBe(adult ? 't' : 'f');
+        const mine = await firstValueFrom(access.getMine());
+        const sent = mine.find((submission) => submission.id === submission_id)!;
+        expect(sent.dates.map((date) => date.adult)).toEqual([adult]);
+      }
+      // A curator's editor writes the word, not Postgres' letter.
+      const last = (await rows(crud, 'events', [])).at(-1)!;
+      await firstValueFrom(
+        crud.updateItem({
+          table_name: 'events',
+          column_name: 'id',
+          column_value: last['id'],
+          value: { adult: 'true' },
+        }),
+      );
+      const [newest] = await firstValueFrom(access.getMine());
+      expect(newest.dates.map((date) => date.adult)).toEqual([true]);
+    });
+
     it('writes the submission and its pending dates into the store the queue reads', async () => {
       const { access, crud } = setUp();
       const second = pacificWallClockToUs(2026, 9, 11, 19);
@@ -271,6 +299,24 @@ describe('EventSubmissionsMockAccess', () => {
         [202, 'not_listed'],
       ]);
       expect(mine[0].dates.map((date) => date.state)).toEqual(['waiting']);
+    });
+
+    // Break-it B1.
+    it("reads an approved 18+ date as not shown while the site doesn't list them", async () => {
+      const { access, crud } = setUp(GRACE);
+      await firstValueFrom(
+        crud.updateItem({
+          table_name: 'events',
+          column_name: 'id',
+          column_value: String(GRACES_LEATHER_NIGHT),
+          value: { status: 'approved', adult: 't' },
+        }),
+      );
+      const states = async () =>
+        (await firstValueFrom(access.getMine()))[0].dates.map((date) => date.state);
+      expect(await states()).toEqual(['not_shown']);
+      TestBed.inject(AdultEventsMockStore).listed = true;
+      expect(await states()).toEqual(['listed']);
     });
 
     it('reads an archived date as past', async () => {

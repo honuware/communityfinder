@@ -26,6 +26,26 @@ class Host {
   readonly adult = signal(true);
 }
 
+@Component({
+  imports: [AdultGate, GatedBody],
+  template: `
+    <app-adult-gate heading="18+ event" message="For adults." backPath="/events">
+      <ng-template><app-gated-body /></ng-template>
+    </app-adult-gate>
+  `,
+})
+class EventHost {}
+
+@Component({
+  imports: [AdultGate],
+  template: `
+    <app-adult-gate heading="18+ event">
+      <ng-template><h1>Rope Basics Workshop</h1></ng-template>
+    </app-adult-gate>
+  `,
+})
+class HeadingHost {}
+
 function render(adult = true) {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(Host);
@@ -101,5 +121,66 @@ describe('AdultGate', () => {
     expect(page.gate()).not.toBeNull();
     page.click('.adult-gate__accept');
     expect(page.body()).not.toBeNull();
+  });
+
+  // Break-it B3: the accepted button goes away, and the focus must not go with it.
+  it('moves the focus to the page behind it on yes, to its heading if it has one', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(HeadingHost);
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+    try {
+      fixture.detectChanges();
+      const accept = element.querySelector<HTMLButtonElement>('.adult-gate__accept')!;
+      accept.focus();
+      accept.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(document.activeElement).toBe(element.querySelector('h1'));
+      expect(document.activeElement?.textContent).toBe('Rope Basics Workshop');
+    } finally {
+      element.remove();
+    }
+  });
+
+  it('moves the focus to the body itself when it has no heading, and only on yes', () => {
+    const page = render();
+    document.body.appendChild(page.element);
+    try {
+      page.click('.adult-gate__accept');
+      TestBed.tick();
+      expect(document.activeElement).toBe(page.element.querySelector('app-adult-gate'));
+    } finally {
+      page.element.remove();
+    }
+    // Already answered in this tab: arriving moves nothing.
+    TestBed.resetTestingModule();
+    const again = render();
+    document.body.appendChild(again.element);
+    try {
+      TestBed.tick();
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      again.element.remove();
+    }
+  });
+
+  // EV7.
+  it("takes a page's own words and way back", () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(EventHost);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toBe('18+ event');
+    expect(element.textContent).toContain('For adults.');
+    expect(element.textContent).not.toContain('This part of the guide');
+    element.querySelector<HTMLButtonElement>('.adult-gate__decline')!.click();
+    expect(navigate).toHaveBeenCalledWith('/events');
+  });
+  it("offers no account setting on the guide's own gate", () => {
+    const { element } = render();
+    expect(element.querySelector('.adult-gate')).not.toBeNull();
+    expect(element.querySelector('app-adult-gate-hint')).toBeNull();
   });
 });

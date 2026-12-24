@@ -210,7 +210,8 @@ int RunListSubmissions(TestHelperContext& ctx, Transaction& transaction, const A
         return 1;
     }
     std::vector<Events::SubmissionView> submissions =
-        Events::SubmissionHelper(ctx.databaseHelper).GetMySubmissions(transaction, personId);
+        Events::SubmissionHelper(ctx.databaseHelper).GetMySubmissions(
+            transaction, *ctx.secretsHelper, personId);
     std::cout << Color::kBold << "Submissions by person " << personId << Color::kReset << "\n";
     if (submissions.empty()) {
         Color::PrintDim("(none — make one with submit-event)");

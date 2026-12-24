@@ -235,6 +235,24 @@ describe('EventsAdminMockAccess', () => {
       expect(found.slice(0, -1).every((match) => match.status === 'approved')).toBe(true);
     });
 
+    // EV7.
+    it('marks a match 18+ from its own mark or its series’', async () => {
+      const { access, crud } = setUp();
+      const marks = async (title: string) =>
+        (await firstValueFrom(access.findEvents(title))).map((match) => match.adult);
+      expect(await marks('Rope Basics')).toEqual([true]);
+      expect((await marks('Bear Happy Hour')).some(Boolean)).toBe(false);
+      await firstValueFrom(
+        crud.updateItem({
+          table_name: 'series',
+          column_name: 'id',
+          column_value: '11',
+          value: { adult: 'true' },
+        }),
+      );
+      expect((await marks('Bear Happy Hour')).every(Boolean)).toBe(true);
+    });
+
     it('lists what’s coming up in every status when there’s no search, ten by default', async () => {
       const { access, crud } = setUp();
       const comingUp = await firstValueFrom(access.findEvents(''));

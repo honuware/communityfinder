@@ -11,6 +11,8 @@
 #include "business_logic/app_seed_test_support.h"
 #include "business_logic/migration/migration_namespace.h"
 #include "db_schema/guide_pages.h"
+#include "sql_util/table_helpers/adult_event_opt_ins.h"
+#include "sql_util/table_helpers/listing_test_support.h"
 #include "test/src/util/database_test_helper.h"
 
 namespace Migration {
@@ -159,6 +161,75 @@ TEST(AppMigrationsTest, ClaimIndexMigrationReplacesTheOldIndexes) {
 
         ApplyAppMigration(transaction, "0004_claim_indexes_by_status");
         EXPECT_EQ(ClaimUniqueIndexes(transaction), expected);
+    });
+}
+
+// EV7: a database made before the 18+ columns gets them, every row false, even
+// at an 18+ venue. A second run changes nothing a curator has set since.
+TEST(AppMigrationsTest, AdultEventsMigrationAddsTheFlagsAndIsIdempotent) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventsMigration", [&](Transaction& transaction) {
+        transaction.RunSqlStatement("ALTER TABLE events DROP COLUMN adult");
+        transaction.RunSqlStatement("ALTER TABLE series DROP COLUMN adult");
+        transaction.RunSqlStatement("ALTER TABLE event_sources DROP COLUMN default_adult");
+        transaction.RunSqlStatement("INSERT INTO venues (name) VALUES ('Iron & Oak')");
+        transaction.RunSqlStatement(
+            "INSERT INTO venue_profiles (venue_id, slug, adult) "
+            "SELECT id, 'iron-and-oak', true FROM venues WHERE name = 'Iron & Oak'");
+        transaction.RunSqlStatement(
+            "INSERT INTO events (title, starts_at_us, venue_id) "
+            "SELECT 'Leather Night', 1800000000000000, id FROM venues WHERE name = 'Iron & Oak'");
+        transaction.RunSqlStatement("INSERT INTO series (title, slug) VALUES ('T4T', 't4t')");
+        transaction.RunSqlStatement(
+            "INSERT INTO event_sources (name, kind) VALUES ('A feed', 'ics_feed')");
+
+        ApplyAppMigration(transaction, "0002_adult_events");
+        auto value = [&](const std::string& sql) {
+            return transaction.RunSqlStatementReturningOneValue(sql);
+        };
+        EXPECT_EQ(value("SELECT adult FROM events WHERE title = 'Leather Night'"), "f");
+        EXPECT_EQ(value("SELECT adult FROM series WHERE slug = 't4t'"), "f");
+        EXPECT_EQ(value("SELECT default_adult FROM event_sources WHERE name = 'A feed'"), "f");
+
+        transaction.RunSqlStatement("UPDATE events SET adult = true");
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(value("SELECT adult FROM events WHERE title = 'Leather Night'"), "t");
+        EXPECT_EQ(value("SELECT count(*) FROM information_schema.columns "
+                        "WHERE table_name IN ('events', 'series', 'event_sources') "
+                        "AND column_name IN ('adult', 'default_adult') "
+                        "AND is_nullable = 'NO' AND column_default = 'false'"),
+                  "3");
+    });
+}
+
+// The table the migration makes is the one a new database gets, and running it
+// again keeps the rows.
+TEST(AppMigrationsTest, AdultEventsMigrationMakesTheOptInsTable) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventOptInsMigration", [&](Transaction& transaction) {
+        auto shape = [&] {
+            return transaction.RunSqlStatementReturningOneValue(
+                       "SELECT string_agg(column_name || ' ' || data_type || ' ' || is_nullable || "
+                       "' ' || coalesce(column_default, ''), '; ' ORDER BY ordinal_position) "
+                       "FROM information_schema.columns WHERE table_name = 'adult_event_opt_ins'")
+                + " | "
+                + transaction.RunSqlStatementReturningOneValue(
+                    "SELECT string_agg(definition, '; ' ORDER BY definition) FROM "
+                    "(SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint "
+                    "WHERE conrelid = 'adult_event_opt_ins'::regclass) AS constraints");
+        };
+        const std::string made = shape();
+        transaction.RunSqlStatement("DROP TABLE adult_event_opt_ins");
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(shape(), made);
+
+        const int64_t ada =
+            ListingTest::AddPerson(transaction, testDb.GetDatabaseHelper(), "ada@example.com");
+        TableHelpers::AdultEventOptIns(testDb.GetDatabaseHelper()).Add(transaction, ada);
+        ApplyAppMigration(transaction, "0002_adult_events");
+        EXPECT_EQ(transaction.RunSqlStatementReturningOneValue(
+                      "SELECT count(*) FROM adult_event_opt_ins"),
+                  "1");
     });
 }
 

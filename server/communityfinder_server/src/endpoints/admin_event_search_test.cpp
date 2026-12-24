@@ -125,5 +125,32 @@ TEST(AdminEventSearchTest, NoSearchListsWhatIsComingUpAndTheLimitIsClamped) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(AdminEventSearchTest, MarksAdultEvents) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("MarksAdultEvents", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        const int64_t adult = AddEvent(transaction, db, world, { "rope", nowUs + Events::kUsPerDay });
+        const int64_t plain = AddEvent(transaction, db, world, { "plain", nowUs + Events::kUsPerDay });
+        MarkAdult(transaction, db, adult);
+        SignIn(transaction, testDb, helper, "curator@example.com", true);
+        crow::response resp = Request(helper, crow::HTTPMethod::Get, "/api/admin/events/search");
+        ASSERT_EQ(resp.code, 200) << resp.body;
+        const Json::Value body = Json::Value::FromText(resp.body);
+        const Json::Value* adultItem = FindById(body["items"].GetArray(), adult);
+        const Json::Value* plainItem = FindById(body["items"].GetArray(), plain);
+        ASSERT_NE(adultItem, nullptr);
+        ASSERT_NE(plainItem, nullptr);
+        EXPECT_TRUE((*adultItem)["adult"].Get<bool>());
+        EXPECT_FALSE((*plainItem)["adult"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

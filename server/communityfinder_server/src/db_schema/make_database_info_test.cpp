@@ -16,6 +16,7 @@
 #include "event_submissions.h"
 #include "events.h"
 #include "feedback_email_paces.h"
+#include "adult_event_opt_ins.h"
 #include "guide_links.h"
 #include "guide_page_scene_tag_assignments.h"
 #include "guide_pages.h"
@@ -214,7 +215,8 @@ TEST(MakeDatabaseInfoTest, AppTablesFollowTheFrameworkTables) {
           kVenueProfileSceneTagAssignmentsTable,
           kOrganizationSceneTagAssignmentsTable, kPlaceSceneTagAssignmentsTable,
           kGuidePageSceneTagAssignmentsTable, kGuideLinksTable,
-          kListingReportsTable, kListingClaimsTable, kFeedbackEmailPacesTable}) {
+          kListingReportsTable, kListingClaimsTable, kFeedbackEmailPacesTable,
+          kAdultEventOptInsTable}) {
         expected.push_back(std::string(appTable));
     }
     EXPECT_EQ(MakeDatabaseInfo("test_db").GetAllTables(), expected);
@@ -308,7 +310,7 @@ TEST(MakeDatabaseInfoTest, SeriesCarryTheFreshnessColumnsAndAUniqueSlug) {
     EXPECT_EQ(ColumnNames(databaseInfo, kSeriesTable),
               (std::vector<std::string>{
                   "id", "title", "slug", "description", "cadence_text", "url",
-                  "video_url", "venue_id", "status", "last_verified_at_us",
+                  "video_url", "adult", "venue_id", "status", "last_verified_at_us",
                   "volatility_tier", "created_us", "updated_us"}));
 
     EXPECT_TRUE(IsUniqueOnItsOwn(databaseInfo, kSeriesTable, kSeriesSlug));
@@ -329,7 +331,7 @@ TEST(MakeDatabaseInfoTest, EventSourcesAreConstrainedToTheIntakeKinds) {
 
     EXPECT_EQ(ColumnNames(databaseInfo, kEventSourcesTable),
               (std::vector<std::string>{
-                  "id", "name", "url", "kind", "venue_id", "enabled", "scan_hints",
+                  "id", "name", "url", "kind", "venue_id", "enabled", "default_adult", "scan_hints",
                   "volatility_tier", "last_scanned_at_us", "notes", "created_us",
                   "updated_us"}));
 
@@ -357,7 +359,7 @@ TEST(MakeDatabaseInfoTest, EventsCarryTheReviewWorkflowNotTheFreshnessColumns) {
     EXPECT_EQ(ColumnNames(databaseInfo, kEventsTable),
               (std::vector<std::string>{
                   "id", "title", "description", "starts_at_us", "ends_at_us",
-                  "venue_id", "location_text", "url", "cost_text", "video_url",
+                  "venue_id", "location_text", "url", "cost_text", "video_url", "adult",
                   "source_id", "series_id", "external_key", "submission_id", "origin",
                   "status",
                   "created_by_person_id", "reviewed_by_person_id", "reviewed_us",
@@ -540,6 +542,21 @@ TEST(MakeDatabaseInfoTest, VideoUrlsAreCanonicalOrBlank) {
             << table;
         EXPECT_FALSE(Column(databaseInfo, table, "video_url").IsNullable()) << table;
         EXPECT_EQ(DefaultValue(databaseInfo, table, "video_url"), "''") << table;
+    }
+}
+
+// EV7: nothing is 18+ until someone says so.
+TEST(MakeDatabaseInfoTest, AdultFlagsDefaultToFalse) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+    const std::pair<std::string_view, std::string_view> kFlags[] = {
+        {kEventsTable, kEventsAdult},
+        {kSeriesTable, kSeriesAdult},
+        {kEventSourcesTable, kEventSourcesDefaultAdult},
+    };
+    for (const auto& [table, column] : kFlags) {
+        EXPECT_EQ(Column(databaseInfo, table, column).GetDatabaseType(), DB_TYPE_BOOL) << table;
+        EXPECT_FALSE(Column(databaseInfo, table, column).IsNullable()) << table;
+        EXPECT_EQ(DefaultValue(databaseInfo, table, column), kDatabaseInfoDefaultFalse) << table;
     }
 }
 
@@ -858,6 +875,15 @@ TEST(MakeDatabaseInfoTest, ListingClaimsNameExactlyOneClaimableListing) {
 }
 
 // CM1 §1.3: one row per worker, hourly until they choose, starting from zero.
+// EV7: who said yes and when, and no other column to say more about them.
+TEST(MakeDatabaseInfoTest, AdultEventOptInsHoldOnlyWhoAndWhen) {
+    DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
+    EXPECT_EQ(ColumnNames(databaseInfo, kAdultEventOptInsTable),
+              (std::vector<std::string>{ "id", "person_id", "created_us" }));
+    EXPECT_TRUE(IsUniqueOnItsOwn(databaseInfo, kAdultEventOptInsTable,
+                                 kAdultEventOptInsPersonId));
+}
+
 TEST(MakeDatabaseInfoTest, FeedbackEmailPacesAreOnePerWorker) {
     DatabaseInfo databaseInfo = MakeDatabaseInfo("test_db");
 

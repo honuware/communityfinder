@@ -18,6 +18,9 @@ struct DecisionDate {
     std::string title;
     int64_t startsAtUs = 0;
     std::string status;  // the event's: approved, rejected (or archived, for EV4)
+    // EV7: 18+ while the site doesn't list 18+ events, so an approved date has no
+    // page to link. SendDecisionNotice fills it in, as the setting stands then.
+    bool hiddenAdult = false;
 };
 
 struct DecisionNotice {

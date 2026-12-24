@@ -61,6 +61,9 @@ const std::map<std::string, std::string>& ReviewedPersonColumns() {
         { "feedback_email_paces.person_id",
           "The default: one row per worker, so the kept account's own choice stays, and the "
           "duplicate's moves only when it has none." },
+        { "adult_event_opt_ins.person_id",
+          "The default: one row per member, so the kept account's own choice stays, and the "
+          "duplicate's moves only when it has none." },
         // Plain ids that say whose something is: read through person_merges.
         { "event_submissions.submitted_by_person_id",
           "Not moved, but every read follows person_merges (kSqlAccountsHeldByPerson, "

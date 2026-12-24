@@ -184,6 +184,8 @@ struct EventSpec {
     std::vector<std::string_view> categories;
     std::vector<std::string_view> sceneTags;
     std::string_view series;  // a series slug, or empty
+    // EV7: absent = as a feed would leave it: 18+ when the venue is.
+    std::optional<bool> adult;
     bool approve = true;
 };
 
@@ -1194,7 +1196,9 @@ std::vector<EventSpec> SampleDataWriter::SampleEvents() {
         { .key = "leather-night", .title = "Leather Night",
           .startsAtUs = nextOn(kFriday, 21, 0), .durationMinutes = 300, .venue = "iron-and-oak",
           .description = "Dress code encouraged, not enforced. Coat check at the door.",
-          .costText = "$10 cover", .categories = { "bar" }, .sceneTags = { "leather" } },
+          .costText = "$10 cover", .categories = { "bar" }, .sceneTags = { "leather" },
+          // A bar night at an 18+ venue isn't 18+ by itself, so it says so.
+          .adult = false },
         { .key = "queer-craft-fair", .title = "Queer Craft Fair",
           .startsAtUs = nextOn(kSaturday, 14, 0), .durationMinutes = 240,
           .venue = "columbia-city-social-club",
@@ -1219,6 +1223,12 @@ std::vector<EventSpec> SampleDataWriter::SampleEvents() {
           .locationText = "Volunteer Park, near the water tower",
           .description = "Bring a dish and an idea for next year's Pride.", .costText = "Free",
           .categories = { "pride", "community" } },
+        // EV7: the one 18+ event, two weeks out.
+        { .key = "rope-basics-workshop", .title = "Rope Basics Workshop",
+          .startsAtUs = SeattleTimeUs(14, 19), .durationMinutes = 120, .venue = "iron-and-oak",
+          .description = "Knots, safety and consent for beginners. Come alone or with a partner.",
+          .costText = "$20", .categories = { "community" }, .sceneTags = { "leather" },
+          .adult = true },
         { .key = "food-bank-shift", .title = "Food Bank Volunteer Shift",
           .startsAtUs = SeattleTimeUs(16, 9), .durationMinutes = 180,
           .locationText = "Community food bank, Rainier Valley",
@@ -1325,6 +1335,7 @@ void SampleDataWriter::AddEvents(const std::vector<EventSpec>& specs, int64_t re
         item.seriesSlug = std::string(spec.series);
         item.categorySlugs = std::vector<std::string>(spec.categories.begin(), spec.categories.end());
         item.sceneTagSlugs = std::vector<std::string>(spec.sceneTags.begin(), spec.sceneTags.end());
+        item.adult = spec.adult;
         items.push_back(std::move(item));
     }
 

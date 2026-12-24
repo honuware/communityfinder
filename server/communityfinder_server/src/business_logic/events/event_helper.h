@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "business_logic/events/event_gallery_helper.h"
+#include "business_logic/events/event_visibility.h"
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/events/past_event_settings.h"
 #include "business_logic/events/video_link.h"
 #include "sql_util/database_access/database_helper.h"
@@ -118,6 +120,11 @@ struct IngestItem {
     // them alone; an empty list clears them, so the series' set applies again.
     std::optional<std::vector<std::string>> categorySlugs;
     std::optional<std::vector<std::string>> sceneTagSlugs;
+    // EV7: whether the event is 18+. It counts only when the event is created;
+    // from then on the mark is the curator's, and no re-import changes it.
+    // Absent: the source's default_adult, else whether the venue's guide
+    // profile is 18+.
+    std::optional<bool> adult;
 };
 
 struct IngestItemResult {
@@ -165,6 +172,7 @@ struct EventFilters {
 struct UpcomingQuery : EventFilters {
     int64_t fromUs = 0;  // 0 = now
     int64_t toUs = 0;    // 0 = from + the default window
+    bool notOver = false;  // leave out events that have ended
 };
 
 // EV4 §10's past-events list, newest first.
@@ -208,6 +216,8 @@ struct PublicEvent {
     std::optional<PhotoRef> photo;
     // CM3: the event's own video, else its series'.
     std::optional<VideoLink> video;
+    // EV7: 18+, by its own flag or its series'.
+    bool adult = false;
 };
 
 // GetUpcomingPublic's answer: the window actually served (after the clamp), so
@@ -215,6 +225,10 @@ struct PublicEvent {
 struct UpcomingEvents {
     UpcomingWindow window;
     std::vector<PublicEvent> events;
+    // EV7: the site lists 18+ events, and at least one that matches the same
+    // filters was left out of this answer. Always false with the switch off, so
+    // nothing hints at what isn't public.
+    bool adultHidden = false;
 };
 
 // GetPastPublic's answer: one page, and whether another follows.
@@ -224,6 +238,8 @@ struct PastEvents {
     // The window's start (PastEventCutoffUs): nothing that ended before it is
     // listed.
     int64_t sinceUs = 0;
+    // As UpcomingEvents::adultHidden, over the whole window, not only this page.
+    bool adultHidden = false;
 };
 
 // One event, whatever its status, for the detail page. `status` and
@@ -232,8 +248,10 @@ struct EventDetail {
     PublicEvent event;
     std::string status;
     std::string reviewNotes;
-    // IsPublicEvent, with the helper's past-events window.
+    // EventMayAppear on its own page, for the visibility asked for.
     bool isPublic = false;
+    // EV7: public, and behind the 18+ gate for this viewer.
+    bool gated = false;
     // CM3 (OQ7): the event's own gallery, else its series'. Only the pictures
     // already uploaded.
     std::vector<GalleryPhoto> gallery;
@@ -259,13 +277,29 @@ struct PublicSeries {
     // CM3: the series' own photo, else its venue's.
     std::optional<PhotoRef> photo;
     std::optional<VideoLink> video;
+    // EV7: 18+, and so is every event in it.
+    bool adult = false;
+};
+
+// GetActiveSeries' answer.
+struct SeriesIndex {
+    std::vector<PublicSeries> series;
+    // As UpcomingEvents::adultHidden.
+    bool adultHidden = false;
 };
 
 // A series page: the series plus its approved instances in the default window,
 // and its gallery (CM3 OQ7).
 struct SeriesDetail {
     PublicSeries series;
+    // An 18+ series' page is gated as a whole, so all its dates are here. A
+    // plain series leaves out its 18+ dates (adultHidden) unless the viewer
+    // turned them on.
     UpcomingEvents upcoming;
+    // SeriesMayAppear on its own page; false only for an 18+ series while the
+    // switch is off.
+    bool isPublic = false;
+    bool gated = false;  // as EventDetail::gated
     std::vector<GalleryPhoto> gallery;
 };
 
@@ -300,9 +334,13 @@ public:
     // `pastEventVisibleDays` is the past-events window every public read
     // applies (PastEventCutoffUs). Endpoints pass the site's setting
     // (LoadPastEventSettings); the default is that setting's default.
+    // `adultEventsListed` is the 18+ switch (EV7, LoadAdultEventSettings). Off,
+    // no read here returns an 18+ event as public, whatever visibility it's
+    // asked for.
     explicit EventHelper(
         DatabaseHelper databaseHelper,
-        int64_t pastEventVisibleDays = kArchivedEventsVisibleDaysRange.defaultValue);
+        int64_t pastEventVisibleDays = kArchivedEventsVisibleDaysRange.defaultValue,
+        bool adultEventsListed = kAdultEventsListedDefault);
     EventHelper(const EventHelper&) = default;
     EventHelper& operator=(const EventHelper&) = default;
     ~EventHelper() = default;
@@ -331,38 +369,54 @@ public:
     // order, each with its venue, neighborhood, series and EFFECTIVE category /
     // scene-tag slugs resolved in a handful of batch queries. Category and
     // scene filters match the effective sets (the OQ5 inheritance pin).
-    UpcomingEvents GetUpcomingPublic(Transaction& transaction, const UpcomingQuery& query);
+    // `visibility` (EV7) says what happens to the 18+ ones, here and in each
+    // read below; pick it with AdultVisibilityFor.
+    UpcomingEvents GetUpcomingPublic(
+        Transaction& transaction, const UpcomingQuery& query,
+        AdultVisibility visibility = AdultVisibility::kHide);
 
     // EV4 §10: public events that started before now and are still inside the
     // past-events window, newest start first, one page at a time, with the
     // upcoming list's filters. An event that is still going counts: it has
     // left the upcoming list, which starts at now.
-    PastEvents GetPastPublic(Transaction& transaction, const PastQuery& query);
+    PastEvents GetPastPublic(Transaction& transaction, const PastQuery& query,
+                             AdultVisibility visibility = AdultVisibility::kHide);
 
     // The ICS feed's events: GetUpcomingPublic over now − kFeedLookBackDays →
     // now + kFeedWindowDays with the caller's filters. Any window in `filters`
-    // is ignored — the feed's window is fixed.
+    // is ignored — the feed's window is fixed. Never an 18+ event (EV7): a
+    // calendar app isn't signed in.
     UpcomingEvents GetFeedEvents(Transaction& transaction, UpcomingQuery filters);
 
     // The feed's filters by name, for its calendar name: the category's,
     // scene's and neighborhood's display names and the series' title, in that
     // order, skipping the unset ones. A value that names nothing is shown as
-    // given. The window and venueId (the feed takes no venue) are not filters here.
+    // given, and so is an 18+ series (EV7): the feed is public. The window and venueId (the feed takes no venue) are not filters here.
     std::vector<std::string> GetFeedFilterNames(
         Transaction& transaction, const UpcomingQuery& filters);
 
     // One event in the public shape, any status; nullopt when there is no such
     // event. Visibility is the caller's call: `isPublic` says whether the
-    // public may see it.
-    std::optional<EventDetail> GetEventDetail(Transaction& transaction, int64_t eventId);
+    // public may see it, and `gated` whether the 18+ gate comes first.
+    std::optional<EventDetail> GetEventDetail(
+        Transaction& transaction, int64_t eventId,
+        AdultVisibility visibility = AdultVisibility::kHide);
 
     // The series index: every active series (Series::GetActiveSeries — all but
     // closed and moved), ordered by title, with its own slugs.
-    std::vector<PublicSeries> GetActiveSeries(Transaction& transaction);
+    SeriesIndex GetActiveSeries(Transaction& transaction,
+                                AdultVisibility visibility = AdultVisibility::kHide);
 
     // A series page by slug, any freshness status (a closed series keeps its
-    // page); nullopt when there is no such series.
-    std::optional<SeriesDetail> GetSeriesDetail(Transaction& transaction, std::string_view slug);
+    // page); nullopt when there is no such series. As with GetEventDetail,
+    // whether the public may see it is `isPublic`.
+    std::optional<SeriesDetail> GetSeriesDetail(
+        Transaction& transaction, std::string_view slug,
+        AdultVisibility visibility = AdultVisibility::kHide);
+
+    // The settings AdultVisibilityFor and EventMayAppear take, as this helper
+    // was built, with the database's time.
+    EventVisibilitySettings VisibilitySettings(Transaction& transaction) const;
 
     // CM3 Phase 2 §9 — the curator's event finder, over every status, at most
     // ClampCuratorFinderLimit(limit) rows. `searchText` is trimmed.
@@ -379,6 +433,7 @@ public:
 private:
     DatabaseHelper databaseHelper_;
     int64_t pastEventVisibleDays_;
+    bool adultEventsListed_;
     TableHelpers::Categories categories_;
     TableHelpers::SceneTags sceneTags_;
     TableHelpers::Neighborhoods neighborhoods_;
@@ -394,6 +449,19 @@ private:
 
     int64_t NowUs(Transaction& transaction) const;
 
+    // The switch over the caller's choice: kHide whenever it's off.
+    AdultVisibility Allowed(AdultVisibility visibility) const;
+
+    // GetUpcomingPublic without the switch, for an 18+ series' own page: whether
+    // the page is public is decided for the page as a whole.
+    UpcomingEvents ReadUpcoming(Transaction& transaction, const UpcomingQuery& query,
+                                AdultVisibility visibility);
+
+    // Whether any row of `all` that isn't in `shown` matches the filters: an 18+
+    // event a list left out.
+    bool HidesAMatch(Transaction& transaction, const KeyValueTableArray& shown,
+                     const KeyValueTableArray& all, const EventFilters& filters);
+
     // Event / series rows → public shapes, resolving venues, neighborhoods,
     // series, slugs and photos in batch queries (a fixed number, however many
     // rows).
@@ -403,8 +471,8 @@ private:
         Transaction& transaction, const KeyValueTableArray& rows);
 };
 
-// An EventHelper with the site's past-events window (LoadPastEventSettings),
-// for the endpoints that serve the public.
+// An EventHelper with the site's past-events window (LoadPastEventSettings) and
+// 18+ switch (LoadAdultEventSettings), for the endpoints that serve the public.
 EventHelper MakePublicEventHelper(
     DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets, Transaction& transaction);
 

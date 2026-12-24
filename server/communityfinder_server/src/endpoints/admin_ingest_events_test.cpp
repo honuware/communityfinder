@@ -206,5 +206,36 @@ TEST(AdminIngestEventsTest, ABodyThatIsNotABatchIs400) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(AdminIngestEventsTest, ReadsTheAdultMark) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("ReadsTheAdultMark", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        const int64_t nowUs = NowUs(transaction);
+
+        SignIn(transaction, testDb, helper, "curator@example.com", true);
+        auto post = [&](const std::string& key, const std::string& adult) {
+            return Request(helper, crow::HTTPMethod::Post, "/api/admin/ingest_events",
+                "{\"items\": [{\"source_id\": " + StringFromInt(world.feed) + ", \"external_key\": \"" + key
+                    + "\", \"title\": \"Example\", \"starts_at_us\": "
+                    + StringFromInt(nowUs + Events::kUsPerDay) + adult + "}]}");
+        };
+        auto adultOf = [&](const crow::response& resp) {
+            EXPECT_EQ(resp.code, 200) << resp.body;
+            const Json::Value body = Json::Value::FromText(resp.body);
+            return TableHelpers::Events(db)
+                .GetEvent(transaction, body["items"].GetArray()[0]["event_id"].Get<int64_t>())
+                .at(std::string(DbSchema::kEventsAdult));
+        };
+        EXPECT_EQ(adultOf(post("stated", ", \"adult\": true")), "t");
+        EXPECT_EQ(adultOf(post("silent", "")), "f");
+        EXPECT_EQ(post("wrong", ", \"adult\": \"yes\"").code, 400);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

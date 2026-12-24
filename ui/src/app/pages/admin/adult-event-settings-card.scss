@@ -1,0 +1,19 @@
+.adult-event-settings {
+  display: block;
+  margin: 16px 0;
+  padding: 16px;
+}
+
+.adult-event-settings__title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.adult-event-settings__hint {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.adult-event-settings__error {
+  color: var(--mat-sys-error, #b3261e);
+}

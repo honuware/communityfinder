@@ -13,134 +13,150 @@
   } @else if (failed()) {
     <p>This event couldn't be loaded. Please try again in a moment.</p>
   } @else if (event(); as event) {
-    @if (!isPublic()) {
-      <p class="event-detail__preview">
-        <mat-icon>visibility</mat-icon>
-        Curator preview: this event is <strong>{{ event.status }}</strong> and not public.
-      </p>
-    }
-    @if (hasPassed()) {
-      <p class="event-detail__passed">
-        <mat-icon>history</mat-icon>
-        This event has passed.
-      </p>
-    }
-
-    @if (photoUrl(); as hero) {
-      <img class="event-detail__photo" [src]="hero" alt="" width="1200" height="630" />
-    }
-
-    <h1 class="event-detail__title">{{ event.title }}</h1>
-
-    <dl class="event-detail__facts">
-      <dt><mat-icon aria-label="When">schedule</mat-icon></dt>
-      <dd>
-        <div class="event-detail__date">{{ dateLine() }}</div>
-        <div>{{ timeRange() }}</div>
-      </dd>
-
-      @if (event.venue_name || event.location_text) {
-        <dt><mat-icon aria-label="Where">place</mat-icon></dt>
-        <dd>
-          <!-- EV2 §3.8 / GD3 §3.4: the venue name links to its guide page, by id. -->
-          @if (event.venue_name) {
-            <div class="event-detail__venue">
-              <a [routerLink]="['/guide/venues/by-id', event.venue_id]">{{ event.venue_name }}</a>
-            </div>
-            @if (event.venue_address) {
-              <div>{{ event.venue_address }}</div>
-            }
-          } @else {
-            <div>{{ event.location_text }}</div>
-          }
-          @if (neighborhood(); as hood) {
-            <a class="event-chip" routerLink="/events" [queryParams]="{ neighborhood: hood.slug }">
-              {{ hood.label }}
-            </a>
-          }
-        </dd>
-      }
-
-      @if (event.cost_text) {
-        <dt><mat-icon aria-label="Cost">sell</mat-icon></dt>
-        <dd>{{ event.cost_text }}</dd>
-      }
-    </dl>
-
-    @if (isPublic() && !hasPassed()) {
-      <div class="event-detail__calendar">
-        <a mat-flat-button [href]="icsUrl()" download>
-          <mat-icon>event</mat-icon>
-          Add to calendar
-        </a>
-        <a mat-stroked-button [href]="googleUrl()" target="_blank" rel="noopener">
-          Google Calendar
-        </a>
-      </div>
-    }
-
-    @if (event.description) {
-      <p class="event-detail__description">{{ event.description }}</p>
-    }
-
-    @if (event.url) {
-      <p>
-        <a [href]="event.url" target="_blank" rel="noopener nofollow">
-          Event website
-          <mat-icon class="event-detail__external" aria-hidden="true">open_in_new</mat-icon>
-        </a>
-      </p>
-    }
-
-    @if (seriesPath()) {
-      <p>
-        Part of <a [routerLink]="seriesPath()">{{ event.series_title }}</a>
-      </p>
-    }
-
-    @if (chips().length) {
-      <div class="event-detail__chips">
-        @for (chip of chips(); track $index) {
-          <a
-            class="event-chip event-chip--tag"
-            routerLink="/events"
-            [queryParams]="chip.queryParams"
-          >
-            {{ chip.label }}
-          </a>
+    <!-- EV7: an 18+ event asks first; nothing below it is made until then. -->
+    <app-adult-gate
+      [adult]="event.gated"
+      heading="18+ event"
+      message="This event is for people 18 and older."
+      backPath="/events"
+      [accountHint]="true"
+    >
+      <ng-template>
+        @if (!isPublic()) {
+          <p class="event-detail__preview">
+            <mat-icon>visibility</mat-icon>
+            Curator preview: this event is <strong>{{ event.status }}</strong> and not public.
+          </p>
         }
-      </div>
-    }
+        @if (hasPassed()) {
+          <p class="event-detail__passed">
+            <mat-icon>history</mat-icon>
+            This event has passed.
+          </p>
+        }
 
-    <!-- CM3 §5.5: after the hero, the video, then the gallery. -->
-    @if (event.video; as video) {
-      <div class="event-detail__video">
-        <app-video-embed [video]="video" [title]="event.title" />
-      </div>
-    }
-    <app-photo-gallery
-      [photos]="event.gallery"
-      [title]="event.title"
-      [pageUrl]="pageUrl()"
-      targetType="event"
-      [targetId]="event.id"
-    />
+        @if (photoUrl(); as hero) {
+          <img class="event-detail__photo" [src]="hero" alt="" width="1200" height="630" />
+        }
 
-    <!-- CM1 §5.2: the event page has no freshness footer, so the link sits here. -->
-    <app-report-listing
-      class="event-detail__report"
-      targetType="event"
-      [targetId]="event.id"
-      [pageTitle]="event.title"
-    />
+        <h1 class="event-detail__title">
+          {{ event.title }}
+          @if (event.adult) {
+            <app-adult-badge />
+          }
+        </h1>
 
-    @if (canManage()) {
-      <p class="event-detail__manage">
-        <a mat-button routerLink="/admin/events" [queryParams]="{ edit: event.id }">
-          <mat-icon>edit</mat-icon>
-          Edit this event
-        </a>
-      </p>
-    }
+        <dl class="event-detail__facts">
+          <dt><mat-icon aria-label="When">schedule</mat-icon></dt>
+          <dd>
+            <div class="event-detail__date">{{ dateLine() }}</div>
+            <div>{{ timeRange() }}</div>
+          </dd>
+
+          @if (event.venue_name || event.location_text) {
+            <dt><mat-icon aria-label="Where">place</mat-icon></dt>
+            <dd>
+              <!-- EV2 §3.8 / GD3 §3.4: the venue name links to its guide page, by id. -->
+              @if (event.venue_name) {
+                <div class="event-detail__venue">
+                  <a [routerLink]="['/guide/venues/by-id', event.venue_id]">{{ event.venue_name }}</a>
+                </div>
+                @if (event.venue_address) {
+                  <div>{{ event.venue_address }}</div>
+                }
+              } @else {
+                <div>{{ event.location_text }}</div>
+              }
+              @if (neighborhood(); as hood) {
+                <a class="event-chip" routerLink="/events" [queryParams]="{ neighborhood: hood.slug }">
+                  {{ hood.label }}
+                </a>
+              }
+            </dd>
+          }
+
+          @if (event.cost_text) {
+            <dt><mat-icon aria-label="Cost">sell</mat-icon></dt>
+            <dd>{{ event.cost_text }}</dd>
+          }
+        </dl>
+
+        @if (isPublic() && !hasPassed()) {
+          <div class="event-detail__calendar">
+            <a mat-flat-button [href]="icsUrl()" download>
+              <mat-icon>event</mat-icon>
+              Add to calendar
+            </a>
+            <a mat-stroked-button [href]="googleUrl()" target="_blank" rel="noopener">
+              Google Calendar
+            </a>
+          </div>
+        }
+
+        @if (event.description) {
+          <p class="event-detail__description">{{ event.description }}</p>
+        }
+
+        @if (event.url) {
+          <p>
+            <a [href]="event.url" target="_blank" rel="noopener nofollow">
+              Event website
+              <mat-icon class="event-detail__external" aria-hidden="true">open_in_new</mat-icon>
+            </a>
+          </p>
+        }
+
+        @if (seriesPath()) {
+          <p>
+            Part of <a [routerLink]="seriesPath()">{{ event.series_title }}</a>
+          </p>
+        }
+
+        @if (chips().length) {
+          <div class="event-detail__chips">
+            @for (chip of chips(); track $index) {
+              <a
+                class="event-chip event-chip--tag"
+                routerLink="/events"
+                [queryParams]="chip.queryParams"
+              >
+                {{ chip.label }}
+              </a>
+            }
+          </div>
+        }
+
+        <!-- CM3 §5.5: after the hero, the video, then the gallery. -->
+        @if (event.video; as video) {
+          <div class="event-detail__video">
+            <app-video-embed [video]="video" [title]="event.title" />
+          </div>
+        }
+        <app-photo-gallery
+          [photos]="event.gallery"
+          [title]="event.title"
+          [pageUrl]="pageUrl()"
+          targetType="event"
+          [targetId]="event.id"
+        />
+
+        <!-- CM1 §5.2: the event page has no freshness footer, so the link sits here. -->
+        <app-report-listing
+          class="event-detail__report"
+          targetType="event"
+          [targetId]="event.id"
+          [pageTitle]="event.title"
+        />
+
+        @if (canManage()) {
+          <p class="event-detail__manage">
+            <a mat-button routerLink="/admin/events" [queryParams]="{ edit: event.id }">
+              <mat-icon>edit</mat-icon>
+              Edit this event
+            </a>
+          </p>
+        }
+      </ng-template>
+    </app-adult-gate>
   }
 </article>

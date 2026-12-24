@@ -88,6 +88,15 @@ describe('submit-event-form', () => {
       });
     });
 
+    // EV7.
+    it('sends the 18+ mark only when it’s ticked', () => {
+      const ticked = composeSubmission(form({ adult: true }));
+      expect(ticked.ok && ticked.request.adult).toBe(true);
+      const unticked = composeSubmission(form({}));
+      expect(unticked.ok).toBe(true);
+      expect(unticked.ok && 'adult' in unticked.request).toBe(false);
+    });
+
     it('turns several Seattle dates into instants, across both 2026 DST weekends', () => {
       const composed = composeSubmission(
         form({

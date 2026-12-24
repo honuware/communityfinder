@@ -1,9 +1,12 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { AuthService } from '@honuware/ui/auth';
+import { BehaviorSubject } from 'rxjs';
 import { App } from './app';
 
 // The shell renders the header (community name + auth chip) + footer + router-outlet.
@@ -34,5 +37,63 @@ describe('App', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('CommunityFinder');
+  });
+
+  // EV7: nothing a member was shown is left on the page after they sign out.
+  it('builds an events page again when the member signs out, but not a form', async () => {
+    let built = 0;
+    @Component({ template: 'page' })
+    class Page {
+      constructor() {
+        built++;
+      }
+    }
+    const authData$ = new BehaviorSubject({ isAuth: true });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([{ path: '**', component: Page }]),
+        provideNoopAnimations(),
+        provideHttpClient(),
+        { provide: HONUWARE_API_BASE, useValue: '/api' },
+        ...provideHonuwareAccessMock(),
+        {
+          provide: AuthService,
+          useValue: {
+            authData$,
+            get authData() {
+              return authData$.value;
+            },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const signOutAt = async (url: string) => {
+      authData$.next({ isAuth: true });
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      built = 0;
+      authData$.next({ isAuth: false });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('router-outlet').length).toBe(1);
+      expect(fixture.nativeElement.textContent).toContain('page');
+      return built;
+    };
+    expect(await signOutAt('/events?category=bar')).toBe(1);
+    expect(await signOutAt('/guide/venues')).toBe(1);
+    expect(await signOutAt('/')).toBe(1);
+    expect(await signOutAt('/events/submit')).toBe(0);
+    expect(await signOutAt('/account')).toBe(0);
+
+    // Signing in leaves the page as it is.
+    await router.navigateByUrl('/events');
+    fixture.detectChanges();
+    built = 0;
+    authData$.next({ isAuth: true });
+    fixture.detectChanges();
+    expect(built).toBe(0);
   });
 });

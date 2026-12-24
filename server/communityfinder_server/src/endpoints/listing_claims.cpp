@@ -15,9 +15,9 @@ using FeedbackJson::BodyReader;
 using FeedbackJson::Handle;
 
 // The member's claim with this id, as "Listings you manage" shows it.
-Json::Value OwnClaim(Transaction& transaction, Feedback::ClaimHelper& helper, int64_t personId,
-                     int64_t claimId) {
-    for (const KeyValueTable& row : helper.ListOwn(transaction, personId)) {
+Json::Value OwnClaim(Transaction& transaction, Feedback::ClaimHelper& helper,
+                     Secrets::SecretsHelper& secrets, int64_t personId, int64_t claimId) {
+    for (const KeyValueTable& row : helper.ListOwn(transaction, secrets, personId)) {
         if (row.at("id") == std::to_string(claimId)) {
             return FeedbackJson::ClaimJson(row, false);
         }
@@ -103,7 +103,7 @@ Json::Value PostListingClaim(
                 return {};
             }
             resp.code = 200;
-            return OwnClaim(transaction, helper, personId, claimed.id);
+            return OwnClaim(transaction, helper, *endpointAuthHelper.GetSecretsHelper(), personId, claimed.id);
         });
 }
 
@@ -112,7 +112,8 @@ Json::Value GetMyListingClaims(
     return AsMember(endpointAuthHelper, resp, "Sign in to see the listings you manage",
         [&](Transaction& transaction, Feedback::ClaimHelper& helper, int64_t personId) -> Json::Value {
             Json::JsonArray items;
-            for (const KeyValueTable& row : helper.ListOwn(transaction, personId)) {
+            for (const KeyValueTable& row :
+                 helper.ListOwn(transaction, *endpointAuthHelper.GetSecretsHelper(), personId)) {
                 items.push_back(FeedbackJson::ClaimJson(row, false));
             }
             resp.code = 200;
@@ -141,7 +142,7 @@ Json::Value PatchListingClaim(
                 return {};
             }
             resp.code = 200;
-            return OwnClaim(transaction, helper, personId, claimId);
+            return OwnClaim(transaction, helper, *endpointAuthHelper.GetSecretsHelper(), personId, claimId);
         });
 }
 

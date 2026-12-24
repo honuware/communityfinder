@@ -32,6 +32,7 @@ Json::Value MatchToJson(const Events::CuratorEventMatch& match) {
         { "location_text", Json::Value(event.locationText) },
         { "series_title", Json::Value(event.seriesTitle) },
         { "status", Json::Value(match.status) },
+        { "adult", Json::Value(event.adult) },
     });
 }
 

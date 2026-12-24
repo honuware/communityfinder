@@ -1,9 +1,11 @@
+import { EventSettingsService } from '../../core/services/event-settings.service';
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
@@ -811,5 +813,36 @@ describe('SubmitEventPage', () => {
       expect(page.dateRows.length).toBe(1);
       expect(page.venueId()).toBeNull();
     });
+  });
+
+  // EV7.
+  it('sends the 18+ mark, and says one may wait while the site lists none', async () => {
+    const { access, harness, page, element } = await open();
+    const hint = text(element.querySelector('[data-field="adult"]'));
+    expect(hint).toContain('Nudity, sex, kink');
+    expect(hint).toContain("We aren't listing 18+ events yet, so it may wait.");
+    fillIn(page!);
+    page!.form.patchValue({ adult: true });
+    harness.detectChanges();
+    page!.send();
+    await harness.fixture.whenStable();
+    expect(access.submit.mock.calls[0][0].adult).toBe(true);
+  });
+
+  it("doesn't say so while the site lists them", async () => {
+    configure();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/events/submit', SubmitEventPage);
+    const element = harness.routeNativeElement as HTMLElement;
+    expect(text(element.querySelector('[data-field="adult"]'))).not.toContain('it may wait');
+  });
+  it("doesn't say one may wait before the site settings have arrived", async () => {
+    configure();
+    TestBed.overrideProvider(EventSettingsService, { useValue: { settings$: NEVER } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/events/submit', SubmitEventPage);
+    const element = harness.routeNativeElement as HTMLElement;
+    expect(text(element.querySelector('[data-field="adult"]'))).not.toContain('it may wait');
   });
 });

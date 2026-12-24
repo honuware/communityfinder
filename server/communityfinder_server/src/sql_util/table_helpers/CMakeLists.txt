@@ -3,6 +3,7 @@
 # the same sql_util/table_helpers/ include prefix in the platform component.
 target_sources(communityfinder_core PRIVATE
     accounts_held_by_person.h
+    adult_visibility.h
     bigint_array_literal.h
     bigint_array_literal.cpp
     categories.h
@@ -21,6 +22,8 @@ target_sources(communityfinder_core PRIVATE
     events.cpp
     feedback_email_paces.h
     feedback_email_paces.cpp
+    adult_event_opt_ins.h
+    adult_event_opt_ins.cpp
     guide_links.h
     guide_links.cpp
     guide_page_scene_tag_assignments.h
@@ -70,6 +73,7 @@ target_sources(communityfinder_test_cases PUBLIC
     event_submissions_test.cpp
     events_test.cpp
     feedback_email_paces_test.cpp
+    adult_event_opt_ins_test.cpp
     guide_links_test.cpp
     guide_page_scene_tag_assignments_test.cpp
     guide_pages_test.cpp

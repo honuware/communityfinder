@@ -88,10 +88,10 @@ describe('CommunityHttpAccess (events)', () => {
 
     it('filters by venue or series', async () => {
       const { access, http } = setUp();
-      const { url } = await answer(http, access.getUpcomingEvents({ venue_id: 7, series_id: 3 }), {
+      const { url } = await answer(http, access.getUpcomingEvents({ venue_id: 7, series_id: 3, not_over: 1 }), {
         items: [],
       });
-      expect(url).toBe('/api/events/upcoming?venue_id=7&series_id=3');
+      expect(url).toBe('/api/events/upcoming?venue_id=7&series_id=3&not_over=1');
     });
   });
 
@@ -129,7 +129,11 @@ describe('CommunityHttpAccess (events)', () => {
       events_show_past_by_default: true,
     });
     expect(url).toBe('/api/events/settings');
-    expect(result).toEqual({ archived_events_visible_days: 90, events_show_past_by_default: true });
+    expect(result).toEqual({
+      archived_events_visible_days: 90,
+      events_show_past_by_default: true,
+      adult_events_listed: false,
+    });
   });
 
   it('reads one event', async () => {
@@ -158,7 +162,7 @@ describe('CommunityHttpAccess (events)', () => {
     const series = { id: 3, title: 'T4T', slug: 't4t', status: 'open' };
     const list = await answer(http, access.getEventSeriesList(), { items: [series] });
     expect(list.url).toBe('/api/event_series');
-    expect(list.result.map((s) => s.slug)).toEqual(['t4t']);
+    expect(list.result.items.map((s) => s.slug)).toEqual(['t4t']);
 
     const page = await answer(http, access.getEventSeries('t4t'), {
       series,
@@ -245,5 +249,19 @@ describe('CommunityHttpAccess (photo-removal requests)', () => {
     expect(sent.request.body).toEqual(request);
     sent.flush({ sent: true });
     expect(await result).toBeUndefined();
+  });
+
+  // EV7.
+  it("reads and saves the member's own 18+ choice, sending nothing but the choice", async () => {
+    const { access, http } = setUp();
+    const read = firstValueFrom(access.getEventPreferences());
+    http.expectOne('/api/event_preferences').flush({ show_adult_events: false, available: true });
+    expect(await read).toEqual({ show_adult_events: false, available: true });
+    const saved = firstValueFrom(access.saveShowAdultEvents(true));
+    const put = http.expectOne('/api/event_preferences');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ show_adult_events: true });
+    put.flush({ show_adult_events: true, available: true });
+    expect((await saved).show_adult_events).toBe(true);
   });
 });

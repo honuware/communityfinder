@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/events/past_event_settings.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "util/error_response.h"
@@ -60,6 +61,9 @@ Json::Value GetEventSettings(
               Json::Value(settings.archivedEventsVisibleDays) },
             { std::string(Events::kPastEventSettingShowByDefault),
               Json::Value(settings.showPastByDefault) },
+            { std::string(Events::kAdultEventSettingListed),
+              Json::Value(Events::LoadAdultEventSettings(
+                  *endpointAuthHelper.GetSecretsHelper(), transaction).listed) },
         });
         resp.code = 200;
     });

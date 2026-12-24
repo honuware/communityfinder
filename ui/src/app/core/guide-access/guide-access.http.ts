@@ -5,7 +5,7 @@ import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { GuideAccess } from './guide-access';
 import {
   buildGuideQueryString,
-  GuideEvent,
+  GuideEvents,
   GuideGraveyard,
   GuideNeighborhood,
   GuideNeighborhoodDetail,
@@ -130,12 +130,12 @@ export class GuideHttpAccess implements GuideAccess {
     return this.read(`/guide/pages${query}`).pipe(map(normalizeGuidePageSummaries));
   }
 
-  getVenueEvents(venueId: number): Observable<GuideEvent[]> {
+  getVenueEvents(venueId: number): Observable<GuideEvents> {
     const query = buildGuideQueryString([['venue_id', venueId]]);
     return this.read(`/events/upcoming${query}`).pipe(map(normalizeGuideEvents));
   }
 
-  getSceneEvents(sceneSlug: string): Observable<GuideEvent[]> {
+  getSceneEvents(sceneSlug: string): Observable<GuideEvents> {
     const query = buildGuideQueryString([['scene', sceneSlug]]);
     return this.read(`/events/upcoming${query}`).pipe(map(normalizeGuideEvents));
   }

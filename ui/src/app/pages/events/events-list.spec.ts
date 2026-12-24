@@ -1,9 +1,12 @@
+import { AuthService } from '@honuware/ui/auth';
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
+import { normalizeEvent, PastEvents } from '../../core/types/events.types';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { HONUWARE_API_BASE } from '@honuware/ui/access';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
@@ -21,6 +24,7 @@ function configure() {
       provideRouter([{ path: 'events', children: routes }]),
       provideNoopAnimations(),
       provideCommunityAccess(true),
+      { provide: AuthService, useValue: { authData$: of({ isAuth: false }) } },
       { provide: HONUWARE_API_BASE, useValue: '/api' },
     ],
   });
@@ -121,7 +125,7 @@ describe('EventsListPage', () => {
 
   it('says so when nothing is on the calendar at all, and asks for a submission', async () => {
     vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
-      of({ items: [], from_us: 0, to_us: 0 }),
+      of({ items: [], from_us: 0, to_us: 0, adult_hidden: false }),
     );
     const { element } = await open('/events?when=tonight');
     expect(element.textContent).toContain("Nothing's on the calendar yet.");
@@ -237,10 +241,23 @@ describe('EventsListPage', () => {
       expect(button(element, 'Show more')).toBeUndefined();
     });
 
+    // EV7.
+    it('says when 18+ events were left out of the past ones', async () => {
+      const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents');
+      const page = (adult_hidden: boolean) =>
+        of({ items: [], has_more: false, since_us: 0, adult_hidden });
+      fetch.mockReturnValue(page(true));
+      const { harness, element } = await open('/events?view=past');
+      expect(element.textContent).toContain('18+ events are hidden.');
+      fetch.mockReturnValue(page(false));
+      await harness.navigateByUrl('/events?view=past&category=bar');
+      expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('18+');
+    });
+
     it('says so when there is nothing, or it could not be loaded', async () => {
       const fetch = vi
         .spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents')
-        .mockReturnValue(of({ items: [], has_more: false, since_us: 0 }));
+        .mockReturnValue(of({ items: [], has_more: false, since_us: 0, adult_hidden: false }));
       const { harness, element } = await open('/events?view=past');
       expect(element.textContent).toContain('No past events to show yet.');
 
@@ -250,5 +267,69 @@ describe('EventsListPage', () => {
         "Events couldn't be loaded.",
       );
     });
+  });
+
+  // EV7.
+  it('says when 18+ events were left out, and marks one that is shown', async () => {
+    const quiet = await open('/events');
+    expect(quiet.element.textContent).not.toContain('18+');
+    TestBed.resetTestingModule();
+    configure();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const { element } = await open('/events?category=community');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    expect(element.textContent).toContain('Members can turn them on.');
+    expect(element.querySelector('.adult-hidden-note a')?.getAttribute('href')).toBe(
+      '/login?returnUrl=%2Fevents%3Fcategory%3Dcommunity',
+    );
+    expect(titles(element)).not.toContain('Rope Basics Workshop');
+    TestBed.resetTestingModule();
+    configure();
+    const event = normalizeEvent({ id: 9, title: 'Ropes', starts_at_us: NOW_US, adult: true });
+    vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents').mockReturnValue(
+      of({ items: [event], from_us: 0, to_us: 0, adult_hidden: false }),
+    );
+    const shown = await open('/events');
+    expect(shown.element.querySelector('.event-row .adult-badge')?.textContent).toBe('18+');
+    expect(shown.element.textContent).not.toContain('18+ events are hidden.');
+  });
+  it('says 18+ events are hidden only when one matches the filters', async () => {
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getUpcomingEvents');
+    const { harness, element } = await open('/events');
+    const says = async (url: string) => {
+      await harness.navigateByUrl(url);
+      harness.detectChanges();
+      return element.textContent?.includes('18+ events are hidden.');
+    };
+    expect(await says('/events')).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // Rope Basics Workshop is a community event, and not tonight.
+    expect(await says('/events?category=drag')).toBe(false);
+    expect(await says('/events?when=tonight')).toBe(false);
+    expect(await says('/events?category=community')).toBe(true);
+    expect(await says('/events')).toBe(true);
+    // Opened with the filter already on.
+    TestBed.resetTestingModule();
+    configure();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    const opened = await open('/events?category=drag');
+    expect(opened.element.textContent).not.toContain('18+ events are hidden.');
+  });
+  it('says nothing about hidden events while a list loads, or after it fails', async () => {
+    configure();
+    // The past list is read again for each filter; the upcoming one only once.
+    const fetch = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getPastEvents');
+    fetch.mockReturnValue(of({ items: [], has_more: false, since_us: 0, adult_hidden: true }));
+    const { harness, element } = await open('/events?view=past');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    const reply = new Subject<PastEvents>();
+    fetch.mockReturnValue(reply);
+    await harness.navigateByUrl('/events?view=past&category=bar');
+    harness.detectChanges();
+    expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('are hidden');
+    reply.error(new Error('offline'));
+    harness.detectChanges();
+    expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('are hidden');
   });
 });

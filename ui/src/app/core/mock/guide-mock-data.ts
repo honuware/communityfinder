@@ -750,6 +750,7 @@ export function buildGuideMockData(now: number): GuideMockData {
       location_text: '',
       cost_text: '',
       scene_tag_slugs: sceneTags,
+      adult: false,
       ...extra,
     };
   };

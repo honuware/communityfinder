@@ -232,6 +232,15 @@ export interface GuideEvent {
   location_text: string;
   cost_text: string;
   scene_tag_slugs: string[];
+  // EV7: for people 18 and older.
+  adult: boolean;
+}
+
+// The "Coming up" list, and whether 18+ events that match were left out of it
+// (EV7): only that there are some, never how many.
+export interface GuideEvents {
+  items: GuideEvent[];
+  adult_hidden: boolean;
 }
 
 // Empty / unset = not filtered.
@@ -454,6 +463,7 @@ export function normalizeGuideEvent(value: unknown): GuideEvent {
     location_text: toText(raw['location_text']),
     cost_text: toText(raw['cost_text']),
     scene_tag_slugs: toSlugs(raw['scene_tag_slugs']),
+    adult: raw['adult'] === true,
   };
 }
 
@@ -543,8 +553,11 @@ export function normalizeGuidePageSummaries(value: unknown): GuidePageSummary[] 
 }
 
 // GET /api/events/upcoming → { items, from_us, to_us }; the guide keeps the items.
-export function normalizeGuideEvents(value: unknown): GuideEvent[] {
-  return itemsOf(value, normalizeGuideEvent);
+export function normalizeGuideEvents(value: unknown): GuideEvents {
+  return {
+    items: itemsOf(value, normalizeGuideEvent),
+    adult_hidden: asRaw(value)['adult_hidden'] === true,
+  };
 }
 
 // ---- query strings ----

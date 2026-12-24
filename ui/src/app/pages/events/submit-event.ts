@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, map, Observable, of, switchMap, throwError } from 'rxjs';
@@ -30,12 +30,13 @@ import {
   SubmissionResult,
   toSubmissionProblem,
 } from '../../core/event-submissions-access/event-submissions-access';
+import { EventSettingsService } from '../../core/services/event-settings.service';
 import {
   EMPTY_VOCABULARIES,
   EventVocabularies,
   EventVocabulariesService,
 } from '../../core/services/event-vocabularies.service';
-import { VenueChoice } from '../../core/types/events.types';
+import { ADULT_MARK_HINT, VenueChoice } from '../../core/types/events.types';
 import {
   datePickerValue,
   pickedDateText,
@@ -188,6 +189,16 @@ export class SubmitEventPage implements OnInit {
     return RELATIONSHIPS;
   }
 
+  get adultHint(): string {
+    return ADULT_MARK_HINT;
+  }
+
+  // EV7: while the site lists no 18+ events, the form says one may wait.
+  readonly adultEventsListed = toSignal(
+    inject(EventSettingsService).settings$.pipe(map((settings) => settings.adult_events_listed)),
+    { initialValue: true },
+  );
+
   readonly startPickerField = pickerField('Start', true);
   readonly endPickerField = pickerField('End', false);
 
@@ -236,6 +247,7 @@ export class SubmitEventPage implements OnInit {
     url: new FormControl('', { nonNullable: true }),
     costText: new FormControl('', { nonNullable: true }),
     videoUrl: new FormControl('', { nonNullable: true }),
+    adult: new FormControl(false, { nonNullable: true }),
     regularThing: new FormControl(false, { nonNullable: true }),
     relationship: new FormControl<SubmissionRelationship>('organizer', { nonNullable: true }),
     submitterNote: new FormControl('', { nonNullable: true }),
@@ -576,6 +588,7 @@ export class SubmitEventPage implements OnInit {
       videoUrl: raw.videoUrl,
       categorySlugs: this.categorySlugs(),
       sceneTagSlugs: this.sceneTagSlugs(),
+      adult: raw.adult,
       regularThing: raw.regularThing,
       relationship: raw.relationship,
       submitterNote: raw.submitterNote,

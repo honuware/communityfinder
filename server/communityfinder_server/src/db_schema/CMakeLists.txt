@@ -18,6 +18,8 @@ target_sources(communityfinder_core PRIVATE
     events.cpp
     feedback_email_paces.h
     feedback_email_paces.cpp
+    adult_event_opt_ins.h
+    adult_event_opt_ins.cpp
     freshness.h
     guide_links.h
     guide_links.cpp

@@ -3,6 +3,7 @@ import { firstValueFrom, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { COMMUNITY_ACCESS } from '../community-access/community-access';
 import { provideCommunityAccess } from '../community-access/community-access.providers';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { PastEventSettingsMockStore } from '../mock/past-event-settings-mock-store';
 import { EventSettingsService } from './event-settings.service';
 
@@ -17,6 +18,7 @@ describe('EventSettingsService', () => {
       archived_events_visible_days: 90,
       events_show_past_by_default: true,
     });
+    TestBed.inject(AdultEventsMockStore).listed = true;
     const getEventSettings = vi.spyOn(TestBed.inject(COMMUNITY_ACCESS), 'getEventSettings');
     const service = TestBed.inject(EventSettingsService);
 
@@ -25,7 +27,11 @@ describe('EventSettingsService', () => {
 
     expect(second).toBe(first);
     expect(getEventSettings).toHaveBeenCalledTimes(1);
-    expect(first).toEqual({ archived_events_visible_days: 90, events_show_past_by_default: true });
+    expect(first).toEqual({
+      archived_events_visible_days: 90,
+      events_show_past_by_default: true,
+      adult_events_listed: true,
+    });
   });
 
   it('falls back to the defaults when they cannot be read', async () => {
@@ -37,6 +43,7 @@ describe('EventSettingsService', () => {
     expect(await firstValueFrom(TestBed.inject(EventSettingsService).settings$)).toEqual({
       archived_events_visible_days: 365,
       events_show_past_by_default: false,
+      adult_events_listed: false,
     });
   });
 });

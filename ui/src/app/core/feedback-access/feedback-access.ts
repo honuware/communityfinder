@@ -172,6 +172,9 @@ export interface ClaimItem {
   target_id: number;
   target_name: string;
   target_path: string;
+  // The listing is still there, but isn't public right now, so its name and
+  // path are ''. Without it, an empty name means the listing was removed.
+  target_withheld?: boolean;
   person_id?: number;
   claimant_name?: string;
   claimant_email?: string;

@@ -4,11 +4,14 @@
 #include <string>
 
 #include "business_logic/migration/migration_namespace.h"
+#include "db_schema/event_sources.h"
+#include "db_schema/events.h"
 #include "db_schema/guide_pages.h"
 #include "db_schema/listing_claims.h"
 #include "db_schema/permissions.h"
 #include "db_schema/role_permissions.h"
 #include "db_schema/roles.h"
+#include "db_schema/series.h"
 
 namespace Migration {
 
@@ -64,6 +67,29 @@ void AddGuideCuratorRole(Transaction& transaction) {
     }
 }
 
+// A FALSE-by-default flag, added only when it isn't there.
+void AddFlagColumn(Transaction& transaction, std::string_view table, std::string_view column) {
+    transaction.RunSqlStatement(
+        "ALTER TABLE " + std::string(table) + " ADD COLUMN IF NOT EXISTS "
+            + std::string(column) + " BOOLEAN NOT NULL DEFAULT false");
+}
+
+// EV7: the 18+ flags. Every existing row becomes false: it doesn't guess from
+// the venue, so a curator marks what's already listed.
+void AddAdultEvents(Transaction& transaction) {
+    AddFlagColumn(transaction, DbSchema::kEventsTable, DbSchema::kEventsAdult);
+    AddFlagColumn(transaction, DbSchema::kSeriesTable, DbSchema::kSeriesAdult);
+    AddFlagColumn(transaction, DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult);
+    // Who turned on 18+ events: the table MakeAdultEventOptInsTable describes. No
+    // one has said yes yet, so it starts empty.
+    transaction.RunSqlStatement(
+        "CREATE TABLE IF NOT EXISTS adult_event_opt_ins ("
+        "id BIGSERIAL PRIMARY KEY, "
+        "person_id BIGINT NOT NULL REFERENCES people (id) ON DELETE CASCADE, "
+        "created_us BIGINT NOT NULL DEFAULT now_us(), "
+        "UNIQUE (person_id))");
+}
+
 // PL5: listing_claims' unique indexes let a person have one pending and one
 // approved claim on a listing, where they allowed only one of either, so that
 // merging two accounts never drops an approved claim. A new database is made
@@ -88,7 +114,11 @@ std::vector<Migration> BuildAppMigrations() {
             NamespacedMigrationId(kAppMigrationNamespace, "0001_guide_curator_role"),
             AddGuideCuratorRole,
         },
-        // 0002 and 0003 belong to branches not merged yet.
+        Migration{
+            NamespacedMigrationId(kAppMigrationNamespace, "0002_adult_events"),
+            AddAdultEvents,
+        },
+        // 0003 belongs to a branch not merged yet.
         Migration{
             NamespacedMigrationId(kAppMigrationNamespace, "0004_claim_indexes_by_status"),
             SplitLiveClaimIndexesByStatus,

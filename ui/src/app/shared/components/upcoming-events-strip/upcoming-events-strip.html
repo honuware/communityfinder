@@ -6,6 +6,9 @@
         <li class="upcoming-strip__item">
           <span class="upcoming-strip__when">{{ when(event) }}</span>
           <a class="upcoming-strip__name" [routerLink]="eventPath(event)">{{ event.title }}</a>
+          @if (event.adult) {
+            <app-adult-badge />
+          }
           @if (place(event)) {
             <span class="upcoming-strip__place">{{ place(event) }}</span>
           }

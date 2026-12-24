@@ -138,6 +138,14 @@ export class MyListings implements OnInit {
     return TARGET_TYPE_LABELS[claim.target_type];
   }
 
+  // For a claim whose listing has no name to show (EV7: an 18+ one while the
+  // site lists none is still there, and the claim still stands).
+  unnamed(claim: ClaimItem): string {
+    return claim.target_withheld
+      ? "A listing that isn't public right now"
+      : 'A listing that has been removed';
+  }
+
   sentOn(claim: ClaimItem): string {
     return formatEventShortDate(claim.created_us);
   }

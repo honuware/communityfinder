@@ -20,11 +20,16 @@ namespace Endpoints {
 // verification time is the empty string, which the client maps to null.
 //
 // CM3 adds `photo` ({"table", "id"}) and `video` ({"provider", "id"}) to events
-// and series, each a real null when there is none.
+// and series, each a real null when there is none. EV7 adds `adult`, a real
+// true or false: the combined value, so an event in an 18+ series says true.
 Json::Value PublicEventToJson(const Events::PublicEvent& event);
 Json::Value PublicEventsToJson(const std::vector<Events::PublicEvent>& events);
 Json::Value PublicSeriesToJson(const Events::PublicSeries& series);
 Json::Value PublicSeriesListToJson(const std::vector<Events::PublicSeries>& seriesList);
+
+// EV7: the 18+ answers differ by person, so no shared cache may keep an answer
+// that carries events or series.
+inline constexpr char kEventsCacheControl[] = "private, no-cache";
 
 // CM3: a gallery as [{"id", "alt_text", "caption", "credit"}], in order. The
 // texts stay strings whatever they hold.

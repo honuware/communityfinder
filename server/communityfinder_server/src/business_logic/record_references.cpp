@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "db_schema/adult_event_opt_ins.h"
 #include "util/types.h"
 
 namespace Curation {
@@ -21,6 +22,8 @@ std::vector<ReferenceCount> CountReferences(
     // write into the statement; the id is a parameter.
     for (const DbSchema::TableColumnPair& child :
          databaseInfo.GetForeignKeyManager().GetChildReferences(table)) {
+        // EV7: whether someone turned on 18+ events is theirs alone to see.
+        if (child.tableName == DbSchema::kAdultEventOptInsTable) continue;
         const std::string count = transaction.RunSqlStatementReturningOneValue(
             FormatString("SELECT count(*) FROM {table} WHERE {column} = $1",
                          { { "table", child.tableName }, { "column", child.columnName } }),

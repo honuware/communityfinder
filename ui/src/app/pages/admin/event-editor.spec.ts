@@ -537,4 +537,19 @@ describe('EventEditor', () => {
       expect(cost.querySelector('.mat-mdc-form-field-subscript-dynamic-size')).not.toBeNull();
     });
   });
+
+  // EV7.
+  it('marks an event 18+', async () => {
+    const { crud, editor, element } = create({ id: LEATHER_NIGHT });
+    expect(element.querySelector('[data-field="adult"]')?.textContent).toContain(
+      'This is an 18+ event',
+    );
+    expect(element.querySelector('[data-field="adult"]')?.textContent).toContain(
+      "A 21+ bar night or a drag show isn't 18+ by itself.",
+    );
+    expect(editor.form.controls.adult.value).toBe(false);
+    editor.form.controls.adult.setValue(true);
+    editor.save();
+    expect((await eventRow(crud, LEATHER_NIGHT))['adult']).toBe('true');
+  });
 });

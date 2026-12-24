@@ -3,16 +3,19 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, Observable, of, startWith, switchMap } from 'rxjs';
 import { GUIDE_ACCESS } from '../../core/guide-access/guide-access';
-import { GuideEvent } from '../../core/types/guide.types';
+import { GuideEvent, GuideEvents } from '../../core/types/guide.types';
 import { formatGuideEventStart } from '../../core/utils/guide-date.utils';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 
 // "Coming up" on a venue or scene page: the next few approved events there,
 // read from Stream A's public events API through the guide's own seam (GD3's
 // cross-stream pin). A failed read looks just like an empty one: one quiet
-// line, never an error, so the page around it never breaks over it.
+// line, never an error, so the page around it never breaks over it. When 18+
+// events here were left out, it says so instead of "Nothing" (EV7).
 @Component({
   selector: 'app-guide-upcoming-events',
-  imports: [RouterLink],
+  imports: [RouterLink, AdultBadge, AdultHiddenNote],
   templateUrl: './guide-upcoming-events.html',
   styleUrl: './guide-upcoming-events.scss',
 })
@@ -31,12 +34,12 @@ export class GuideUpcomingEvents {
   }));
 
   // null while loading.
-  readonly events = toSignal(
+  readonly upcoming = toSignal(
     toObservable(this.source).pipe(
       switchMap(({ venueId, sceneSlug }) =>
         this.fetch(venueId, sceneSlug).pipe(
-          map((events) => events.slice(0, this.limit)),
-          catchError(() => of<GuideEvent[]>([])),
+          map((events) => ({ ...events, items: events.items.slice(0, this.limit) })),
+          catchError(() => of<GuideEvents>({ items: [], adult_hidden: false })),
           startWith(null),
         ),
       ),
@@ -53,10 +56,10 @@ export class GuideUpcomingEvents {
     return this.sceneSlug() ? event.venue_name || event.location_text : '';
   }
 
-  private fetch(venueId: number | null, sceneSlug: string | null): Observable<GuideEvent[]> {
+  private fetch(venueId: number | null, sceneSlug: string | null): Observable<GuideEvents> {
     if (venueId) {
       return this.access.getVenueEvents(venueId);
     }
-    return sceneSlug ? this.access.getSceneEvents(sceneSlug) : of([]);
+    return sceneSlug ? this.access.getSceneEvents(sceneSlug) : of({ items: [], adult_hidden: false });
   }
 }

@@ -27,6 +27,7 @@ import {
   rejectReasonText,
   relationshipLabel,
 } from '../../core/utils/submission-labels';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
 
 // /account/submissions (EV3 §5.3): everything the signed-in member has sent
 // us, newest first, each date with its state. A date that wasn't listed says
@@ -39,6 +40,7 @@ import {
 @Component({
   selector: 'app-my-submissions',
   imports: [
+    AdultBadge,
     RouterLink,
     MatButtonModule,
     MatCardModule,
@@ -89,6 +91,12 @@ export class MySubmissionsPage implements OnInit {
   heading(submission: MySubmission): string {
     const title = submission.dates[0]?.title ?? `Submission ${submission.id}`;
     return submission.dates.length > 1 ? `${title} (${submission.dates.length} dates)` : title;
+  }
+
+  // EV7: the 18+ mark goes on every date of a submission; a curator may
+  // change one later.
+  isAdult(submission: MySubmission): boolean {
+    return submission.dates.some((date) => date.adult);
   }
 
   sentOn(submission: MySubmission): string {

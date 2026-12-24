@@ -15,12 +15,20 @@
     <ul class="series-index__list">
       @for (item of series(); track item.id) {
         <li class="series-index__item">
-          <a class="series-index__name" [routerLink]="seriesPath(item)">{{ item.title }}</a>
+          <span>
+            <a class="series-index__name" [routerLink]="seriesPath(item)">{{ item.title }}</a>
+            @if (item.adult) {
+              <app-adult-badge />
+            }
+          </span>
           @if (whenAndWhere(item)) {
             <span class="series-index__when">{{ whenAndWhere(item) }}</span>
           }
         </li>
       }
     </ul>
+  }
+  @if (adultHidden()) {
+    <app-adult-hidden-note />
   }
 </section>

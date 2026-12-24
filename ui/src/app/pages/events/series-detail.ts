@@ -16,6 +16,9 @@ import {
 import { EventSeriesDetail } from '../../core/types/events.types';
 import { absoluteUrl, EventsFeedFilters, seriesPagePath } from '../../core/utils/event-links';
 import { PageMeta } from '../../core/utils/page-meta';
+import { AdultBadge } from '../../shared/components/adult-badge/adult-badge';
+import { AdultGate } from '../../shared/components/adult-gate/adult-gate';
+import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult-hidden-note';
 import { FreshnessFooter } from '../../shared/components/freshness-footer/freshness-footer';
 import { PhotoGallery } from '../../shared/components/photo-gallery/photo-gallery';
 import { VideoEmbed } from '../../shared/components/video-embed/video-embed';
@@ -28,7 +31,7 @@ import { SubscribeLink } from './subscribe-link';
 // venue's), its description, its video and gallery (CM3 §5.5), its next
 // dates, a subscribe link for just this series (OQ2), and GD1 §7's freshness
 // footer. An ended series keeps its page, marked as ended, with nothing
-// upcoming.
+// upcoming. An 18+ series asks first, as an 18+ event does (EV7).
 @Component({
   selector: 'app-series-detail',
   imports: [
@@ -36,6 +39,9 @@ import { SubscribeLink } from './subscribe-link';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    AdultBadge,
+    AdultGate,
+    AdultHiddenNote,
     EventRow,
     FreshnessFooter,
     PhotoGallery,
@@ -113,6 +119,10 @@ export class SeriesDetailPage implements OnInit {
         if (detail) {
           this.detail.set(detail);
           const { series } = detail;
+          if (series.adult) {
+            this.pageMeta.setAdultPage('series');
+            return;
+          }
           const hero = this.photoUrl();
           this.pageMeta.set({
             title: [series.title, this.whenAndWhere()].filter(Boolean).join(' — '),

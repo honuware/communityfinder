@@ -5,6 +5,7 @@
 #include "business_logic/app_seed_test_support.h"
 #include "business_logic/auth/cookie_manager_test_util.h"
 #include "business_logic/auth/person.h"
+#include "business_logic/events/adult_event_settings.h"
 #include "business_logic/events/event_helper.h"
 #include "business_logic/events/submission_helper.h"
 #include "db_schema/categories.h"
@@ -181,6 +182,15 @@ SampleSubmission AddSubmission(Transaction& transaction, TestDatabaseUtil& testD
         .Submit(transaction, *helper.GetSecretsHelper(), request, personId);
     EXPECT_TRUE(result.ok) << result.errorCode;
     return { result.submissionId, result.eventIds };
+}
+
+void MarkAdult(Transaction& transaction, DatabaseHelper databaseHelper, int64_t eventId) {
+    TableHelpers::Events(databaseHelper).UpdateEvent(
+        transaction, eventId, { { std::string(DbSchema::kEventsAdult), "true" } });
+}
+
+void ListAdultEvents(Transaction& transaction, EndpointTestHelper& helper, bool listed) {
+    Events::SaveAdultEventSettings(*helper.GetSecretsHelper(), transaction, { listed });
 }
 
 crow::response Request(EndpointTestHelper& helper, crow::HTTPMethod method,

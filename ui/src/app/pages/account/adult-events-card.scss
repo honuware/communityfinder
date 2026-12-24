@@ -1,0 +1,23 @@
+.adult-events-card {
+  margin-top: 16px;
+  padding: 2rem;
+}
+
+.adult-events-card__title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.adult-events-card__hint {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.adult-events-card__status {
+  min-height: 1.4em;
+  margin: 0;
+}
+
+.adult-events-card__error {
+  color: var(--mat-sys-error, #b3261e);
+}

@@ -39,6 +39,15 @@ describe('buildEventsCrudSeedRows', () => {
     expect(hike).toMatchObject({ venue_id: '', ends_at_us: '', series_id: '12' });
   });
 
+  // EV7.
+  it('carries each event’s 18+ mark, in a column the table has', () => {
+    const marked = rows['events'].filter((row) => row['adult'] === 't');
+    expect(marked.map((row) => row['title'])).toEqual(['Rope Basics Workshop']);
+    expect(rows['events'].every((row) => ['t', 'f'].includes(row['adult']))).toBe(true);
+    const events = EVENTS_CRUD_MOCK_TABLES.find((table) => table.table_name === 'events')!;
+    expect(events.columns.map((column) => column.column_name)).toContain('adult');
+  });
+
   it("gives an event its own tag rows, but none to one inheriting its series'", () => {
     // Leather Night: bar (1) and leather (2) of its own.
     expect(categoryIdsOf('103')).toEqual(['1']);
@@ -59,6 +68,12 @@ describe('buildEventsCrudSeedRows', () => {
 describe('buildSubmissionsCrudSeedRows', () => {
   const data = buildEventsMockData(NOW_US);
   const rows = buildSubmissionsCrudSeedRows(data, NOW_US);
+
+  // EV7.
+  it('seeds submitted events that aren’t 18+', () => {
+    expect(rows['events'].length).toBeGreaterThan(0);
+    expect(rows['events'].every((row) => row['adult'] === 'f')).toBe(true);
+  });
 
   it('seeds two submissions from the admin seed’s people', () => {
     expect(

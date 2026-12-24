@@ -268,6 +268,9 @@ export function normalizeClaim(value: unknown): ClaimItem {
     target_name: toText(raw['target_name']),
     target_path: toText(raw['target_path']),
   };
+  if (raw['target_withheld'] === true) {
+    item.target_withheld = true;
+  }
   if ('claimant_email' in raw) {
     item.person_id = Number(raw['person_id']) || 0;
     item.claimant_name = toText(raw['claimant_name']);

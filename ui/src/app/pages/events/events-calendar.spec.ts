@@ -1,9 +1,11 @@
+import { AuthService } from '@honuware/ui/auth';
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { COMMUNITY_ACCESS } from '../../core/community-access/community-access';
 import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { PastEventSettingsMockStore } from '../../core/mock/past-event-settings-mock-store';
@@ -24,6 +26,7 @@ async function open(url: string, before: () => void = () => undefined) {
       provideRouter([{ path: 'events', children: routes }]),
       provideNoopAnimations(),
       provideCommunityAccess(true),
+      { provide: AuthService, useValue: { authData$: of({ isAuth: false }) } },
     ],
   });
   before();
@@ -39,7 +42,7 @@ function title(element: HTMLElement): string {
 
 function dayTitles(element: HTMLElement, key: string): string[] {
   return Array.from(element.querySelectorAll(`[data-day="${key}"] .calendar__event`)).map(
-    (chip) => chip.lastChild?.textContent?.trim() ?? '',
+    (chip) => chip.querySelector('.calendar__event-title')?.textContent?.trim() ?? '',
   );
 }
 
@@ -199,10 +202,59 @@ describe('EventsCalendarPage', () => {
         title: 'Already over',
         starts_at_us: NOW_US - 3 * 3_600 * 1_000_000,
       });
-      fetch.mockReturnValue(of({ items: [over], from_us: 0, to_us: 0 }));
+      fetch.mockReturnValue(of({ items: [over], from_us: 0, to_us: 0, adult_hidden: false }));
       await harness.navigateByUrl('/events/calendar');
       expect(element.textContent).toContain('Nothing else is on the calendar this month.');
       expect(element.textContent).not.toContain("Nothing's on the calendar this month yet.");
     });
+  });
+
+  // EV7.
+  it('counts an 18+ event that is over as hidden only while past events show', async () => {
+    const { harness, element } = await open('/events/calendar', () => {
+      TestBed.inject(AdultEventsMockStore).listed = true;
+    });
+    const says = () => {
+      harness.detectChanges();
+      return element.textContent?.includes('18+ events are hidden.');
+    };
+    // Rope Basics Workshop, the only one, is Aug 26, 7 to 9 PM.
+    const reopenAt = async (day: number, hour: number) => {
+      vi.setSystemTime(new Date(pacificWallClockToUs(2026, 8, day, hour) / 1000));
+      await harness.navigateByUrl('/events/calendar?month=2026-09');
+      await harness.navigateByUrl('/events/calendar');
+    };
+    expect(says()).toBe(true);
+    await reopenAt(26, 20);
+    expect(says()).toBe(true);
+    await reopenAt(28, 12);
+    expect(says()).toBe(false);
+    showPastToggle(element).click();
+    expect(says()).toBe(true);
+  });
+
+  it('says when 18+ events were left out, and marks one that is shown', async () => {
+    const { harness, element, fetch } = await open('/events/calendar', () => {
+      TestBed.inject(AdultEventsMockStore).listed = true;
+    });
+    expect(element.textContent).toContain('18+ events are hidden.');
+    const event = normalizeEvent({ id: 9, title: 'Ropes', starts_at_us: NOW_US, adult: true });
+    fetch.mockReturnValue(of({ items: [event], from_us: 0, to_us: 0, adult_hidden: false }));
+    await harness.navigateByUrl('/events/calendar?month=2026-09');
+    await harness.navigateByUrl('/events/calendar');
+    expect(element.querySelector('.calendar__event .adult-badge')?.textContent).toBe('18+');
+    // Ahead of the title, so cutting a long title off never takes the mark.
+    expect(
+      element.querySelector('.calendar__event app-adult-badge + .calendar__event-title'),
+    ).not.toBeNull();
+    expect(element.textContent).not.toContain('18+ events are hidden.');
+
+    // A month that fails to load says nothing about the last one's.
+    fetch.mockReturnValue(of({ items: [], from_us: 0, to_us: 0, adult_hidden: true }));
+    await harness.navigateByUrl('/events/calendar?month=2026-10');
+    expect(element.textContent).toContain('18+ events are hidden.');
+    fetch.mockReturnValue(throwError(() => new Error('offline')));
+    await harness.navigateByUrl('/events/calendar?month=2026-11');
+    expect(element.textContent).not.toContain('18+ events are hidden.');
   });
 });

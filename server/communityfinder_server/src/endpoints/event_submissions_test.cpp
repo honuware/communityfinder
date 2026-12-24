@@ -629,5 +629,31 @@ TEST(EventSubmissionsEndpointTest, MineSaysWhichDatesHaveAFlyerAndAVideo) {
     Auth::ServerConfig::Shutdown();
 }
 
+TEST(EventSubmissionsEndpointTest, CarriesTheAdultMark) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("CarriesTheAdultMark", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        SignIn(transaction, testDb, helper, "submitter@example.com", false);
+        const std::string start = StringFromInt(NowUs(transaction) + 2 * Events::kUsPerDay);
+        auto post = [&](const std::string& adult) {
+            return Request(helper, crow::HTTPMethod::Post, "/api/event_submissions",
+                "{\"title\": \"Example Class\", \"agreed\": true, \"adult\": " + adult
+                    + ", \"dates\": [{\"starts_at_us\": " + start + "}]}");
+        };
+        EXPECT_EQ(post("\"yes\"").code, 400);
+        crow::response sent = post("true");
+        ASSERT_EQ(sent.code, 200) << sent.body;
+        crow::response mine = Request(helper, crow::HTTPMethod::Get, "/api/event_submissions/mine");
+        ASSERT_EQ(mine.code, 200) << mine.body;
+        const Json::Value body = Json::Value::FromText(mine.body);
+        const Json::JsonArray& items = body["items"].GetArray();
+        ASSERT_EQ(items.size(), 1u);
+        EXPECT_TRUE(items[0]["dates"].GetArray()[0]["adult"].Get<bool>());
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
 }  // namespace
 }  // namespace Endpoints

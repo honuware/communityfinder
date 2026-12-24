@@ -365,6 +365,7 @@ describe('manage-events-form', () => {
       url: '',
       costText: '$10 cover',
       videoUrl: 'https://vimeo.com/76979871',
+      adult: false,
     });
     expect(eventFormFromRow({ starts_at_us: row.starts_at_us }).videoUrl).toBe('');
     expect(eventFormFromRow({ ...row, ends_at_us: '' })).toMatchObject({
@@ -415,6 +416,7 @@ describe('manage-events-form', () => {
         cost_text: 'Free',
         // Text, so '' (none) is written as it is.
         video_url: '',
+        adult: 'false',
         status: 'pending',
         created_by_person_id: '3',
       });
@@ -481,5 +483,17 @@ describe('manage-events-form', () => {
     it('writes nothing for an event left with no tags of its own', () => {
       expect(assignmentChanges([], [1, 2, 3], [])).toEqual({ add: [], remove: [] });
     });
+  });
+
+  // EV7.
+  it('reads and writes the 18+ mark, sending it only when it changed', () => {
+    const times = { startsAtUs: 1, endsAtUs: null };
+    expect(eventFormFromRow({ adult: 't' }).adult).toBe(true);
+    expect(eventFormFromRow({ adult: 'true' }).adult).toBe(true);
+    expect(eventFormFromRow({}).adult).toBe(false);
+    const row = eventRowValue({ ...EMPTY_EVENT_FORM, adult: true }, times);
+    expect(row['adult']).toBe('true');
+    expect(rowChanges(row, { ...row, adult: 't' })).toEqual({});
+    expect(rowChanges(row, { ...row, adult: 'f' })).toEqual({ adult: 'true' });
   });
 });

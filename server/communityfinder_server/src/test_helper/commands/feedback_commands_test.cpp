@@ -269,7 +269,7 @@ TEST(FeedbackCommandsTest, ClaimsAreMadeAndReviewedThroughTheHelpers) {
             EXPECT_EQ(RunCommand(ctx, transaction, "cc", bad), 1);
         }
         Feedback::ClaimHelper claims(db);
-        KeyValueTableArray own = claims.ListOwn(transaction, ownerId);
+        KeyValueTableArray own = claims.ListOwn(transaction, *Secrets::MakeSecretsHelper(db), ownerId);
         ASSERT_EQ(own.size(), 1u);
         const std::string claimId = Column(own[0], "id");
         EXPECT_EQ(Column(own[0], "relationship"), "owner");
@@ -280,12 +280,12 @@ TEST(FeedbackCommandsTest, ClaimsAreMadeAndReviewedThroughTheHelpers) {
         ctx.currentPersonId = FeedbackTest::AddConfirmedPerson(transaction, db, "curator@example.com");
         EXPECT_EQ(RunCommand(ctx, transaction, "rc", { { "id", claimId }, { "decision", "bless" } }), 1);
         ASSERT_EQ(RunCommand(ctx, transaction, "rc", approve), 0);
-        EXPECT_EQ(Column(claims.ListOwn(transaction, ownerId)[0], "status"), "approved");
+        EXPECT_EQ(Column(claims.ListOwn(transaction, *Secrets::MakeSecretsHelper(db), ownerId)[0], "status"), "approved");
         ASSERT_EQ(fixture.mail->GetMessages().size(), 1u);
         EXPECT_EQ(fixture.mail->GetMessages()[0].GetTo()[0].address, "owner@example.com");
 
         ASSERT_EQ(RunCommand(ctx, transaction, "rc", { { "id", claimId }, { "decision", "revoke" } }), 0);
-        EXPECT_EQ(Column(claims.ListOwn(transaction, ownerId)[0], "status"), "revoked");
+        EXPECT_EQ(Column(claims.ListOwn(transaction, *Secrets::MakeSecretsHelper(db), ownerId)[0], "status"), "revoked");
     });
 }
 

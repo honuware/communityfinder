@@ -215,10 +215,13 @@ describe('GuideMockAccess', () => {
     const access = mockAt(NOW_US);
     const ids = (events: Array<{ id: number }>) => events.map((event) => event.id);
     // 509 is over and 510 is 60 days out.
-    expect(ids(await firstValueFrom(access.getVenueEvents(1)))).toEqual([501, 503, 507]);
-    expect(ids(await firstValueFrom(access.getSceneEvents('bear')))).toEqual([503, 507]);
-    expect(ids(await firstValueFrom(access.getSceneEvents('sober')))).toEqual([508]);
-    expect(await firstValueFrom(access.getVenueEvents(5))).toEqual([]);
+    expect(ids((await firstValueFrom(access.getVenueEvents(1))).items)).toEqual([501, 503, 507]);
+    expect(ids((await firstValueFrom(access.getSceneEvents('bear'))).items)).toEqual([503, 507]);
+    expect(ids((await firstValueFrom(access.getSceneEvents('sober'))).items)).toEqual([508]);
+    expect(await firstValueFrom(access.getVenueEvents(5))).toEqual({
+      items: [],
+      adult_hidden: false,
+    });
   });
 
   it('hands out copies, so a page editing a listing cannot change the data', async () => {

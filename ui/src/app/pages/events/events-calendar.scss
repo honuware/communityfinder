@@ -94,6 +94,10 @@
   font-weight: 600;
 }
 
+.calendar__event app-adult-badge {
+  margin: 0 3px;
+}
+
 // Over (EV4 OQ7): a quieter chip, so the past reads as history.
 .calendar__event--past {
   color: var(--mat-sys-on-surface-variant);

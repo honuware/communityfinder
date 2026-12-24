@@ -75,6 +75,7 @@ Json::Value PublicEventToJson(const Events::PublicEvent& event) {
     object["scene_tag_slugs"] = SlugArray(event.sceneTagSlugs);
     object["photo"] = PhotoJson(event.photo);
     object["video"] = VideoToJson(event.video);
+    object["adult"] = Json::Value(event.adult);
     return Json::Value(object);
 }
 
@@ -94,6 +95,7 @@ Json::Value PublicSeriesToJson(const Events::PublicSeries& series) {
     object["scene_tag_slugs"] = SlugArray(series.sceneTagSlugs);
     object["photo"] = PhotoJson(series.photo);
     object["video"] = VideoToJson(series.video);
+    object["adult"] = Json::Value(series.adult);
     return Json::Value(object);
 }
 

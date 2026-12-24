@@ -43,6 +43,7 @@ public:
         ReadString("relationship", request.relationship);
         ReadString("submitter_note", request.submitterNote);
         ReadBool("agreed", request.agreed);
+        ReadBool("adult", request.adult);
         ReadString("website", request.website);
         return problem_;
     }
@@ -350,7 +351,8 @@ Json::Value GetMyEventSubmissions(
         Events::SubmissionHelper helper(endpointAuthHelper.GetDatabaseHelper());
         Json::JsonArray items;
         for (const Events::SubmissionView& view :
-             helper.GetMySubmissions(transaction, session.GetPersonId())) {
+             helper.GetMySubmissions(
+                 transaction, *endpointAuthHelper.GetSecretsHelper(), session.GetPersonId())) {
             Json::JsonArray dates;
             for (const Events::SubmissionDateView& date : view.dates) {
                 dates.push_back(Json::Value(Json::JsonObject{
@@ -361,6 +363,7 @@ Json::Value GetMyEventSubmissions(
                     { "state", Json::Value(date.state) },
                     { "has_photo", Json::Value(date.hasPhoto) },
                     { "video", VideoToJson(date.video) },
+                    { "adult", Json::Value(date.adult) },
                 }));
             }
             items.push_back(Json::Value(Json::JsonObject{

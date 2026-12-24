@@ -49,6 +49,11 @@ namespace DbSchema {
 			kSeriesTable,
 			kSeriesVideoUrlCheck,
 			VideoUrlCheckExpression(kSeriesVideoUrl));
+		databaseInfo.AddColumnNotNullableWithDefault(
+			kSeriesTable,
+			kSeriesAdult,
+			DB_TYPE_BOOL,
+			kDatabaseInfoDefaultFalse);
 		databaseInfo.AddColumnForeignKeyRefNullable(
 			kVenuesTable,
 			kVenuesId,

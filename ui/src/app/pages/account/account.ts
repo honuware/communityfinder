@@ -7,10 +7,12 @@ import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@honuware/ui/auth';
 import { PhotoUploadComponent } from '@honuware/ui/photos';
+import { AdultEventsCard } from './adult-events-card';
 
 // The account / profile page. Reads the signed-in user from the honuware
 // AuthService, lets them edit their name + email (setUserInfo) and manage their
 // profile photo (hw-photo-upload), and links out to the change-password page.
+// Below it, their 18+ events setting (EV7).
 @Component({
   selector: 'app-account',
   imports: [
@@ -21,6 +23,7 @@ import { PhotoUploadComponent } from '@honuware/ui/photos';
     MatFormFieldModule,
     MatInputModule,
     PhotoUploadComponent,
+    AdultEventsCard,
   ],
   templateUrl: './account.html',
   styleUrl: './account.scss',

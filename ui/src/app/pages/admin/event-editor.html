@@ -131,6 +131,11 @@
       }
     </mat-form-field>
 
+    <div data-field="adult">
+      <mat-checkbox formControlName="adult">This is an 18+ event</mat-checkbox>
+      <p class="event-editor__hint">{{ adultHint }}</p>
+    </div>
+
     <fieldset class="event-editor__group event-editor__tags">
       <legend>Categories</legend>
       @for (tag of categories(); track tag.id) {

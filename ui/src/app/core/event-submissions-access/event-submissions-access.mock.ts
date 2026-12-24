@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { concat, forkJoin, last, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { FilterPair, HONUWARE_CRUD_ACCESS, HONUWARE_PHOTO_ACCESS } from '@honuware/ui/access';
 import { AuthService } from '@honuware/ui/auth';
+import { AdultEventsMockStore } from '../mock/adult-events-mock-store';
 import { buildEventsMockData } from '../mock/events-mock-data';
 import { SubmissionSettingsMockStore } from '../mock/submission-settings-mock-store';
 import { dataResultsToRecords, US_PER_DAY } from '../types/events.types';
@@ -43,6 +44,7 @@ export class EventSubmissionsMockAccess implements EventSubmissionsAccess {
   private photos = inject(HONUWARE_PHOTO_ACCESS);
   private auth = inject(AuthService);
   private settings = inject(SubmissionSettingsMockStore);
+  private adultEvents = inject(AdultEventsMockStore);
   // The vocabularies' ids, as the CRUD seed numbered them.
   private readonly vocabulary = buildEventsMockData(nowUs());
 
@@ -116,7 +118,7 @@ export class EventSubmissionsMockAccess implements EventSubmissionsAccess {
           map((withPhoto) => {
             const photoIds = new Set(withPhoto.filter(Boolean));
             return submissions
-              .map((row) => toMySubmission(row, events, photoIds))
+              .map((row) => toMySubmission(row, events, photoIds, this.adultEvents.listed))
               .sort((a, b) => b.created_us - a.created_us || b.id - a.id);
           }),
         );
@@ -360,6 +362,7 @@ export class EventSubmissionsMockAccess implements EventSubmissionsAccess {
                   url: request.url ?? '',
                   cost_text: request.cost_text ?? '',
                   video_url: videoUrl,
+                  adult: request.adult ? 't' : 'f',
                   series_id: '',
                   origin: 'user_submitted',
                   status: 'pending',
@@ -545,19 +548,24 @@ function toMySubmission(
   row: Record<string, string>,
   events: Record<string, string>[],
   eventIdsWithPhoto: ReadonlySet<string>,
+  adultEventsListed: boolean,
 ): MySubmission {
   const dates: MySubmissionDate[] = events
     .filter((event) => event['submission_id'] === row['id'])
     .map((event) => {
       const video = parseVideoLink(event['video_url'] ?? '');
+      const adult = event['adult'] === 't' || event['adult'] === 'true';
+      const state = dateState(event);
       return {
         event_id: Number(event['id']),
         title: event['title'],
         starts_at_us: Number(event['starts_at_us']),
         ends_at_us: event['ends_at_us'] ? Number(event['ends_at_us']) : null,
-        state: dateState(event),
+        // EV7: no page to open while the site doesn't list 18+ events.
+        state: state === 'listed' && adult && !adultEventsListed ? 'not_shown' : state,
         has_photo: eventIdsWithPhoto.has(event['id']),
         video: video.ok ? video.video : null,
+        adult,
       };
     })
     .sort((a, b) => a.starts_at_us - b.starts_at_us || a.event_id - b.event_id);

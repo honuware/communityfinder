@@ -26,6 +26,7 @@ export const DATE_STATE_LABELS: Record<SubmissionDateState, string> = {
   not_listed: 'Not listed',
   withdrawn: 'Withdrawn',
   past: 'Past',
+  not_shown: "Approved. 18+ events aren't listed here right now",
 };
 
 // Why a submission wasn't listed, in the decision email's words

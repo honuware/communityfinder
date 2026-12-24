@@ -4,6 +4,7 @@
 #include <string>
 
 #include "business_logic/events/event_helper.h"
+#include "business_logic/events/event_preferences.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "endpoints/events_json.h"
 #include "util/error_response.h"
@@ -34,6 +35,7 @@ void HandleGet(WebApp* webApp, const crow::request& req, crow::response& resp) {
         Json::Value result = GetUpcomingEvents(endpointAuthHelper, req, resp);
         if (resp.code == 200) {
             resp.set_header("Content-Type", "application/json");
+            resp.set_header("Cache-Control", kEventsCacheControl);
             resp.write(result.ToString());
         }
     }
@@ -70,6 +72,7 @@ Json::Value GetUpcomingEvents(
     Events::UpcomingQuery query;
     query.fromUs = ParseIntParam(req, "from_us", 0);
     query.toUs = ParseIntParam(req, "to_us", 0);
+    query.notOver = ParseIntParam(req, "not_over", 0) == 1;
     query.categorySlug = StringParam(req, "category");
     query.sceneTagSlug = StringParam(req, "scene");
     query.neighborhoodSlug = StringParam(req, "neighborhood");
@@ -81,9 +84,13 @@ Json::Value GetUpcomingEvents(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        Events::UpcomingEvents upcoming = helper.GetUpcomingPublic(transaction, query);
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kList, helper.VisibilitySettings(transaction));
+        Events::UpcomingEvents upcoming = helper.GetUpcomingPublic(transaction, query, visibility);
         result = Json::Value(Json::JsonObject{
             { "items", PublicEventsToJson(upcoming.events) },
+            { "adult_hidden", Json::Value(upcoming.adultHidden) },
             { "from_us", Json::Value(upcoming.window.fromUs) },
             { "to_us", Json::Value(upcoming.window.toUs) },
         });

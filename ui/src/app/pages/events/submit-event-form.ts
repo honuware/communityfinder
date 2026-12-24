@@ -79,6 +79,8 @@ export interface SubmitFormValue {
   costText: string;
   // CM3: a YouTube or Vimeo link as pasted; sent in its canonical form.
   videoUrl: string;
+  // EV7: for people 18 and older.
+  adult: boolean;
   categorySlugs: string[];
   sceneTagSlugs: string[];
   regularThing: boolean;
@@ -99,6 +101,7 @@ export const EMPTY_SUBMIT_FORM: SubmitFormValue = {
   url: '',
   costText: '',
   videoUrl: '',
+  adult: false,
   categorySlugs: [],
   sceneTagSlugs: [],
   regularThing: false,
@@ -187,6 +190,9 @@ export function composeSubmission(value: SubmitFormValue): ComposedSubmission {
   text('cost_text', value.costText);
   if (video.videoUrl) {
     request.video_url = video.videoUrl;
+  }
+  if (value.adult) {
+    request.adult = true;
   }
   text('submitter_note', value.submitterNote);
   if (value.categorySlugs.length) {

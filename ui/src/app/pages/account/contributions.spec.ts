@@ -252,6 +252,26 @@ describe('ContributionsPage', () => {
       expect(store.claims).toHaveLength(0);
     });
 
+    it('tells a listing that isn’t public right now from one that was removed', async () => {
+      const { card, click } = await open('/account/contributions?tab=listings', (store) => {
+        const unnamed = { target_name: '', target_path: '' };
+        store.claims.push(
+          claim(1, { ...unnamed, target_type: 'series', target_withheld: true }),
+          claim(2, unnamed),
+        );
+      });
+      expect(text(card(1).querySelector('.contributions__heading'))).toBe(
+        "A listing that isn't public right now",
+      );
+      expect(text(card(2).querySelector('.contributions__heading'))).toBe(
+        'A listing that has been removed',
+      );
+      await click(card(1), 'Withdraw');
+      expect(text(card(1).querySelector('.contributions__confirm'))).toContain(
+        'Withdraw your claim on this listing?',
+      );
+    });
+
     it('sends an approved listing’s update and "Everything’s still right", marked as the owner’s', async () => {
       const { card, click, store } = await open('/account/contributions?tab=listings', (store) => {
         store.claims.push(claim(1, { status: 'approved', reviewed_us: NOW_US - DAY_US }));

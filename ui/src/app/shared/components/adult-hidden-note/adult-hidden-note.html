@@ -1,0 +1,9 @@
+<p class="adult-hidden-note">
+  18+ events are hidden.
+  @if (signedIn()) {
+    <a routerLink="/account" fragment="adult-events">Show them</a>
+  } @else {
+    Members can turn them on.
+    <a routerLink="/login" [queryParams]="{ returnUrl: here }">Sign in</a>
+  }
+</p>

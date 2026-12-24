@@ -17,6 +17,7 @@ const mockAccess: Partial<CommunityAccess> = {
       ],
       from_us: 0,
       to_us: 0,
+      adult_hidden: true,
     }),
 };
 

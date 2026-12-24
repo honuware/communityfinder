@@ -38,6 +38,12 @@ inline constexpr std::string_view kArchivedEventsVisibleDays = "archived_events_
 // hasn't chosen (OQ9); anything else starts it off.
 inline constexpr std::string_view kEventsShowPastByDefault = "events_show_past_by_default";
 
+// EV7 — "true" lists 18+ events (signed-in members who turned them on see them,
+// and a link opens behind the gate); anything else keeps them off the public
+// site. Changed on Site settings (/api/admin/adult_event_settings). Read it only
+// through Events::LoadAdultEventSettings.
+inline constexpr std::string_view kAdultEventsListed = "adult_events_listed";
+
 // CM3 OQ5 — the most photos one event's or series' gallery may hold, changed
 // on the same admin page (/api/admin/event_gallery_settings). Read it only
 // through Events::LoadGallerySettings, which reads a missing or bad value as

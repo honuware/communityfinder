@@ -28,6 +28,7 @@
 #include "db_schema/event_sources.h"
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
+#include "db_schema/adult_event_opt_ins.h"
 #include "db_schema/feedback_email_paces.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/listing_claims.h"
@@ -298,6 +299,7 @@ TEST(CreateAppTablesTest, RegistersEveryAppTableWithTheAdminEditor) {
 
         ASSERT_FALSE(AppTableCreationOrder().empty());
         for (std::string_view view : AppTableCreationOrder()) {
+            if (view == DbSchema::kAdultEventOptInsTable) continue;  // on no admin list
             const std::string table(view);
             EXPECT_EQ(topLevel.count(table), 1u) << table;
             EXPECT_EQ(friendlyNamed.count(table), 1u) << table;
@@ -495,6 +497,7 @@ TEST(CreateAppTablesTest, DescribesEveryColumnOfEveryAppTable) {
         }
 
         for (std::string_view table : AppTableCreationOrder()) {
+            if (table == DbSchema::kAdultEventOptInsTable) continue;  // on no admin list
             for (const auto& column :
                  testDb.GetDatabaseInfo().GetTableInfo(table).GetColumns()) {
                 const std::string name =
@@ -962,6 +965,65 @@ TEST(CreateAppTablesTest, KeepsTheFeedbackTablesAdminOnly) {
                                  DbSchema::kListingReportsTable,
                                  DbSchema::kListingReportsEffectiveDateUs),
                   "date");
+    });
+}
+
+// EV7: who turned on 18+ events is each person's own business. No admin table
+// says a word about it, so no admin page can open it.
+TEST(CreateAppTablesTest, AdultEventOptInsAreOnNoAdminList) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultEventOptInsOnNoList", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        const std::string optIns(DbSchema::kAdultEventOptInsTable);
+        std::size_t looked = 0;
+        for (const auto& row : Query(transaction,
+                 "SELECT table_name, column_name FROM information_schema.columns "
+                 "WHERE table_schema = current_schema() "
+                 "AND (table_name LIKE 'admin\\_%' OR table_name = 'allowed_tables') "
+                 "AND data_type IN ('character varying', 'text') ORDER BY 1, 2")) {
+            EXPECT_EQ(transaction.RunSqlStatementReturningOneValue(
+                          "SELECT count(*) FROM " + row.at(0) + " WHERE " + row.at(1) + " = $1",
+                          optIns),
+                      "0")
+                << row.at(0) << "." << row.at(1);
+            ++looked;
+        }
+        EXPECT_GT(looked, 5u);
+        EXPECT_EQ(NamesIn(transaction, DbSchema::kAllowedTablesTable,
+                          DbSchema::kAllowedTablesName).count(optIns),
+                  0u);
+    });
+}
+
+// EV7: the 18+ boxes, named as the curators' editors name them.
+TEST(CreateAppTablesTest, LabelsTheAdultFlags) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultLabels", [&](Transaction& transaction) {
+        SeedAsRecreateDatabaseDoes(transaction, testDb);
+        auto label = [&](std::string_view table, std::string_view column) {
+            return transaction.RunSqlStatementReturningOneValue(
+                "SELECT friendly_name FROM admin_column_friendly_names "
+                "WHERE table_name = $1 AND column_name = $2",
+                std::string(table), std::string(column));
+        };
+        EXPECT_EQ(label(DbSchema::kEventsTable, DbSchema::kEventsAdult), "18+");
+        EXPECT_EQ(label(DbSchema::kSeriesTable, DbSchema::kSeriesAdult), "18+");
+        EXPECT_EQ(label(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult),
+                  "18+ by default");
+        // The admin grids draw each as a checkbox, and say what it means.
+        const std::string what =
+            "Nudity, sex, kink, or an adult venue's own event. A 21+ bar night or a "
+            "drag show isn't 18+ by itself.";
+        auto expectCheckbox = [&](std::string_view table, std::string_view column,
+                                  const std::string& hint) {
+            EXPECT_EQ(ColumnDataInfo(transaction, "html_input_type", table, column), "bool")
+                << table;
+            EXPECT_EQ(ColumnDataInfo(transaction, "hint", table, column), hint) << table;
+        };
+        expectCheckbox(DbSchema::kEventsTable, DbSchema::kEventsAdult, what);
+        expectCheckbox(DbSchema::kSeriesTable, DbSchema::kSeriesAdult, what);
+        expectCheckbox(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult,
+                       "New events from here start as 18+.");
     });
 }
 

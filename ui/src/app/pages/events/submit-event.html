@@ -317,6 +317,14 @@
         }
       </fieldset>
 
+      <mat-checkbox formControlName="adult">This is an 18+ event</mat-checkbox>
+      <p class="submit-event__hint" data-field="adult">
+        {{ adultHint }}
+        @if (!adultEventsListed()) {
+          We aren't listing 18+ events yet, so it may wait.
+        }
+      </p>
+
       <mat-checkbox formControlName="regularThing">This is a regular thing</mat-checkbox>
       <p class="submit-event__hint">
         Tick this if it repeats, and our curators will consider giving it a page of its own.

@@ -3,8 +3,10 @@
 #include <optional>
 
 #include "business_logic/events/event_helper.h"
+#include "business_logic/events/event_preferences.h"
 #include "endpoints/endpoint_auth_helper.h"
 #include "endpoints/events_json.h"
+#include "endpoints/events_reviewer.h"
 #include "util/error_response.h"
 
 namespace Endpoints {
@@ -15,6 +17,7 @@ void WriteJson(crow::response& resp, const Json::Value& result) {
         resp.set_header("Content-Type", "application/json");
         resp.write(result.ToString());
     }
+    resp.set_header("Cache-Control", kEventsCacheControl);
 }
 
 void HandleList(WebApp* webApp, const crow::request& req, crow::response& resp) {
@@ -72,9 +75,16 @@ Json::Value GetEventSeriesList(
 
     Json::Value result;
     tp->RunInTransaction([&](Transaction& transaction) {
-        Events::EventHelper helper(endpointAuthHelper.GetDatabaseHelper());
+        Events::EventHelper helper = Events::MakePublicEventHelper(
+            endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
+            transaction);
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kList, helper.VisibilitySettings(transaction));
+        const Events::SeriesIndex index = helper.GetActiveSeries(transaction, visibility);
         result = Json::Value(Json::JsonObject{
-            { "items", PublicSeriesListToJson(helper.GetActiveSeries(transaction)) },
+            { "items", PublicSeriesListToJson(index.series) },
+            { "adult_hidden", Json::Value(index.adultHidden) },
         });
         resp.code = 200;
     });
@@ -98,14 +108,22 @@ Json::Value GetEventSeriesDetail(
         Events::EventHelper helper = Events::MakePublicEventHelper(
             endpointAuthHelper.GetDatabaseHelper(), *endpointAuthHelper.GetSecretsHelper(),
             transaction);
-        std::optional<Events::SeriesDetail> detail = helper.GetSeriesDetail(transaction, slug);
-        if (!detail) {
+        const Events::AdultVisibility visibility = Events::ResolveAdultVisibility(
+            endpointAuthHelper.GetDatabaseHelper(), transaction, endpointAuthHelper.GetSession(),
+            Events::EventPlace::kOwnPage, helper.VisibilitySettings(transaction));
+        std::optional<Events::SeriesDetail> detail =
+            helper.GetSeriesDetail(transaction, slug, visibility);
+        // EV7: an 18+ series isn't public while the switch is off; a curator
+        // can still open its page, as with an event.
+        if (!detail || (!detail->isPublic && !HoldsManageEvents(endpointAuthHelper, transaction))) {
             resp = ErrorResponse::NotFound("Series not found");
             return;
         }
         result = Json::Value(Json::JsonObject{
             { "series", PublicSeriesToJson(detail->series) },
             { "upcoming", PublicEventsToJson(detail->upcoming.events) },
+            { "adult_hidden", Json::Value(detail->upcoming.adultHidden) },
+            { "gated", Json::Value(detail->gated) },
             { "gallery", GalleryToJson(detail->gallery) },
         });
         resp.code = 200;

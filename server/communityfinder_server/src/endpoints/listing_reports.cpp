@@ -192,7 +192,8 @@ Json::Value GetMyListingReports(
         }
         Json::JsonArray items;
         for (const KeyValueTable& row : Feedback::ReportHelper(endpointAuthHelper.GetDatabaseHelper())
-                                            .ListOwn(transaction, session.GetPersonId())) {
+                                            .ListOwn(transaction, *endpointAuthHelper.GetSecretsHelper(),
+                                                     session.GetPersonId())) {
             items.push_back(FeedbackJson::ReportJson(row, false));
         }
         result = Json::Value(Json::JsonObject{ { "items", Json::Value(items) } });
@@ -233,7 +234,8 @@ Json::Value PatchListingReport(
             resp = FeedbackJson::Refusal(changed);
             return;
         }
-        for (const KeyValueTable& row : helper.ListOwn(transaction, session.GetPersonId())) {
+        for (const KeyValueTable& row : helper.ListOwn(transaction, *endpointAuthHelper.GetSecretsHelper(),
+                                                     session.GetPersonId())) {
             if (row.at("id") == std::to_string(reportId)) {
                 result = FeedbackJson::ReportJson(row, false);
             }

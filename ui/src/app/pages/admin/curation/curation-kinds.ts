@@ -1,6 +1,7 @@
 import { AuthData } from '@honuware/ui/auth';
 import { canManageGuide } from '../../../core/guards/admin-area.guard';
 import { canManageEvents } from '../../../core/guards/manage-events.guard';
+import { ADULT_MARK_HINT } from '../../../core/types/events.types';
 import { seriesPagePath } from '../../../core/utils/event-links';
 import {
   formatEventShortDate,
@@ -531,6 +532,13 @@ export const CURATION_KINDS: readonly CurationKind[] = [
         type: 'video',
         wide: true,
       },
+      {
+        column: 'adult',
+        label: 'This is an 18+ series',
+        hint: `Every event in it is 18+ too. ${ADULT_MARK_HINT}`,
+        type: 'bool',
+        initial: 'false',
+      },
       status('When it has stopped, close it rather than deleting it.'),
       cadence('monthly', 'How often to check the series is still running as described.'),
     ],
@@ -715,6 +723,13 @@ export const CURATION_KINDS: readonly CurationKind[] = [
         label: 'The scanner reads it',
         type: 'bool',
         initial: 'true',
+      },
+      {
+        column: 'default_adult',
+        label: '18+ by default',
+        hint: 'New events from here start as 18+.',
+        type: 'bool',
+        initial: 'false',
       },
       {
         column: 'scan_hints',

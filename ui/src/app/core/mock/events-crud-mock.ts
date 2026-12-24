@@ -72,6 +72,7 @@ export const EVENTS_CRUD_MOCK_TABLES: TableSchema[] = [
       column('url', 'VARCHAR'),
       column('cost_text', 'VARCHAR'),
       column('video_url', 'VARCHAR'),
+      column('adult', 'BOOLEAN'),
       column('series_id', 'BIGINT', { nullable: true }),
       column('origin', 'VARCHAR'),
       column('status', 'VARCHAR'),
@@ -205,6 +206,7 @@ export function buildEventsCrudSeedRows(data: EventsMockData): Record<string, Mo
       // the series').
       video_url:
         event.id === MOCK_VIDEO_EVENT_ID ? `https://www.youtube.com/watch?v=${MOCK_VIDEO.id}` : '',
+      adult: event.adult ? 't' : 'f',
       series_id: event.series_id === null ? '' : String(event.series_id),
       origin: event.origin,
       status,
@@ -309,6 +311,7 @@ export function buildSubmissionsCrudSeedRows(
     url: fields.url,
     cost_text: fields.costText,
     video_url: '',
+    adult: 'f',
     series_id: '',
     origin: 'user_submitted',
     status: 'pending',

@@ -94,8 +94,10 @@ public:
 
     // "Your contributions": the person's reports and tips, newest first, each
     // with target_type, target_id, target_name and target_path added. Health
-    // reports never appear: they were never tied to the account.
-    KeyValueTableArray ListOwn(Transaction& transaction, int64_t personId) const;
+    // reports never appear: they were never tied to the account. What
+    // MayBeNamedTo withholds has a "" name and path.
+    KeyValueTableArray ListOwn(
+        Transaction& transaction, Secrets::SecretsHelper& secrets, int64_t personId) const;
 
     // True when the person holds an approved claim on the target, or (for an
     // event) on its series (pin-down 8).
@@ -106,9 +108,25 @@ private:
 };
 
 // The row with what the pages show about its target added: target_type,
-// target_id, target_name and target_path ("" for a tip). Shared with the
-// queue.
+// target_id, target_name and target_path ("" for a tip). For the queue, whose
+// curators may see every listing; a member's own lists use
+// WithTargetFieldsFor.
 KeyValueTable WithTargetFields(
     Transaction& transaction, DatabaseHelper databaseHelper, KeyValueTable row);
+
+// EV7: whether what we send this person (nullopt: nobody signed in) may carry
+// the listing's title and address. Anyone can report or claim a listing by its
+// id, so an 18+ event or series the site isn't showing is named only to someone
+// whose claim on it is approved.
+bool MayBeNamedTo(
+    Transaction& transaction, DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets,
+    std::optional<int64_t> personId, const ListingTarget& target);
+
+// WithTargetFields for the person's own list: target_name and target_path are
+// "" when MayBeNamedTo says no, and target_withheld is "t", since a listing
+// that has been removed has neither.
+KeyValueTable WithTargetFieldsFor(
+    Transaction& transaction, DatabaseHelper databaseHelper, Secrets::SecretsHelper& secrets,
+    int64_t personId, KeyValueTable row);
 
 }  // namespace Feedback

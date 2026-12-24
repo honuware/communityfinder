@@ -433,4 +433,24 @@ describe('slugs', () => {
     expect(isSlug('the--cuff')).toBe(false);
     expect(isSlug('-cuff')).toBe(false);
   });
+
+  // EV7.
+  it('offers the 18+ mark on a series, and 18+ by default on an event source', () => {
+    const field = (table: string, column: string) =>
+      CURATION_KINDS.find((kind) => kind.table === table)!.fields.find(
+        (candidate) => candidate.column === column,
+      );
+    expect(field('series', 'adult')).toMatchObject({
+      label: 'This is an 18+ series',
+      hint: expect.stringMatching(/^Every event in it is 18\+ too\. Nudity, sex, kink/),
+      type: 'bool',
+      initial: 'false',
+    });
+    expect(field('event_sources', 'default_adult')).toMatchObject({
+      label: '18+ by default',
+      hint: 'New events from here start as 18+.',
+      type: 'bool',
+      initial: 'false',
+    });
+  });
 });

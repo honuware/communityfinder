@@ -63,6 +63,43 @@ TEST(SubmissionEmailTest, NoneListedSaysWhy) {
     EXPECT_TRUE(Contains(email.bodyHtml, "https://example.org/account/submissions"));
 }
 
+// Break-it B2: approved, but 18+ while the site doesn't list 18+ events.
+TEST(SubmissionEmailTest, AnApprovedDateTheSiteDoesNotShowIsNotCalledListed) {
+    DecisionNotice notice = MakeNotice({ DbSchema::kEventsStatusApproved });
+    notice.dates[0].hiddenAdult = true;
+    DecisionEmail email = RenderDecisionEmail(notice, "Sample Site", "https://example.org/");
+    EXPECT_EQ(email.subject, "Your event was approved: Sample Dance Night");
+    EXPECT_TRUE(Contains(email.bodyHtml, "It's approved, but 18+ events aren't listed here right now"));
+    EXPECT_TRUE(Contains(email.bodyHtml, "<li>November 13, 2026, 7:00 PM: Approved, not shown</li>"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "on the calendar now"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "see it"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "events/100"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "Why:"));
+}
+
+TEST(SubmissionEmailTest, AMixWithDatesTheSiteDoesNotShow) {
+    // One hidden, one turned down: nothing is on the calendar, and it says why.
+    DecisionNotice notice = MakeNotice({ DbSchema::kEventsStatusApproved,
+                                         DbSchema::kEventsStatusRejected });
+    notice.dates[0].hiddenAdult = true;
+    notice.rejectReason = std::string(DbSchema::kEventSubmissionsRejectReasonPast);
+    DecisionEmail email = RenderDecisionEmail(notice, "Sample Site", "https://example.org/");
+    EXPECT_EQ(email.subject, "Your event has been reviewed: Sample Dance Night");
+    EXPECT_TRUE(Contains(email.bodyHtml, "Some of its dates were approved, but 18+ events"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "on the calendar now"));
+    EXPECT_TRUE(Contains(email.bodyHtml, "Why: The date had already passed."));
+
+    // One hidden, one listed: only the listed one is linked.
+    notice = MakeNotice({ DbSchema::kEventsStatusApproved, DbSchema::kEventsStatusApproved });
+    notice.dates[0].hiddenAdult = true;
+    email = RenderDecisionEmail(notice, "Sample Site", "https://example.org/");
+    EXPECT_EQ(email.subject, "Your event has been reviewed: Sample Dance Night");
+    EXPECT_TRUE(Contains(email.bodyHtml, "Some of its dates are on the calendar now."));
+    EXPECT_FALSE(Contains(email.bodyHtml, "events/100"));
+    EXPECT_TRUE(Contains(email.bodyHtml, "events/101"));
+    EXPECT_FALSE(Contains(email.bodyHtml, "Why:"));
+}
+
 TEST(SubmissionEmailTest, AMixListsEachDate) {
     DecisionNotice notice = MakeNotice({ DbSchema::kEventsStatusApproved,
                                          DbSchema::kEventsStatusRejected,

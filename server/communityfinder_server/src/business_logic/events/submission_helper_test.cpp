@@ -20,6 +20,10 @@
 #include "db_schema/events.h"
 #include "db_schema/people.h"
 #include "db_schema/scene_tags.h"
+#include "business_logic/events/adult_event_settings.h"
+#include "db_schema/series.h"
+#include "db_schema/venue_profiles.h"
+#include "sql_util/table_helpers/venue_profiles.h"
 #include "db_schema/venues.h"
 #include "sql_util/table_helpers/admin_alerts.h"
 #include "sql_util/table_helpers/photo_test_support.h"
@@ -411,7 +415,7 @@ TEST(SubmissionHelperTest, TheHoneypotWritesNothing) {
         EXPECT_EQ(result.submissionId, 0);
         EXPECT_TRUE(result.eventIds.empty());
         EXPECT_EQ(TableHelpers::EventSubmissions(db).CountSubmissionsSince(transaction, personId, 0), 0);
-        EXPECT_TRUE(helper.GetMySubmissions(transaction, personId).empty());
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, *secrets, personId).empty());
     });
 }
 
@@ -568,7 +572,7 @@ TEST(SubmissionHelperTest, APausedSubmitWritesNothing) {
         bad.title = "x";
         EXPECT_EQ(helper.Submit(transaction, *secrets, bad, personId).errorCode, kSubmissionErrorPaused);
 
-        EXPECT_EQ(helper.GetMySubmissions(transaction, personId).size(), 1u);
+        EXPECT_EQ(helper.GetMySubmissions(transaction, *secrets, personId).size(), 1u);
         EXPECT_TRUE(helper.Withdraw(transaction, before.submissionId, personId).ok);
 
         pause.submissionsPaused = false;
@@ -641,7 +645,7 @@ TEST(SubmissionHelperTest, MySubmissionsAreNewestFirstWithEachDatesState) {
                                       kCuratorId, "curator-only note", decision).review.ok);
         ASSERT_TRUE(helper.Withdraw(transaction, newer.submissionId, personId).ok);
 
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 2u);
         EXPECT_EQ(mine[0].id, newer.submissionId);
         EXPECT_EQ(mine[1].id, older.submissionId);
@@ -722,7 +726,7 @@ TEST(SubmissionHelperTest, WithdrawKeepsACuratorsReason) {
         EXPECT_EQ(Column(SubmissionRow(transaction, db, submitted.submissionId),
                          DbSchema::kEventSubmissionsRejectReason),
                   DbSchema::kEventSubmissionsRejectReasonDuplicate);
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 1u);
         EXPECT_EQ(mine[0].dates[0].state, kSubmissionDateNotListed);
         EXPECT_EQ(mine[0].dates[1].state, kSubmissionDateWithdrawn);
@@ -853,7 +857,7 @@ TEST(SubmissionHelperTest, ABadVideoLinkNamesTheField) {
             EXPECT_FALSE(result.errorMessage.empty()) << link;
         }
         // Nothing was written.
-        EXPECT_TRUE(helper.GetMySubmissions(transaction, personId).empty());
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, *secrets, personId).empty());
     });
 }
 
@@ -907,7 +911,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
         SubmitResult submitted = helper.Submit(transaction, *secrets, request, personId);
         ASSERT_TRUE(submitted.ok) << submitted.errorCode;
         // Before the flyer: the venue has a photo, the dates don't.
-        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, personId);
+        std::vector<SubmissionView> mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 1u);
         ASSERT_EQ(mine[0].dates.size(), 2u);
         for (const SubmissionDateView& date : mine[0].dates) {
@@ -922,7 +926,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
                                       kCuratorId, "", {}).review.ok);
         ASSERT_TRUE(helper.AttachFlyer(transaction, secrets, submitted.submissionId, personId,
                                        "jpeg", TableHelpers::PhotoTest::MakeTestJpeg(64, 48)).ok);
-        mine = helper.GetMySubmissions(transaction, personId);
+        mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine[0].dates.size(), 2u);
         EXPECT_EQ(mine[0].dates[0].eventId, submitted.eventIds[0]);
         EXPECT_FALSE(mine[0].dates[0].hasPhoto);
@@ -930,7 +934,7 @@ TEST(SubmissionHelperTest, MySubmissionsSayWhichDatesHaveAPhotoAndAVideo) {
 
         // No link, no video.
         ASSERT_TRUE(helper.Submit(transaction, *secrets, MakeRequest(NowUs(transaction) + kUsPerHour), personId).ok);
-        mine = helper.GetMySubmissions(transaction, personId);
+        mine = helper.GetMySubmissions(transaction, *secrets, personId);
         ASSERT_EQ(mine.size(), 2u);
         EXPECT_FALSE(mine[0].dates[0].video.has_value());
         EXPECT_FALSE(mine[0].dates[0].hasPhoto);
@@ -1270,6 +1274,163 @@ TEST(SubmissionHelperTest, AFailedSendAlertsAndReleasesTheClaim) {
         EXPECT_FALSE(helper.SendDecisionNotice(transaction, *secrets, nullptr, *again));
         EXPECT_TRUE(Column(SubmissionRow(transaction, db, submitted.submissionId),
                            DbSchema::kEventSubmissionsDecisionNotifiedUs).empty());
+    });
+}
+
+// --- EV7: 18+ submissions ---
+
+TEST(SubmissionHelperTest, AdultIsTheBoxOrTheVenueOnEveryDate) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultSubmission", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        World world = MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        TableHelpers::VenueProfiles(db).AddProfile(transaction, {
+            { std::string(DbSchema::kVenueProfilesVenueId), StringFromInt(world.venueTwo) },
+            { std::string(DbSchema::kVenueProfilesSlug), "venue-two" },
+            { std::string(DbSchema::kVenueProfilesAdult), "true" } });
+
+        SubmissionHelper helper(db);
+        auto submit = [&](bool ticked, int64_t venueId) {
+            SubmissionRequest request = MakeRequest(NowUs(transaction), 2);
+            request.adult = ticked;
+            request.venueId = venueId;
+            return helper.Submit(transaction, *secrets, request, personId);
+        };
+        auto expectAdult = [&](const SubmitResult& result, const std::string& adult) {
+            ASSERT_TRUE(result.ok) << result.errorCode;
+            ASSERT_EQ(result.eventIds.size(), 2u);
+            for (int64_t id : result.eventIds) {
+                EXPECT_EQ(Column(EventRow(transaction, db, id), DbSchema::kEventsAdult), adult);
+            }
+        };
+        const SubmitResult plain = submit(false, world.venueOne);
+        expectAdult(plain, "f");
+        expectAdult(submit(true, world.venueOne), "t");
+        expectAdult(submit(false, world.venueTwo), "t");
+
+        // "My submissions" says which are; a date put in an 18+ series is too.
+        const int64_t seriesId = TableHelpers::Series(db).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        TableHelpers::Events(db).UpdateEvent(transaction, plain.eventIds[0], {
+            { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
+        int adultDates = 0;
+        for (const SubmissionView& view : helper.GetMySubmissions(transaction, *secrets, personId)) {
+            for (const SubmissionDateView& date : view.dates) adultDates += date.adult ? 1 : 0;
+        }
+        EXPECT_EQ(adultDates, 5);
+    });
+}
+
+// Break-it B1: an approved 18+ date has no page while the site doesn't list 18+
+// events, so "My submissions" doesn't call it listed.
+TEST(SubmissionHelperTest, AnApprovedAdultDateIsNotShownWhileAdultEventsAreOff) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AdultDateNotShown", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        SaveAdultEventSettings(*secrets, transaction, { false });
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionHelper helper(db);
+        // Three dates: 18+ and approved, approved in an 18+ series, 18+ and waiting.
+        SubmissionRequest request = MakeRequest(NowUs(transaction), 3);
+        request.adult = true;
+        const SubmitResult sent = helper.Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(sent.ok) << sent.errorCode;
+        const int64_t seriesId = TableHelpers::Series(db).AddSeries(transaction, {
+            { std::string(DbSchema::kSeriesTitle), "Rope Nights" },
+            { std::string(DbSchema::kSeriesSlug), "rope-nights" },
+            { std::string(DbSchema::kSeriesAdult), "true" } });
+        TableHelpers::Events events(db);
+        events.UpdateEvent(transaction, sent.eventIds[0], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) } });
+        events.UpdateEvent(transaction, sent.eventIds[1], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) },
+            { std::string(DbSchema::kEventsAdult), "false" },
+            { std::string(DbSchema::kEventsSeriesId), StringFromInt(seriesId) } });
+        // And one that isn't 18+, which the setting never touches.
+        const SubmitResult plain = helper.Submit(
+            transaction, *secrets, MakeRequest(NowUs(transaction)), personId);
+        ASSERT_TRUE(plain.ok) << plain.errorCode;
+        events.UpdateEvent(transaction, plain.eventIds[0], {
+            { std::string(DbSchema::kEventsStatus), std::string(DbSchema::kEventsStatusApproved) } });
+
+        auto stateOf = [&](int64_t eventId) {
+            for (const SubmissionView& view : helper.GetMySubmissions(transaction, *secrets, personId)) {
+                for (const SubmissionDateView& date : view.dates) {
+                    if (date.eventId == eventId) return date.state;
+                }
+            }
+            return std::string();
+        };
+        EXPECT_EQ(stateOf(sent.eventIds[0]), kSubmissionDateNotShown);
+        EXPECT_EQ(stateOf(sent.eventIds[1]), kSubmissionDateNotShown);
+        EXPECT_EQ(stateOf(sent.eventIds[2]), kSubmissionDateWaiting);
+        EXPECT_EQ(stateOf(plain.eventIds[0]), kSubmissionDateListed);
+
+        SaveAdultEventSettings(*secrets, transaction, { true });
+        EXPECT_EQ(stateOf(sent.eventIds[0]), kSubmissionDateListed);
+        EXPECT_EQ(stateOf(sent.eventIds[1]), kSubmissionDateListed);
+    });
+}
+
+// Break-it B2: the decision email follows the setting, as it stands when it's sent.
+TEST(SubmissionHelperTest, TheDecisionEmailLinksAnAdultDateOnlyWhileTheyAreListed) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("DecisionEmailAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        MakeWorld(transaction, db);
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionHelper helper(db);
+        SubmissionRequest request = MakeRequest(NowUs(transaction));
+        request.adult = true;
+        const SubmitResult sent = helper.Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(sent.ok) << sent.errorCode;
+        const SubmissionReviewResult result = helper.ReviewSubmission(
+            transaction, sent.submissionId, ReviewAction::Approve, kCuratorId, "", {});
+        ASSERT_TRUE(result.notice.has_value());
+
+        ::Mail::Test::TestMailHelperPtr mail = ::Mail::Test::MakeTestMailHelper();
+        const std::string link = "events/" + StringFromInt(sent.eventIds[0]) + "\"";
+        SaveAdultEventSettings(*secrets, transaction, { false });
+        EXPECT_TRUE(helper.SendDecisionNotice(transaction, *secrets, mail, *result.notice));
+        SaveAdultEventSettings(*secrets, transaction, { true });
+        EXPECT_TRUE(helper.SendDecisionNotice(transaction, *secrets, mail, *result.notice));
+        ASSERT_EQ(mail->GetMessages().size(), 2u);
+        const ::Mail::MailMessage& off = mail->GetMessages()[0];
+        EXPECT_EQ(off.GetSubject(), "Your event was approved: Sample Dance Night");
+        EXPECT_EQ(off.GetBodyHtml().find(link), std::string::npos);
+        EXPECT_EQ(off.GetBodyHtml().find("on the calendar now"), std::string::npos);
+        const ::Mail::MailMessage& on = mail->GetMessages()[1];
+        EXPECT_EQ(on.GetSubject(), "Your event is listed: Sample Dance Night");
+        EXPECT_NE(on.GetBodyHtml().find(link), std::string::npos);
+    });
+}
+
+TEST(SubmissionHelperTest, PossibleDuplicatesLeaveOutAdultEvents) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("DuplicatesLeaveOutAdult", [&](Transaction& transaction) {
+        DatabaseHelper db = testDb.GetDatabaseHelper();
+        Secrets::SecretsHelperPtr secrets = Secrets::MakeSecretsHelper(db);
+        SaveAdultEventSettings(*secrets, transaction, { true });  // even while listed
+        const int64_t personId = AddVerifiedPerson(transaction, db, "submitter@example.com");
+        SubmissionRequest request = MakeRequest(NowUs(transaction));
+        request.adult = true;
+        const int64_t startsAtUs = request.dates[0].startsAtUs;
+        const int64_t plain = AddApprovedEvent(transaction, db, request.title, startsAtUs, std::nullopt);
+        const int64_t adult = AddApprovedEvent(transaction, db, request.title, startsAtUs, std::nullopt);
+        TableHelpers::Events(db).UpdateEvent(transaction, adult, {
+            { std::string(DbSchema::kEventsAdult), "true" } });
+
+        const SubmitResult result = SubmissionHelper(db).Submit(transaction, *secrets, request, personId);
+        ASSERT_TRUE(result.ok) << result.errorCode;
+        ASSERT_EQ(result.possibleDuplicates.size(), 1u);
+        EXPECT_EQ(result.possibleDuplicates[0].eventId, plain);
     });
 }
 

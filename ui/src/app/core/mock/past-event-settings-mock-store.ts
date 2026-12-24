@@ -14,19 +14,27 @@ const VISIBLE_DAYS = {
   max: 730,
 };
 
+type PastEventValues = Pick<
+  EventSettings,
+  'archived_events_visible_days' | 'events_show_past_by_default'
+>;
+
 // The offline stand-in for the two past-event settings the server keeps in
 // config_secrets. One instance for the whole app, so a shorter window saved on
 // the settings page hides older events on the mock's public pages too.
 @Injectable({ providedIn: 'root' })
 export class PastEventSettingsMockStore {
-  private values: EventSettings = { ...DEFAULT_EVENT_SETTINGS };
+  private values: PastEventValues = {
+    archived_events_visible_days: DEFAULT_EVENT_SETTINGS.archived_events_visible_days,
+    events_show_past_by_default: DEFAULT_EVENT_SETTINGS.events_show_past_by_default,
+  };
 
   get visibleDays(): number {
     return this.values.archived_events_visible_days;
   }
 
-  // What GET /api/events/settings serves.
-  publicSettings(): EventSettings {
+  // Their part of what GET /api/events/settings serves.
+  publicSettings(): PastEventValues {
     return { ...this.values };
   }
 

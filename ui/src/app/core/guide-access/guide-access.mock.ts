@@ -11,6 +11,7 @@ import {
 } from '../mock/guide-mock-data';
 import {
   GuideEvent,
+  GuideEvents,
   GuideFreshness,
   GuideGraveyard,
   GuideNeighborhood,
@@ -215,11 +216,11 @@ export class GuideMockAccess implements GuideAccess {
     );
   }
 
-  getVenueEvents(venueId: number): Observable<GuideEvent[]> {
+  getVenueEvents(venueId: number): Observable<GuideEvents> {
     return of(this.upcomingEvents((event) => event.venue_id === venueId));
   }
 
-  getSceneEvents(sceneSlug: string): Observable<GuideEvent[]> {
+  getSceneEvents(sceneSlug: string): Observable<GuideEvents> {
     return of(this.upcomingEvents((event) => event.scene_tag_slugs.includes(sceneSlug)));
   }
 
@@ -292,9 +293,10 @@ export class GuideMockAccess implements GuideAccess {
   }
 
   // Stream A's rule: events starting in the default window, in start order.
-  private upcomingEvents(matches: (event: GuideEvent) => boolean): GuideEvent[] {
+  // None of the guide's own sample events are 18+ (EV7), so none are hidden.
+  private upcomingEvents(matches: (event: GuideEvent) => boolean): GuideEvents {
     const now = nowUs();
-    return this.data.events
+    const items = this.data.events
       .filter(
         (event) =>
           event.starts_at_us >= now &&
@@ -303,5 +305,6 @@ export class GuideMockAccess implements GuideAccess {
       )
       .sort((a, b) => a.starts_at_us - b.starts_at_us || a.id - b.id)
       .map((event) => structuredClone(event));
+    return { items, adult_hidden: false };
   }
 }

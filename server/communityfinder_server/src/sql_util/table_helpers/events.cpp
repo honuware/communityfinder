@@ -44,10 +44,13 @@ const std::string kSqlCountPendingSubmittedBy =
     " AND e.status = $2";
 
 // $1 is a Postgres text array literal, "{"pending","approved"}". Served by
-// events_status_starts_at_idx.
+// events_status_starts_at_idx. $4: whether 18+ events are listed. An event is
+// 18+ when its own flag or its series' is set (EV7).
 constexpr std::string_view kSqlGetStartingBetween =
-    "SELECT * FROM events "
+    "SELECT * FROM events e "
     "WHERE status = ANY($1::text[]) AND starts_at_us >= $2 AND starts_at_us < $3 "
+    "AND ($4::boolean OR NOT (e.adult OR EXISTS ("
+    "SELECT 1 FROM series s WHERE s.id = e.series_id AND s.adult))) "
     "ORDER BY starts_at_us ASC, id ASC";
 
 // $2 the cutoff, $3 the no-end duration. The starts_at_us bound keeps
@@ -60,11 +63,13 @@ constexpr std::string_view kSqlGetEndedBefore =
 
 // $1 a text array literal, $2 the start bound, $3 the earliest end, $4 the
 // no-end duration. Newest first; events_status_starts_at_idx serves the
-// status and start bound.
+// status and start bound. $5 as $4 above.
 constexpr std::string_view kSqlGetStartedBeforeEndingSince =
-    "SELECT * FROM events "
+    "SELECT * FROM events e "
     "WHERE status = ANY($1::text[]) AND starts_at_us < $2 "
     "AND COALESCE(ends_at_us, starts_at_us + $4) >= $3 "
+    "AND ($5::boolean OR NOT (e.adult OR EXISTS ("
+    "SELECT 1 FROM series s WHERE s.id = e.series_id AND s.adult))) "
     "ORDER BY starts_at_us DESC, id DESC";
 
 // Served by events_status_starts_at_idx.
@@ -206,25 +211,26 @@ int64_t Events::CountPendingSubmittedBy(Transaction& transaction, int64_t person
 
 KeyValueTableArray Events::GetEventsStartingBetween(
     Transaction& transaction, int64_t fromUs, int64_t toUs,
-    const std::vector<std::string_view>& statuses) const {
+    const std::vector<std::string_view>& statuses, AdultVisibility visibility) const {
     if (statuses.empty()) {
         return {};
     }
     return transaction.RunSqlStatementReturningKeyValueTableArray(
         std::string(kSqlGetStartingBetween), TextArrayLiteral(statuses),
-        StringFromInt(fromUs), StringFromInt(toUs));
+        StringFromInt(fromUs), StringFromInt(toUs), ListsAdult(visibility) ? "true" : "false");
 }
 
 KeyValueTableArray Events::GetStartedBeforeEndingSince(
     Transaction& transaction, int64_t startedBeforeUs, int64_t endingSinceUs,
-    int64_t defaultDurationUs, const std::vector<std::string_view>& statuses) const {
+    int64_t defaultDurationUs, const std::vector<std::string_view>& statuses,
+    AdultVisibility visibility) const {
     if (statuses.empty()) {
         return {};
     }
     return transaction.RunSqlStatementReturningKeyValueTableArray(
         std::string(kSqlGetStartedBeforeEndingSince), TextArrayLiteral(statuses),
         StringFromInt(startedBeforeUs), StringFromInt(endingSinceUs),
-        StringFromInt(defaultDurationUs));
+        StringFromInt(defaultDurationUs), ListsAdult(visibility) ? "true" : "false");
 }
 
 KeyValueTableArray Events::GetApprovedEndedBefore(

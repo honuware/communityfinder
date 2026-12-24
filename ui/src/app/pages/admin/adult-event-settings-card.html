@@ -1,0 +1,19 @@
+<mat-card appearance="outlined" class="adult-event-settings">
+  <h2 class="adult-event-settings__title">18+ events</h2>
+  @if (loading()) {
+    <mat-progress-spinner mode="indeterminate" diameter="36" />
+  } @else if (failed()) {
+    <p class="adult-event-settings__error">The setting couldn't be loaded. Please try again.</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-checkbox formControlName="listed">List 18+ events</mat-checkbox>
+      <p class="adult-event-settings__hint">
+        When this is off, events marked 18+ aren't public anywhere.
+      </p>
+      @if (error()) {
+        <p class="adult-event-settings__error">{{ error() }}</p>
+      }
+      <button mat-flat-button type="submit" [disabled]="!changed() || saving()">Save</button>
+    </form>
+  }
+</mat-card>

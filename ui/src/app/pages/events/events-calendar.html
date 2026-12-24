@@ -43,6 +43,10 @@
     </p>
   }
 
+  @if (adultHidden()) {
+    <app-adult-hidden-note />
+  }
+
   <div class="calendar__grid">
     @for (weekday of weekdays; track weekday) {
       <div class="calendar__weekday" aria-hidden="true">{{ weekday }}</div>
@@ -67,7 +71,11 @@
               [routerLink]="eventPath(event)"
             >
               <span class="calendar__event-time">{{ eventTime(event) }}</span>
-              {{ event.title }}
+              <!-- Before the title: the chip cuts a long title off, and the mark has to stay. -->
+              @if (event.adult) {
+                <app-adult-badge />
+              }
+              <span class="calendar__event-title">{{ event.title }}</span>
             </a>
           }
         </div>

@@ -5,6 +5,8 @@ import { AuthService } from '@honuware/ui/auth';
 import type { AuthData } from '@honuware/ui/auth';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { BehaviorSubject, of } from 'rxjs';
+import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
+import { AdultEventsMockStore } from '../../core/mock/adult-events-mock-store';
 import { AccountPage } from './account';
 
 // The real AuthService reads from the mock auth access, which starts logged-out.
@@ -45,6 +47,7 @@ describe('AccountPage', () => {
         provideHonuwareAccessMock(),
         provideNoopAnimations(),
         provideRouter([]),
+        provideCommunityAccess(true),
         { provide: AuthService, useValue: authStub },
       ],
     }).compileComponents();
@@ -72,5 +75,15 @@ describe('AccountPage', () => {
       'Bendixen',
       'masonbendixen@gmail.com',
     );
+  });
+
+  // EV7.
+  it('holds the 18+ events card, shown once the site lists them', () => {
+    const card = () => fixture.nativeElement.querySelector('app-adult-events-card #adult-events');
+    expect(card()).toBeNull();
+    TestBed.inject(AdultEventsMockStore).listed = true;
+    fixture = TestBed.createComponent(AccountPage);
+    fixture.detectChanges();
+    expect(card()?.textContent).toContain("I'm 18 or older and want to see 18+ events");
   });
 });

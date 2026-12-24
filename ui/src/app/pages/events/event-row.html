@@ -6,7 +6,12 @@
   </a>
   <div class="event-row__body">
     <div class="event-row__when">{{ when() }}</div>
-    <a class="event-row__title" [routerLink]="pagePath()">{{ event().title }}</a>
+    <div>
+      <a class="event-row__title" [routerLink]="pagePath()">{{ event().title }}</a>
+      @if (event().adult) {
+        <app-adult-badge />
+      }
+    </div>
     @if (place() || neighborhood()) {
       <div class="event-row__place">
         @if (place()) {

@@ -26,6 +26,7 @@
 #include "db_schema/event_sources.h"
 #include "db_schema/event_submissions.h"
 #include "db_schema/events.h"
+#include "db_schema/adult_event_opt_ins.h"
 #include "db_schema/feedback_email_paces.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
@@ -198,6 +199,8 @@ void PopulateVocabularies(
 void PopulateAdminMetadata(
     Transaction& transaction, DatabaseHelper databaseHelper) {
     for (std::string_view table : AppTableCreationOrder()) {
+        // EV7: who turned on 18+ events is private, so no admin page may open it.
+        if (table == DbSchema::kAdultEventOptInsTable) continue;
         MakeAddRowLambda(
             transaction, databaseHelper, DbSchema::kAdminTopLevelTablesTable)(
             { DbPair(DbSchema::kAdminTopLevelTablesName, table) });
@@ -244,6 +247,9 @@ void PopulateAdminMetadata(
             "A YouTube or Vimeo video, written as https://www.youtube.com/watch?v=… "
             "or https://vimeo.com/…; leave empty for none. Other forms are refused "
             "here; the events editor converts a pasted link for you.";
+        constexpr std::string_view kAdultEventHint =
+            "Nudity, sex, kink, or an adult venue's own event. A 21+ bar night or a "
+            "drag show isn't 18+ by itself.";
         constexpr std::string_view kSortOrderHint =
             "Lower numbers list first (seeded in steps of 10)";
 
@@ -295,6 +301,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesKind, "Kind", "ics_feed | venue_site | ticketing_org | aggregator | editorial_monitor | submission | social", "text", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVenueId, "Venue", "The venue this source covers, when it covers exactly one (venues.id)", "number", "false");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesEnabled, "Enabled", "Whether the scanner reads this source", "bool", "true", "", kCheckedByDefault);
+        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult, "18+ by default", "New events from here start as 18+.", "bool", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesScanHints, "Scan Hints", "Notes for the scanner: what to read and what to skip", "text", "false");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVolatilityTier, "Scan Cadence", "weekly | monthly | quarterly | semiannual | annual: how often to re-scan", "text", "true");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesLastScannedAtUs, "Last Scanned", "When the scanner last read this source", "date", "false", "true");
@@ -308,6 +315,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesCadenceText, "Cadence", "How it recurs, in words, e.g. 2nd Saturdays. Display only; it does not create events.", "text", "false");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesUrl, "Website", "The series' own page", "text", "false");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVideoUrl, "Video", kVideoUrlHint, "text", "false");
+        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesAdult, "18+", kAdultEventHint, "bool", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVenueId, "Venue", "Where it usually happens (venues.id); leave empty if it moves around", "number", "false");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesStatus, "Status", "open | closed | moved | seasonal | unverified. Close a series rather than deleting it — deleting also deletes all its events.", "text", "true");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesLastVerifiedAtUs, "Verified", "When a person last confirmed the series is still running as described. Set it only when you have checked; routine edits leave it alone.", "date", "false");
@@ -335,6 +343,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsUrl, "Website", "The event page or tickets", "text", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsCostText, "Cost", "As stated, e.g. Free, or $10–20 sliding scale", "text", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsVideoUrl, "Video", kVideoUrlHint, "text", "false");
+        AddRow(DbSchema::kEventsTable, DbSchema::kEventsAdult, "18+", kAdultEventHint, "bool", "true");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSourceId, "Source", "The source it was ingested from (event_sources.id); empty for hand-entered events", "number", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSeriesId, "Series", "The series this is an instance of (series.id); empty for a one-off", "number", "false");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsExternalKey, "External Key", "The source's own id for this item, set by the ingest. Leave empty for hand-entered events.", "text", "false");
@@ -612,6 +621,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesKind, "Kind");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVenueId, "Venue");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesEnabled, "Enabled");
+        AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesDefaultAdult, "18+ by default");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesScanHints, "Scan Hints");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesVolatilityTier, "Scan Cadence");
         AddRow(DbSchema::kEventSourcesTable, DbSchema::kEventSourcesLastScannedAtUs, "Last Scanned");
@@ -626,6 +636,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesCadenceText, "Cadence");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesUrl, "Website");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVideoUrl, "Video");
+        AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesAdult, "18+");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesVenueId, "Venue");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesStatus, "Status");
         AddRow(DbSchema::kSeriesTable, DbSchema::kSeriesLastVerifiedAtUs, "Verified");
@@ -654,6 +665,7 @@ void PopulateAdminMetadata(
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsUrl, "Website");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsCostText, "Cost");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsVideoUrl, "Video");
+        AddRow(DbSchema::kEventsTable, DbSchema::kEventsAdult, "18+");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSourceId, "Source");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsSeriesId, "Series");
         AddRow(DbSchema::kEventsTable, DbSchema::kEventsExternalKey, "External Key");
@@ -1175,6 +1187,9 @@ const std::vector<std::string_view>& AppTableCreationOrder() {
         DbSchema::kListingReportsTable,
         DbSchema::kListingClaimsTable,
         DbSchema::kFeedbackEmailPacesTable,
+        // EV7 — who turned on 18+ events. On no admin list, on purpose: only the
+        // person may read or change it (db_schema/adult_event_opt_ins.h).
+        DbSchema::kAdultEventOptInsTable,
     };
     return tables;
 }

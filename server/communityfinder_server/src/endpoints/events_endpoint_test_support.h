@@ -78,6 +78,10 @@ struct SampleSubmission {
 SampleSubmission AddSubmission(Transaction& transaction, TestDatabaseUtil& testDb,
                                EndpointTestHelper& helper, int64_t personId, int dateCount);
 
+// EV7: marks an event 18+, and turns the site's List 18+ events switch on or off.
+void MarkAdult(Transaction& transaction, DatabaseHelper databaseHelper, int64_t eventId);
+void ListAdultEvents(Transaction& transaction, EndpointTestHelper& helper, bool listed);
+
 // One request through the routes; `query` is "a=1&b=2" without the "?". Shuts
 // the thread pool down before returning: an endpoint's async writes re-enter
 // the test's connection otherwise (CLAUDE.md).

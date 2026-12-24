@@ -36,6 +36,7 @@ function date(
     state,
     has_photo: false,
     video: null,
+    adult: false,
     ...fields,
   };
 }
@@ -152,6 +153,13 @@ describe('MySubmissionsPage', () => {
       ['See it', '/events/53'],
     ]);
     expect(card(element, 3).querySelector('.my-submissions__date a')).toBeNull();
+  });
+
+  // Break-it B1: its page would say the event wasn't found.
+  it("doesn't call an approved 18+ date listed, or link it, while the site doesn't show it", () => {
+    const { element } = render([submission(6, [date(61, 'not_shown', 0, { adult: true })])]);
+    expect(states(element, 6)).toEqual(["Approved. 18+ events aren't listed here right now"]);
+    expect(card(element, 6).querySelector('.my-submissions__date a')).toBeNull();
   });
 
   it('says why one was not listed, with the curator’s message', () => {
@@ -486,5 +494,13 @@ describe('MySubmissionsPage', () => {
       expect(element.querySelectorAll('.my-submissions__flyer').length).toBe(0);
       expect(element.querySelectorAll('[role="alertdialog"]').length).toBe(1);
     });
+  });
+
+  // EV7.
+  it('marks an 18+ submission', async () => {
+    const adult = submission(9, [date(90, 'waiting'), date(91, 'waiting', 0, { adult: true })]);
+    const { element } = await render([adult, submission(8, [date(81, 'waiting')])]);
+    expect(element.querySelector('[data-id="9"] .adult-badge')?.textContent).toBe('18+');
+    expect(element.querySelector('[data-id="8"] .adult-badge')).toBeNull();
   });
 });

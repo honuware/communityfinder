@@ -3,14 +3,21 @@
 # adds the events → calendar-entry mapping for the ICS endpoints. EV3 §3 adds
 # the public submission pipeline: its helper, decision email and rate-limit
 # settings. EV4 §10 adds the past-events settings. CM3 adds the video-link
-# parser, the gallery and its cap, and the per-row photo visibility rule.
+# parser, the gallery and its cap, and the per-row photo visibility rule. EV7
+# adds the 18+ switch and the one rule for where an event may appear.
 target_sources(communityfinder_core PRIVATE
+    adult_event_settings.h
+    adult_event_settings.cpp
     event_gallery_helper.h
     event_gallery_helper.cpp
     event_helper.h
     event_helper.cpp
     event_ical.h
     event_ical.cpp
+    event_visibility.h
+    event_visibility.cpp
+    event_preferences.h
+    event_preferences.cpp
     events_key_value_table.h
     events_key_value_table.cpp
     gallery_settings.h
@@ -32,9 +39,11 @@ target_sources(communityfinder_core PRIVATE
 )
 
 target_sources(communityfinder_test_cases PUBLIC
+    adult_event_settings_test.cpp
     event_gallery_helper_test.cpp
     event_helper_test.cpp
     event_ical_test.cpp
+    event_visibility_test.cpp
     events_key_value_table_test.cpp
     gallery_settings_test.cpp
     past_event_settings_test.cpp

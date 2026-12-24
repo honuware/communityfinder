@@ -157,4 +157,43 @@ describe('PageMeta', () => {
     expect(cut.length).toBeLessThanOrEqual(160);
     expect(cut.endsWith('word…')).toBe(true);
   });
+
+  // EV7.
+  it("says only that it's 18+ on an 18+ event or series, and the next page clears it", () => {
+    const { pageMeta, document } = setUp();
+    const robots = () => document.head.querySelector('meta[name="robots"]')?.getAttribute('content');
+    pageMeta.setEventPage(event(), PHOTO);
+    pageMeta.setEventPage(event({ adult: true }), PHOTO, [PHOTO]);
+    const siteName = document.title.replace('18+ event | ', '');
+    expect(document.title).toBe(`18+ event | ${siteName}`);
+    expect(robots()).toBe('noindex');
+    expect(head(document)).toEqual({
+      title: document.title,
+      description: null,
+      canonical: null,
+      ogTitle: null,
+      ogDescription: null,
+      ogUrl: null,
+      ogType: null,
+      ogSiteName: null,
+      ogImage: null,
+      twitterCard: null,
+      jsonLd: null,
+      canonicalCount: 0,
+      descriptionCount: 0,
+    });
+    expect(document.head.innerHTML).not.toContain('Leather Night');
+
+    pageMeta.setAdultPage('series');
+    expect(document.title).toBe(`18+ series | ${siteName}`);
+
+    pageMeta.setEventPage(event());
+    expect(robots()).toBeUndefined();
+
+    expect(head(document).description).toContain('Dress code');
+
+    pageMeta.setAdultPage('event');
+    pageMeta.reset();
+    expect(robots()).toBeUndefined();
+  });
 });
