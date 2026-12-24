@@ -103,7 +103,9 @@ function emptyRequiredLabels(failed: FailedCreate, schema: DatabaseSchema): stri
 
 /**
  * A failed Create, in words. The server's 500 never says what was wrong, so the
- * required fields left empty are read from the form's own schema.
+ * required fields left empty are read from the form's own schema. The schema
+ * doesn't say which of them the database has a default for (an organization's
+ * Status), so an empty field is never given as the only possible reason.
  */
 export function createProblem(failed: FailedCreate, schema: DatabaseSchema): string {
   if (failed.status === 401 || failed.status === 403) {
@@ -115,9 +117,14 @@ export function createProblem(failed: FailedCreate, schema: DatabaseSchema): str
   if (failed.status === 0) {
     return "The server didn't answer, so this may not have been created. Check the table before you try again.";
   }
+  const badValue =
+    "one of the values isn't allowed, or another row already has it (a slug, for example).";
   const empty = emptyRequiredLabels(failed, schema);
   if (empty.length > 0) {
-    return `Nothing was created. Required, and still empty: ${empty.join(', ')}.`;
+    return (
+      `Nothing was created. Required, and still empty: ${empty.join(', ')}. ` +
+      `Some fields are filled in for you when left empty, so if that isn't why, ${badValue}`
+    );
   }
-  return "Nothing was created. One of the values isn't allowed, or another row already has it (a slug, for example).";
+  return `Nothing was created: ${badValue}`;
 }

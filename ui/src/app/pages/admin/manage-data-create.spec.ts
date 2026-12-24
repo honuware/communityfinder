@@ -38,8 +38,9 @@ function column(name: string, extra: Partial<ColumnDataInfo> = {}): ColumnDataIn
   return all as unknown as ColumnDataInfo;
 }
 
-// An organization as the server describes one: Kind must be chosen, and so says
-// its column info.
+// An organization as the server describes one: Kind, Status and Re-check Cadence
+// are all marked required. The database has a default for the last two, which
+// nothing here says.
 const SCHEMA: DatabaseSchema = {
   ...ADMIN_MOCK_SCHEMA,
   root_tables: ['organizations'],
@@ -60,6 +61,18 @@ const SCHEMA: DatabaseSchema = {
           required: true,
           html_input_type: 'enum',
           enum_values: ['club-hobby', 'sports-league'],
+        }),
+        column('status', {
+          label: 'Status',
+          required: true,
+          html_input_type: 'enum',
+          enum_values: ['open', 'closed'],
+        }),
+        column('volatility_tier', {
+          label: 'Re-check Cadence',
+          required: true,
+          html_input_type: 'enum',
+          enum_values: ['monthly', 'annual'],
         }),
         column('mood', {
           label: 'Mood',
@@ -121,6 +134,18 @@ async function openNewOrganization(answer: () => Observable<void>) {
       box.dispatchEvent(new Event('input'));
       await settle();
     },
+    choose: async (label: string, option: string) => {
+      const field = Array.from(page.querySelectorAll('hw-simple-enum mat-form-field')).find(
+        (each) => text(each.querySelector('mat-label')) === label,
+      )!;
+      field.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+      await settle();
+      // The options open in an overlay, outside the page.
+      Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+        .find((each) => text(each) === option)!
+        .click();
+      await settle();
+    },
     create: async () => {
       Array.from(page.querySelectorAll('button'))
         .find((button) => text(button) === 'Create')!
@@ -129,6 +154,10 @@ async function openNewOrganization(answer: () => Observable<void>) {
     },
   };
 }
+
+const OTHER_REASONS =
+  "Some fields are filled in for you when left empty, so if that isn't why, one of the values " +
+  "isn't allowed, or another row already has it (a slug, for example).";
 
 const refusal = (status: number) => () => throwError(() => ({ status }));
 
@@ -142,7 +171,26 @@ describe('Create on Manage Data', () => {
     await page.create();
     expect(page.sent.length).toBe(1);
     expect(page.sent[0]['name']).toBe('Replay Org');
-    expect(page.alert()).toBe('Nothing was created. Required, and still empty: Kind.');
+    expect(page.alert()).toBe(
+      'Nothing was created. Required, and still empty: Kind, Status, Re-check Cadence. ' +
+        OTHER_REASONS,
+    );
+  });
+
+  // The review of B1's fix: the add fails on the slug, and the message blamed
+  // the two dropdowns the database fills in itself.
+  it('says a slug may be taken when only dropdowns with a default are left alone', async () => {
+    const page = await openNewOrganization(refusal(500));
+    await page.fill('name', 'Replay Org');
+    await page.fill('slug', 'already-taken');
+    await page.choose('Kind', 'club-hobby');
+    await page.create();
+    expect(page.sent).toEqual([
+      { name: 'Replay Org', slug: 'already-taken', org_kind: 'club-hobby' },
+    ]);
+    expect(page.alert()).toContain('another row already has it (a slug, for example)');
+    expect(page.alert()).toContain('filled in for you when left empty');
+    expect(page.alert()).not.toContain('Kind');
   });
 
   it('says the sign-in may have ended when the add is refused', async () => {
@@ -190,13 +238,23 @@ describe('createProblem', () => {
 
   it('names every required field left empty, but no box or read-only one', () => {
     expect(createProblem(failed(500, { slug: '' }), SCHEMA)).toBe(
-      'Nothing was created. Required, and still empty: Name, Slug, Kind.',
+      'Nothing was created. Required, and still empty: Name, Slug, Kind, Status, ' +
+        `Re-check Cadence. ${OTHER_REASONS}`,
     );
   });
 
   it('points at the values when nothing required is empty', () => {
-    const value = { name: 'A', slug: 'a', org_kind: 'club-hobby' };
-    expect(createProblem(failed(500, value), SCHEMA)).toContain('another row already has it');
+    const value = {
+      name: 'A',
+      slug: 'a',
+      org_kind: 'club-hobby',
+      status: 'open',
+      volatility_tier: 'annual',
+    };
+    expect(createProblem(failed(500, value), SCHEMA)).toBe(
+      "Nothing was created: one of the values isn't allowed, or another row already has it " +
+        '(a slug, for example).',
+    );
   });
 
   it("does not say nothing was created when the server didn't answer", () => {
