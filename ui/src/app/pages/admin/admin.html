@@ -38,8 +38,8 @@
     <router-outlet />
   </div>
 
-  <!-- Under the form, beside the Create button that was just pressed. -->
-  @if (createProblem()) {
-    <p class="admin__problem" role="alert">{{ createProblem() }}</p>
+  <!-- Under the form, beside the Create or Update button that was just pressed. -->
+  @if (createProblem() || updateProblem(); as problem) {
+    <p class="admin__problem" role="alert">{{ problem }}</p>
   }
 </div>
