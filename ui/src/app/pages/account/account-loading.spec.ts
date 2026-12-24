@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { NEVER, Observable, of } from 'rxjs';
+import { provideCommunityAccess } from '../../core/community-access/community-access.providers';
 import { EVENT_SUBMISSIONS_ACCESS } from '../../core/event-submissions-access/event-submissions-access';
 import { FEEDBACK_ACCESS } from '../../core/feedback-access/feedback-access';
 import { MyListings } from './my-listings';
@@ -17,6 +18,7 @@ function render(component: Type<unknown>, reply: Observable<unknown[]>): HTMLEle
       provideRouter([]),
       provideNoopAnimations(),
       ...provideHonuwareAccessMock(),
+      provideCommunityAccess(true),
       { provide: FEEDBACK_ACCESS, useValue: { getMyReports: get, getMyClaims: get } },
       { provide: EVENT_SUBMISSIONS_ACCESS, useValue: { getMine: get } },
     ],
