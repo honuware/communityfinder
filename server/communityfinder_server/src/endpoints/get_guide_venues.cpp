@@ -120,6 +120,7 @@ Json::Value GetGuideVenueDetail(
         }
         result = Json::Value(Json::JsonObject{
             { "venue", GuideVenueToJson(detail->venue) },
+            { "has_photo", Json::Value(detail->hasPhoto) },
             { "links", GuideLinksToJson(detail->links) },
         });
         resp.code = 200;

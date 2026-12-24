@@ -8,7 +8,9 @@
 #include "business_logic/auth/server_config.h"
 #include "db_schema/freshness.h"
 #include "db_schema/guide_links.h"
+#include "db_schema/venues.h"
 #include "endpoints/guide_endpoint_test_support.h"
+#include "sql_util/table_helpers/photo_test_support.h"
 
 // GD2 §4.3 — GET /api/guide/venues and /api/guide/venues/<slug>, signed out.
 namespace Endpoints {
@@ -105,6 +107,27 @@ TEST(GetGuideVenuesTest, AVenuePageServesAnyStatusWithItsLinks) {
         EXPECT_TRUE(closedBody["links"].GetArray().empty());
 
         EXPECT_EQ(Get(helper, "/api/guide/venues/no-such-venue").code, 404);
+    });
+    Auth::ServerConfig::Shutdown();
+}
+
+TEST(GetGuideVenuesTest, AVenuePageSaysWhetherThereIsAPhotoToAskFor) {
+    Auth::ServerConfig::Shutdown();
+    Auth::ServerConfig::InitializeTestMode();
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("AVenuePageSaysWhetherThereIsAPhotoToAskFor", [&](Transaction& transaction) {
+        EndpointTestHelper helper(transaction, testDb);
+        World world = MakeWorld(transaction, testDb.GetDatabaseHelper());
+        TableHelpers::PhotoTest::AttachTestPhoto(
+            transaction, testDb.GetDatabaseHelper(), DbSchema::kVenuesTable, world.exampleBar);
+
+        crow::response pictured = Get(helper, "/api/guide/venues/example-bar");
+        ASSERT_EQ(pictured.code, 200) << pictured.body;
+        EXPECT_TRUE(Json::Value::FromText(pictured.body)["has_photo"].Get<bool>());
+
+        crow::response bare = Get(helper, "/api/guide/venues/closed-bar");
+        ASSERT_EQ(bare.code, 200) << bare.body;
+        EXPECT_FALSE(Json::Value::FromText(bare.body)["has_photo"].Get<bool>());
     });
     Auth::ServerConfig::Shutdown();
 }

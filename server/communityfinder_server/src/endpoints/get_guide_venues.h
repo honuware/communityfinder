@@ -24,7 +24,8 @@ Json::Value GetGuideVenues(
 
 // GET /api/guide/venues/<string> — one venue page by its profile's slug, any
 // status (a closed venue's page is its graveyard entry), with its links.
-// Responds {"venue": {…}, "links": […]}; 404 for an unknown slug.
+// Responds {"venue": {…}, "has_photo": true|false, "links": […]}; 404 for an
+// unknown slug. The page asks for the venue's photo only when has_photo is true.
 Json::Value GetGuideVenueDetail(
     EndpointAuthHelper& endpointAuthHelper,
     const crow::request& req,
