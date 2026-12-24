@@ -9,7 +9,7 @@
 </p>
 
 @if (load().loading) {
-  <mat-progress-spinner mode="indeterminate" diameter="36" />
+  <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
 } @else if (load().failed) {
   <p class="guide-page__empty">The services couldn't be loaded. Please try again in a moment.</p>
 } @else if (!groups().length) {

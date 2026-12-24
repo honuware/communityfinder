@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { AuthService } from '@honuware/ui/auth';
 import { FEEDBACK_ACCESS, FeedbackSummary } from '../../core/feedback-access/feedback-access';
 import { AdminDashboard } from './admin-dashboard';
@@ -96,6 +96,16 @@ describe('AdminDashboard', () => {
     );
     expect(failed.element.querySelector('a[href="/admin/feedback"]')).not.toBeNull();
     expect(failed.element.querySelector('.admin-dashboard__count')).toBeNull();
+  });
+
+  // The count comes in after the tiles, and pushed the ones below it down.
+  it("keeps the count's line on the Feedback tile, and no other, while it loads", () => {
+    const { element } = render(CURATOR, NEVER);
+    const lines = element.querySelectorAll('.admin-dashboard__count-line');
+    expect(lines.length).toBe(1);
+    expect(lines[0].closest('a')?.getAttribute('href')).toBe('/admin/feedback');
+    expect(getComputedStyle(lines[0]).minHeight).toBe('24px');
+    expect(element.querySelector('.admin-dashboard__count')).toBeNull();
   });
 
   // CM3 Phase 2 §12.5; AD1: the curator editors, and no Manage Data.

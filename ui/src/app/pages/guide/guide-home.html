@@ -6,7 +6,7 @@
 
 <h2 class="guide-page__section-title">Scenes</h2>
 @if (load().loading) {
-  <mat-progress-spinner mode="indeterminate" diameter="36" />
+  <mat-progress-spinner class="page-loading" mode="indeterminate" diameter="36" />
 } @else if (load().failed) {
   <p class="guide-page__empty">The scenes couldn't be loaded. Please try again in a moment.</p>
 } @else {
@@ -41,25 +41,28 @@
   }
 }
 
-<h2 class="guide-page__section-title">Sections</h2>
-<ul class="guide-page__tiles guide-home__sections">
-  @for (section of sections; track section.path) {
-    <li>
-      <a class="guide-page__tile" [routerLink]="section.path">
-        <span class="guide-page__tile-name">{{ section.label }}</span>
-      </a>
-    </li>
-  }
-</ul>
+<!-- These wait for the scenes above them, or they'd jump down the page as those came in. -->
+@if (!load().loading) {
+  <h2 class="guide-page__section-title">Sections</h2>
+  <ul class="guide-page__tiles guide-home__sections">
+    @for (section of sections; track section.path) {
+      <li>
+        <a class="guide-page__tile" [routerLink]="section.path">
+          <span class="guide-page__tile-name">{{ section.label }}</span>
+        </a>
+      </li>
+    }
+  </ul>
 
-<h2 class="guide-page__section-title">Directories</h2>
-<ul class="guide-page__tiles guide-home__directories">
-  @for (directory of directories; track directory.path) {
-    <li>
-      <a class="guide-page__tile" [routerLink]="directory.path">
-        <span class="guide-page__tile-name">{{ directory.label }}</span>
-        <span class="guide-page__tile-note">{{ directory.note }}</span>
-      </a>
-    </li>
-  }
-</ul>
+  <h2 class="guide-page__section-title">Directories</h2>
+  <ul class="guide-page__tiles guide-home__directories">
+    @for (directory of directories; track directory.path) {
+      <li>
+        <a class="guide-page__tile" [routerLink]="directory.path">
+          <span class="guide-page__tile-name">{{ directory.label }}</span>
+          <span class="guide-page__tile-note">{{ directory.note }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+}

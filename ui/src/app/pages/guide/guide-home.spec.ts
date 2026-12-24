@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { throwError } from 'rxjs';
+import { NEVER, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { GuideMockAccess } from '../../core/guide-access/guide-access.mock';
 import { link, openGuide, text, texts, useGuideTestClock } from './guide-testing';
@@ -60,6 +60,15 @@ describe('GuideHomePage', () => {
         anchor.getAttribute('href'),
       ),
     ).toEqual(['/guide/venues', '/guide/orgs', '/guide/neighborhoods', '/guide/graveyard']);
+  });
+
+  // They sat under the spinner and jumped down the page as the scenes came in.
+  it('shows the sections and directories only once the scenes above them are in', async () => {
+    vi.spyOn(GuideMockAccess.prototype, 'getScenes').mockReturnValue(NEVER);
+    const { element } = await openGuide('/guide');
+    expect(text(element.querySelector('h1'))).toBe('Guide');
+    expect(element.querySelector('.guide-home__sections')).toBeNull();
+    expect(element.querySelector('.guide-home__directories')).toBeNull();
   });
 
   it("still links everywhere when the scenes can't be loaded", async () => {

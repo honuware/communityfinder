@@ -6,6 +6,12 @@
     max-width: none;
   }
 
+  // What's under "Coming up" waits for its events, or it'd jump down the page
+  // as they came in.
+  app-guide-upcoming-events.page-loading ~ * {
+    display: none;
+  }
+
   .guide-page__back {
     margin-bottom: 4px;
   }

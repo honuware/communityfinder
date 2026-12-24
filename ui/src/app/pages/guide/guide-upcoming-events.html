@@ -24,10 +24,10 @@
     @if (upcoming.adult_hidden) {
       <app-adult-hidden-note />
     }
-  }
-  @if (sceneSlug(); as scene) {
-    <a class="guide-upcoming__all" routerLink="/events" [queryParams]="{ scene }">
-      All upcoming events in this scene →
-    </a>
+    @if (sceneSlug(); as scene) {
+      <a class="guide-upcoming__all" routerLink="/events" [queryParams]="{ scene }">
+        All upcoming events in this scene →
+      </a>
+    }
   }
 </section>

@@ -22,6 +22,10 @@ export class App {
   // built again as a signed-out visitor's, so none stays on screen or in memory.
   readonly outlets = signal([0]);
 
+  // Whether a page has opened yet. The footer waits for the first one: over an
+  // empty page it sat in view, then jumped down once the page came in.
+  readonly routed = signal(false);
+
   constructor() {
     const router = inject(Router);
     inject(AuthService)
