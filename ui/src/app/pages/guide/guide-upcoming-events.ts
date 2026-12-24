@@ -18,6 +18,9 @@ import { AdultHiddenNote } from '../../shared/components/adult-hidden-note/adult
   imports: [RouterLink, AdultBadge, AdultHiddenNote],
   templateUrl: './guide-upcoming-events.html',
   styleUrl: './guide-upcoming-events.scss',
+  // The site's footer waits for the events (app.scss), and so does the rest of
+  // the page under this list (guide-shell.scss).
+  host: { '[class.page-loading]': '!upcoming()' },
 })
 export class GuideUpcomingEvents {
   private access = inject(GUIDE_ACCESS);
