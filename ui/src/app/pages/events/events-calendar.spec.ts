@@ -103,6 +103,23 @@ describe('EventsCalendarPage', () => {
     );
   });
 
+  it('mutes the day numbers of the months either side by color, never by fading them', async () => {
+    // Mon Aug 31 opens September's grid; make it today, to see the two styles meet.
+    vi.setSystemTime(new Date(pacificWallClockToUs(2026, 8, 31, 12) / 1000));
+    const { element } = await open('/events/calendar?month=2026-09');
+    const digitStyle = (key: string) =>
+      getComputedStyle(element.querySelector(`[data-day="${key}"] .calendar__day-digit`)!);
+    const opacity = (key: string) => Number(digitStyle(key).opacity || '1');
+
+    expect(digitStyle('2026-10-01').color).toBe('var(--mat-sys-on-surface-variant)');
+    expect(opacity('2026-10-01')).toBe(1);
+    expect(digitStyle('2026-09-15').color).not.toBe('var(--mat-sys-on-surface-variant)');
+
+    // Today keeps its own white on plum, outside the month too.
+    expect(digitStyle('2026-08-31').color).toBe('var(--mat-sys-on-primary)');
+    expect(opacity('2026-08-31')).toBe(1);
+  });
+
   it('steps month to month in the URL, back no further than this one', async () => {
     const { harness, element } = await open('/events/calendar');
     const router = TestBed.inject(Router);
