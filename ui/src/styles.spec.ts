@@ -74,6 +74,14 @@ describe('the site styles', () => {
       expect(style.getPropertyValue('--mat-button-protected-label-text-color')).toBe(
         'var(--mat-sys-on-primary)',
       );
+      // The tint on hover and focus, and the ripple on a press: plum on plum
+      // wouldn't show.
+      expect(style.getPropertyValue('--mat-button-protected-state-layer-color')).toBe(
+        'var(--mat-sys-on-primary)',
+      );
+      expect(style.getPropertyValue('--mat-button-protected-ripple-color')).toBe(
+        'color-mix(in srgb, var(--mat-sys-on-primary) 12%, transparent)',
+      );
     });
   }
 
