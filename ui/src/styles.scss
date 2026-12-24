@@ -121,6 +121,19 @@ a {
   outline-offset: 2px;
 }
 
+// A page's main button. @honuware/ui draws its own (Sign in, Register, a
+// form's Save) as Material's raised button, which is white: on a pale card it
+// barely looked like a button. Filled with the brand's color, as this site's
+// flat buttons are. A disabled one keeps Material's gray.
+.mat-mdc-raised-button.mat-primary {
+  @include mat.button-overrides((
+    protected-container-color: var(--mat-sys-primary),
+    protected-label-text-color: var(--mat-sys-on-primary),
+    protected-state-layer-color: var(--mat-sys-on-primary),
+    protected-ripple-color: color-mix(in srgb, var(--mat-sys-on-primary) 12%, transparent),
+  ));
+}
+
 // "Back to the admin dashboard" link at the top of each admin sub-page.
 .admin-back {
   margin-bottom: 8px;
