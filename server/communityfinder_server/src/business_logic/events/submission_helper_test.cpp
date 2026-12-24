@@ -780,12 +780,12 @@ TEST(SubmissionHelperTest, SubmissionsFollowAMergedAccount) {
 
         PersonMerge::PersonMergeHelper merger(db, PersonMerge::PersonMergeRules::Framework());
         ASSERT_TRUE(merger.Merge(transaction, secondId, firstId, std::nullopt).Ok());
-        EXPECT_EQ(helper.GetMySubmissions(transaction, secondId).size(), 2u);
+        EXPECT_EQ(helper.GetMySubmissions(transaction, *secrets, secondId).size(), 2u);
         ASSERT_TRUE(merger.Merge(transaction, thirdId, secondId, std::nullopt).Ok());
 
         // "My submissions" and both limits' counts.
-        EXPECT_EQ(helper.GetMySubmissions(transaction, thirdId).size(), 2u);
-        EXPECT_TRUE(helper.GetMySubmissions(transaction, otherId).empty());
+        EXPECT_EQ(helper.GetMySubmissions(transaction, *secrets, thirdId).size(), 2u);
+        EXPECT_TRUE(helper.GetMySubmissions(transaction, *secrets, otherId).empty());
         EXPECT_EQ(TableHelpers::Events(db).CountPendingSubmittedBy(transaction, thirdId), 3);
         EXPECT_EQ(TableHelpers::EventSubmissions(db).CountSubmissionsSince(transaction, thirdId, 0), 2);
 
