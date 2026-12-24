@@ -13,9 +13,8 @@ import { MOCK_GALLERY, MOCK_PHOTO_OWNERS } from './events-mock-data';
 // photo the payload says exists, and the editor's photo control only after
 // the photo store says so, so these are drawn whatever the id (a gallery
 // photo added offline included). A venue is drawn only when the demo gives
-// it a photo, since the guide's venue page asks for every venue's. Others
-// (a person's avatar) keep the real address, which fails offline as it
-// always has.
+// it a photo. Others (a person's avatar) keep the real address, which fails
+// offline as it always has.
 const DEMO_TABLES = ['events', 'series', 'event_gallery_photos'];
 
 function isDemoPhoto(tableName: string, id: number): boolean {

@@ -1,5 +1,6 @@
 import { firstValueFrom, Observable } from 'rxjs';
 import { GuideMockAccess } from './guide-access.mock';
+import { MOCK_PHOTO_OWNERS } from '../mock/events-mock-data';
 import { buildGuideMockData } from '../mock/guide-mock-data';
 import {
   normalizeGuideEvent,
@@ -272,6 +273,11 @@ describe('GuideMockAccess', () => {
       data.services.forEach((service) => expect(normalizeGuideService(service)).toEqual(service));
       data.pages.forEach((page) => expect(normalizeGuidePage(page)).toEqual(page));
       data.events.forEach((event) => expect(normalizeGuideEvent(event)).toEqual(event));
+    });
+
+    it('gives a photo to the same venues as the events mock', () => {
+      const pictured = buildGuideMockData(NOW_US).venues.filter((record) => record.has_photo);
+      expect(pictured.map(({ venue }) => venue.venue_id)).toEqual(MOCK_PHOTO_OWNERS.venues);
     });
 
     it('stamps a venue with the older of its two verifications, or none if either is missing', () => {

@@ -31,8 +31,8 @@
         </p>
       }
 
-      @if (showPhoto()) {
-        <img class="guide-page__photo" [src]="photoUrl()" alt="" (error)="photoFailed()" />
+      @if (photoUrl(); as url) {
+        <img class="guide-page__photo" [src]="url" alt="" />
       }
 
       @if (detail.venue.description) {

@@ -97,6 +97,8 @@ export interface GuideMockScene {
 
 export interface GuideMockVenue {
   venue: GuideVenue;
+  // As the events mock's MOCK_PHOTO_OWNERS has it, so both show the same photo.
+  has_photo: boolean;
   links: GuideLink[];
 }
 
@@ -233,6 +235,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         profileVerifiedAtUs: daysAgo(35),
         url: 'https://example.org/lantern-room',
       }),
+      has_photo: false,
       links: [link('The Lantern Room on Instagram', 'instagram', 'https://example.org/lantern-ig')],
     },
     {
@@ -250,6 +253,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         venueVerifiedAtUs: daysAgo(45),
         profileVerifiedAtUs: null,
       }),
+      has_photo: true,
       links: [],
     },
     {
@@ -266,6 +270,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         venueVerifiedAtUs: daysAgo(60),
         profileVerifiedAtUs: daysAgo(10),
       }),
+      has_photo: false,
       links: [link('Events calendar', 'website', 'https://example.org/ccsc-calendar')],
     },
     {
@@ -282,6 +287,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         venueVerifiedAtUs: daysAgo(5),
         profileVerifiedAtUs: daysAgo(5),
       }),
+      has_photo: false,
       links: [],
     },
     {
@@ -301,6 +307,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         status: 'closed',
         closureNote: 'Closed after twelve years when the building was sold.',
       }),
+      has_photo: false,
       links: [],
     },
     {
@@ -318,6 +325,7 @@ export function buildGuideMockData(now: number): GuideMockData {
         profileVerifiedAtUs: daysAgo(15),
         adult: true,
       }),
+      has_photo: false,
       links: [link('Iron & Oak events', 'website', 'https://example.org/iron-and-oak')],
     },
   ];

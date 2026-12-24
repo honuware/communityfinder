@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "business_logic/events/event_helper.h"
+#include "business_logic/images/image_helper.h"
 #include "db_schema/freshness.h"
 #include "db_schema/guide_links.h"
 #include "db_schema/guide_page_scene_tag_assignments.h"
@@ -289,6 +290,8 @@ std::optional<VenueDetail> GuideHelper::GetVenueProfileBySlug(
     }
     VenueDetail detail;
     detail.venue = std::move(venues.front());
+    detail.hasPhoto = Images::ImageHelper(databaseHelper_).HasPhoto(
+        transaction, DbSchema::kVenuesTable, detail.venue.venueId);
     detail.links = ToGuideLinks(
         guideLinks_.GetLinksForVenueProfile(transaction, detail.venue.profileId));
     return detail;

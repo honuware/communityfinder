@@ -13,9 +13,11 @@
 #include "db_schema/organizations.h"
 #include "db_schema/places.h"
 #include "db_schema/scene_tags.h"
+#include "db_schema/series.h"
 #include "db_schema/service_listings.h"
 #include "db_schema/venue_profiles.h"
 #include "db_schema/venues.h"
+#include "sql_util/table_helpers/photo_test_support.h"
 #include "test/src/util/database_test_helper.h"
 #include "util/types.h"
 
@@ -293,6 +295,25 @@ TEST(GuideHelperTest, VenuePageJoinsTheVenueRowAndItsProfile) {
         EXPECT_EQ(detail->links[1].label, "second");
 
         EXPECT_FALSE(guide.GetVenueProfileBySlug(transaction, "no-such-venue").has_value());
+    });
+}
+
+TEST(GuideHelperTest, VenuePageSaysWhetherTheVenueHasAPhoto) {
+    TestDatabaseUtil testDb;
+    testDb.RunInTransaction("VenuePageSaysWhetherTheVenueHasAPhoto", [&](Transaction& transaction) {
+        DatabaseHelper databaseHelper = testDb.GetDatabaseHelper();
+        GuideRows rows{ transaction, databaseHelper };
+        VenueIds pictured = rows.Venue("Pictured", "pictured", 0, kOpen, {});
+        VenueIds bare = rows.Venue("Bare", "bare", 0, kOpen, {});
+        TableHelpers::PhotoTest::AttachTestPhoto(
+            transaction, databaseHelper, DbSchema::kVenuesTable, pictured.venueId);
+        // Another table's photo under the bare venue's id isn't the venue's.
+        TableHelpers::PhotoTest::AttachTestPhoto(
+            transaction, databaseHelper, DbSchema::kSeriesTable, bare.venueId);
+
+        GuideHelper guide(databaseHelper);
+        EXPECT_TRUE(guide.GetVenueProfileBySlug(transaction, "pictured")->hasPhoto);
+        EXPECT_FALSE(guide.GetVenueProfileBySlug(transaction, "bare")->hasPhoto);
     });
 }
 

@@ -155,6 +155,9 @@ struct GuidePageSummary {
 
 struct VenueDetail {
     GuideVenue venue;
+    // Whether the venue's row has a photo, so its page asks only for one that
+    // exists. The lists show none, so GuideVenue doesn't carry it.
+    bool hasPhoto = false;
     std::vector<GuideLink> links;
 };
 
