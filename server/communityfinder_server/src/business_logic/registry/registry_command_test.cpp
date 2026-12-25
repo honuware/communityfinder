@@ -1,7 +1,9 @@
 #include "business_logic/registry/registry_command.h"
 
+#include <filesystem>
 #include <sstream>
 #include <string>
+#include <system_error>
 
 #include <gtest/gtest.h>
 
@@ -14,6 +16,24 @@ namespace Registry {
 namespace {
 
 std::string Good() { return RegistryTest::FixtureFolder("good").string(); }
+
+// Runs what follows from this folder, and goes back when it's done.
+class InFolder {
+public:
+    explicit InFolder(const std::filesystem::path& folder)
+        : before_(std::filesystem::current_path()) {
+        std::filesystem::current_path(folder);
+    }
+    ~InFolder() {
+        std::error_code ignored;
+        std::filesystem::current_path(before_, ignored);
+    }
+    InFolder(const InFolder&) = delete;
+    InFolder& operator=(const InFolder&) = delete;
+
+private:
+    std::filesystem::path before_;
+};
 
 TEST(RegistryCommandTest, CheckSaysWhatTheGoodFilesHold) {
     std::ostringstream output;
@@ -58,9 +78,21 @@ TEST(RegistryCommandTest, AFolderThatIsNotThereIsSaidSo) {
     EXPECT_TRUE(wrong.str().starts_with("No registry folder at ")) << wrong.str();
 }
 
+// The Windows gate runs the tests from the program's own folder and the Linux one
+// from the folder above it, so these choose their folder and don't count on either.
 TEST(RegistryCommandTest, NoFolderIsTheOneBesideTheProgram) {
+    const RegistryTest::ScratchFolder elsewhere({ { "photos/x.txt", "x" } });
+    const InFolder in(elsewhere.Path());
     EXPECT_EQ(FindRegistryFolder(""), ProgramFolder() / "data");
     EXPECT_EQ(FindRegistryFolder("registry_fixture/good"), ProgramFolder() / "registry_fixture/good");
+}
+
+TEST(RegistryCommandTest, AFolderInTheCurrentOneComesBeforeTheOneBesideTheProgram) {
+    const RegistryTest::ScratchFolder mine({ { "registry_fixture/good/registry/a.json", "{}" } });
+    const InFolder in(mine.Path());
+    EXPECT_EQ(FindRegistryFolder("registry_fixture/good"), "registry_fixture/good");
+    // Naming none is still the program's own data.
+    EXPECT_EQ(FindRegistryFolder(""), ProgramFolder() / "data");
 }
 
 TEST(RegistryCommandTest, LoadReportsWhatItAddedAndWhatDiffers) {
