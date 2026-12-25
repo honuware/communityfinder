@@ -100,11 +100,13 @@
 
   // Stacked on a phone, a field's floating label rises 6px above its box, into
   // the space under the field before it: the row gap leaves room for it.
+  // Side by side, 12px is the most that keeps the venues' "Clear filters" on the
+  // row at the page's full width: any wider and the list jumps down with it.
   .guide-page__filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 20px 16px;
+    gap: 20px 12px;
     margin: 12px 0;
   }
 
