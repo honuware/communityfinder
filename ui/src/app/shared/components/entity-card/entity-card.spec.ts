@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { px } from '../../../core/testing/screen-size';
 import { GuideVocabularies } from '../../../core/services/guide-vocabularies.service';
 import {
   normalizeGuideNeighborhood,
@@ -71,6 +72,21 @@ describe('EntityCard', () => {
     expect(card.text('.entity-card__description')).toBe('A neighborhood bar.');
     expect(card.text('.scene-chips__chip')).toBe('Bears');
     expect(card.text('.entity-card__verified')).toBe('Verified October 2026');
+  });
+
+  it("sets a venue's scenes apart from its neighborhood, and takes no space without any", () => {
+    const venue = { name: 'Q', neighborhood_slug: 'capitol-hill', status: 'open' };
+    const tagged = render(
+      venueCardItem(normalizeGuideVenue({ ...venue, scene_tag_slugs: ['bear'] })),
+    );
+    // No description between them: the scenes come right after the neighborhood.
+    const scenes = tagged.element.querySelector('.entity-card__meta')!.nextElementSibling;
+    expect(scenes?.querySelector('.scene-chips__chip')).not.toBeNull();
+    expect(px(scenes, 'margin-top')).toBeGreaterThanOrEqual(8);
+
+    const untagged = render(venueCardItem(normalizeGuideVenue(venue)));
+    const none = untagged.element.querySelector('app-scene-chips');
+    expect(parseFloat(getComputedStyle(none!).marginTop) || 0).toBe(0);
   });
 
   it('shows a closed organization faded, with its badge and closure note', () => {

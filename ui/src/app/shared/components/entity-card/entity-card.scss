@@ -91,6 +91,12 @@
   text-overflow: ellipsis;
 }
 
+// The scenes stand apart from the lines above them: with no description, that's
+// the neighborhood. A listing with no scenes takes no extra space.
+.entity-card__scenes:not(:empty) {
+  margin-top: 8px;
+}
+
 .entity-card__phone {
   align-self: flex-start;
   font-size: 0.9rem;

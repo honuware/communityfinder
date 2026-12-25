@@ -35,7 +35,11 @@
   @if (item().phone) {
     <a class="entity-card__phone" [href]="phoneHref()">{{ phoneText() }}</a>
   }
-  <app-scene-chips [slugs]="item().sceneTagSlugs" [scenes]="vocabularies().scenes" />
+  <app-scene-chips
+    class="entity-card__scenes"
+    [slugs]="item().sceneTagSlugs"
+    [scenes]="vocabularies().scenes"
+  />
   <div class="entity-card__verified">{{ verifiedText() }}</div>
   @if (item().feedbackTarget; as target) {
     <div class="entity-card__feedback">
