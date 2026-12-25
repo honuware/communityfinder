@@ -98,11 +98,13 @@
     gap: 8px;
   }
 
+  // Stacked on a phone, a field's floating label rises 6px above its box, into
+  // the space under the field before it: the row gap leaves room for it.
   .guide-page__filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
+    gap: 20px 16px;
     margin: 12px 0;
   }
 

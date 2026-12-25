@@ -36,6 +36,20 @@ describe('VenueDirectoryPage', () => {
     );
   });
 
+  // On a phone Neighborhood stacks under Scene, and its floating label rises 6px
+  // above its box: 8px between the boxes left 2px. Side by side, they're a clear
+  // step apart too.
+  it('keeps clear space between the Scene and Neighborhood filters', async () => {
+    const { element } = await openGuide('/guide/venues');
+    const filters = element.querySelector('.guide-page__filters');
+    expect(texts(filters!, 'mat-label')).toEqual(['Scene', 'Neighborhood']);
+    expect(getComputedStyle(filters!).flexWrap).toBe('wrap');
+    // "<row>px <column>px": jsdom doesn't split the shorthand.
+    const [row, column] = getComputedStyle(filters!).gap.split(' ').map(parseFloat);
+    expect(row).toBeGreaterThanOrEqual(20);
+    expect(column).toBeGreaterThanOrEqual(16);
+  });
+
   it('puts the "include closed" choice in the address', async () => {
     const { element, settle, router } = await openGuide('/guide/venues?scene=bear');
     element.querySelector<HTMLInputElement>('.venue-directory__include-closed input')!.click();
